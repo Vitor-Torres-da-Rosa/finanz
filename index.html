@@ -1571,7 +1571,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.0.0';
+  var VERSAO = '5.1.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -1580,6 +1580,15 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.1.0',
+      data: '2026-09-10',
+      itens: [
+        'A meta de economia agora é sua: escolha em Mais → Preferências quanto da renda quer guardar por mês. É a régua da nota de saúde e do "quanto falta".',
+        'A sincronia deixou de falhar em silêncio. Se os dados não estiverem indo para a nuvem, isso aparece em Mais, em vermelho, com o motivo.',
+        'Toda atualização passa a guardar a versão anterior. Se algo quebrar, dá para voltar na hora em finanz/versoes/, pelo celular.'
+      ]
+    },
     {
       versao: '5.0.0',
       data: '2026-09-10',
@@ -3565,6 +3574,20 @@
     return folhaAberta || dialogoAberto || !!escolhaAtual;
   }
 
+  // A sincronia automática não pode gritar a cada tropeço de rede, mas
+  // também não pode falhar em silêncio para sempre: quem confia que os
+  // dados estão na nuvem precisa saber quando eles não estão.
+  var falhaDaSincronia = null;
+
+  function marcarFalhaDeSincronia(e) {
+    var seguidas = (falhaDaSincronia ? falhaDaSincronia.seguidas : 0) + 1;
+    falhaDaSincronia = {
+      mensagem: (e && e.message) || 'motivo desconhecido',
+      quando: Date.now(), seguidas: seguidas
+    };
+    return falhaDaSincronia;
+  }
+
   function sincronizar(silenciosa) {
     if (!NUVEM.ligada || !sessaoNuvem || !sessaoNuvem.usuario.id) return Promise.resolve(false);
     if (sincronizando) return Promise.resolve(false);
@@ -3575,19 +3598,26 @@
     }).then(function (doServidor) {
       if (!doServidor) {
         sincronizando = false;
+        falhaDaSincronia = null;
         agendarSincronia();
         return false;
       }
       estado = doServidor;
       return salvar().then(function () {
         sincronizando = false;
+        falhaDaSincronia = null;
         if (!silenciosa) avisar('Sincronizado com a nuvem.');
         desenhar();
         return true;
       });
     }).catch(function (e) {
       sincronizando = false;
-      if (!silenciosa) avisar('Não sincronizou: ' + e.message);
+      var f = marcarFalhaDeSincronia(e);
+      if (!silenciosa) { avisar('Não sincronizou: ' + f.mensagem); return false; }
+      // Três tentativas seguidas já não é tropeço de rede: é problema.
+      if (f.seguidas === 3) {
+        avisar('Seus dados não estão indo para a nuvem. Veja em Mais.');
+      }
       return false;
     });
   }
@@ -11343,15 +11373,29 @@
         avisar('Sincronizando…');
         sincronizar(false);
       });
+      var comFalha = !!falhaDaSincronia;
       juntar(sinc,
-        selo('#34D399', '↻'),
+        selo(comFalha ? '#FF6B6B' : '#34D399', comFalha ? '!' : '↻'),
         juntar(no('div', 'linha-texto'),
-          no('div', 'linha-titulo', 'Sincronizar agora'),
-          no('div', 'linha-sub', sessaoNuvem && sessaoNuvem.usuario.email
-            ? 'Conectado como ' + sessaoNuvem.usuario.email
-            : 'Enviar e trazer os dados do servidor')));
+          no('div', 'linha-titulo', comFalha ? 'Não está sincronizando' : 'Sincronizar agora'),
+          no('div', 'linha-sub', comFalha
+            ? falhaDaSincronia.seguidas + ' tentativa(s) sem sucesso · ' + falhaDaSincronia.mensagem
+            : (sessaoNuvem && sessaoNuvem.usuario.email
+                ? 'Conectado como ' + sessaoNuvem.usuario.email
+                : 'Enviar e trazer os dados do servidor'))));
+      if (comFalha) sinc.querySelector('.linha-sub').style.color = 'var(--vermelho)';
       cDados.appendChild(sinc);
     }
+
+    var versoes = botao('linha', null, function () {
+      window.open('versoes/', '_blank', 'noopener');
+    });
+    juntar(versoes,
+      selo('#94A3B4', '↩'),
+      juntar(no('div', 'linha-texto'),
+        no('div', 'linha-titulo', 'Versões guardadas'),
+        no('div', 'linha-sub', 'Se uma atualização der problema, abra a anterior')));
+    cDados.appendChild(versoes);
 
     var novidades = botao('linha', null, abrirNovidades);
     juntar(novidades,
@@ -12884,6 +12928,28 @@
       notaOrc.style.marginTop = '-8px';
       forma.appendChild(notaOrc);
 
+      // Quanto da renda você quer guardar. É a régua da análise: a nota de
+      // saúde e o "quanto falta" saem daqui.
+      var campoMeta = entradaSelecao(
+        [5, 10, 15, 20, 25, 30, 40, 50].map(function (n) {
+          return { valor: String(n), rotulo: n + '% da renda',
+                   detalhe: n <= 10 ? 'começando' : n <= 20 ? 'o mais comum' : 'agressivo' };
+        }), String(metaDeEconomia()), 'Quanto quer guardar por mês');
+      forma.appendChild(campo('Meta de economia', campoMeta));
+      var notaMeta = no('div', 'linha-nota');
+      notaMeta.style.marginTop = '-8px';
+      forma.appendChild(notaMeta);
+      function pintarMeta() {
+        var t = totaisDoMes(mesAtivo.ano, mesAtivo.mes);
+        var p = inteiro(campoMeta.value) || 20;
+        notaMeta.textContent = t.entradas > 0
+          ? 'Com a renda deste mês, isso seria guardar ' +
+            emReais(Math.round(t.entradas * p / 100)) + '.'
+          : 'É a régua da sua nota de saúde e do "quanto falta" na análise.';
+      }
+      campoMeta.aoMudar = function () { pintarMeta(); };
+      pintarMeta();
+
       var reserva = estado.perfil.reservaLigada !== false;
       var marcaReserva = botao('lembrar', null, function () {
         reserva = !reserva;
@@ -12901,6 +12967,7 @@
       var acoes = no('div', 'acoes');
       acoes.appendChild(botao('btn btn-ouro', 'Salvar', function () {
         estado.perfil.nome = campoNome.value.trim().slice(0, 40);
+        estado.perfil.metaEconomia = inteiro(campoMeta.value) || 20;
         estado.perfil.negocio = campoNegocio.value.trim().slice(0, 60);
         estado.perfil.contato = campoContato.value.trim().slice(0, 40);
         estado.perfil.reservaLigada = reserva;
