@@ -1571,7 +1571,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.2.0';
+  var VERSAO = '5.2.1';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -1580,6 +1580,15 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.2.1',
+      data: '2026-09-10',
+      itens: [
+        'Correção no parcelado direto: o "à vista" do PDF vinha com o acréscimo somado, então o cliente via um preço diferente do combinado. Um orçamento de R$ 800,00 com R$ 100,00 por parcela mostrava R$ 900,00 à vista. Agora mostra R$ 800,00.',
+        'O acréscimo é o custo de parcelar, então ele passa a entrar só de 2x em diante. As outras opções não mudaram: 2x continua R$ 1.000,00 e 3x continua R$ 1.100,00, no exemplo acima.',
+        'Na tela do orçamento o à vista agora aparece junto do "até X vezes", com a nota "sem acréscimo — é o total do orçamento", para você conferir antes de mandar o PDF.'
+      ]
+    },
     {
       versao: '5.2.0',
       data: '2026-09-10',
@@ -7312,7 +7321,11 @@
       var aParcelar = Math.max(cheio - entrada, 0);
       var planos = [];
       for (var v = 1; v <= ateDireto; v++) {
-        var c = calcularParcelas(aParcelar, v, d.modo || 'nenhum',
+        // À vista sai pelo preço do orçamento, limpo. O acréscimo é o custo
+        // de parcelar; em 1x não há o que parcelar, então cobrar ali faria o
+        // PDF mostrar um valor diferente do que foi combinado.
+        var modoV = v === 1 ? 'nenhum' : (d.modo || 'nenhum');
+        var c = calcularParcelas(aParcelar, v, modoV,
           d.modo === 'porcento' ? (Number(d.acrescimo) || 0) : inteiro(d.acrescimo),
           ehData(d.primeira) ? d.primeira : hojeTexto(), 0, 0);
         planos.push({ vezes: v, entrada: entrada, itens: c.itens,
@@ -7891,9 +7904,16 @@
             var det = 'até ' + maior.vezes + 'x de ' + emReais(primeiro);
             if (d.entrada) det = 'entrada de ' + emReais(d.entrada) + ' + ' + det;
             resumo.appendChild(no('div', 'rotulo', 'Parcelado direto comigo'));
+            // O à vista aparece aqui para você conferir que ele bate com o
+            // total do orçamento antes de mandar o PDF.
+            if (maior.vezes > 1) {
+              resumo.appendChild(linhaDePreco('À vista', d.planos[0].total,
+                'sem acréscimo — é o total do orçamento'));
+            }
             resumo.appendChild(linhaDePreco('Até ' + maior.vezes + 'x', maior.total, det));
             resumo.appendChild(no('div', 'linha-nota',
-              'No PDF vão as ' + d.planos.length + ' opções, de 1x a ' + maior.vezes + 'x.'));
+              'No PDF vão as ' + d.planos.length + ' opções, de 1x a ' + maior.vezes + 'x. ' +
+              'O acréscimo entra a partir de 2x.'));
           }
           var soma = [];
           if (pr.materiais) soma.push('materiais ' + emReais(pr.materiais));
@@ -8386,9 +8406,16 @@
         cPag.appendChild(rotD);
         pr.direto.planos.forEach(function (pl) {
           var pri = pl.itens[0].valor, ult = pl.itens[pl.itens.length - 1].valor;
-          var det2 = pl.vezes + 'x de ' + emReais(pri);
-          if (pl.vezes > 1 && pri !== ult) det2 += ' (última ' + emReais(ult) + ')';
-          if (pl.entrada) det2 = emReais(pl.entrada) + ' + ' + det2;
+          // No à vista o detalhe interessante é justamente não haver acréscimo.
+          var det2;
+          if (pl.vezes === 1) {
+            det2 = pl.entrada ? emReais(pl.entrada) + ' + ' + emReais(pl.total - pl.entrada)
+                              : 'sem acréscimo';
+          } else {
+            det2 = pl.vezes + 'x de ' + emReais(pri);
+            if (pri !== ult) det2 += ' (última ' + emReais(ult) + ')';
+            if (pl.entrada) det2 = emReais(pl.entrada) + ' + ' + det2;
+          }
           precoPronto(pl.vezes === 1 ? 'À vista' : pl.vezes + 'x', pl.total, det2);
         });
       }
