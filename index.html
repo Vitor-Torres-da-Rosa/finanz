@@ -1571,7 +1571,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.2.2';
+  var VERSAO = '5.3.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -1580,6 +1580,15 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.3.0',
+      data: '2026-09-11',
+      itens: [
+        'O acréscimo do parcelamento de cliente passa a seguir a mesma regra do orçamento: ele conta uma vez para cada parcela depois da primeira. R$ 1.000,00 com R$ 100,00 por parcela agora dá R$ 1.000,00 à vista, R$ 1.100,00 em 2x, R$ 1.200,00 em 3x e R$ 1.300,00 em 4x. Antes o à vista já saía R$ 1.100,00 e o 4x chegava a R$ 1.400,00.',
+        'Apagar o parcelamento agora leva junto o registro "Acréscimo do parcelamento". Ele só existia por causa das parcelas; ficando para trás, continuava cobrando sozinho. A confirmação diz o valor que vai sair junto.',
+        'Escrevendo direto no "Total a cobrar", sem usar o campo de acréscimo por parcela, o app continua criando o registro do acréscimo sozinho — e à vista ele se chama "Acréscimo sobre o valor combinado", em vez de falar em parcelamento.'
+      ]
+    },
     {
       versao: '5.2.2',
       data: '2026-09-10',
@@ -7067,19 +7076,33 @@
         var todasParcelas = parcelasDoCliente(id);
         if (todasParcelas.length) {
           var pagasAgora = todasParcelas.filter(parcelaPaga).length;
+          var acrescimos = estado.servicos.filter(function (sv) {
+            return sv.clienteId === id && ehAcrescimoDeParcelamento(sv);
+          });
+          var somaAcrescimos = acrescimos.reduce(function (soma, sv) { return soma + sv.valor; }, 0);
           acoes.appendChild(botao('btn btn-perigo', 'Apagar as ' + todasParcelas.length + ' parcelas', function () {
             perguntar({
               titulo: 'Apagar o parcelamento inteiro?',
               texto: 'Saem todas as ' + todasParcelas.length + ' parcelas' +
                 (pagasAgora ? (pagasAgora === 1 ? ', inclusive a que já foi paga'
                                                 : ', inclusive as ' + pagasAgora + ' já pagas') : '') +
-                '. Os registros e os pagamentos continuam como estão, e o que o cliente deve não muda — ' +
-                'só o parcelamento é desfeito.',
+                (acrescimos.length
+                  ? ', e também o acréscimo do parcelamento, de ' + emReais(somaAcrescimos) +
+                    ', que só existia por causa dele'
+                  : '') +
+                '. Os seus registros e os pagamentos continuam como estão — só o parcelamento é desfeito.',
               ok: 'Apagar tudo', tom: 'perigo'
             }, function () {
               var fora = {};
               todasParcelas.forEach(function (p) { fora[p.id] = true; marcarExcluido('parcelas', p.id); });
               estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+              // O acréscimo só existia por causa do parcelamento: desfeito o
+              // parcelamento, ele sai junto, senão fica cobrando sozinho.
+              estado.servicos = estado.servicos.filter(function (sv) {
+                if (sv.clienteId !== id || !ehAcrescimoDeParcelamento(sv)) return true;
+                marcarExcluido('servicos', sv.id);
+                return false;
+              });
               // Os pagamentos ficam, mas soltos: sem parcela para apontar.
               estado.pagamentos.forEach(function (g) { if (fora[g.parcelaId]) g.parcelaId = ''; });
               salvar();
@@ -7323,20 +7346,12 @@
       var aParcelar = Math.max(cheio - entrada, 0);
       var planos = [];
       for (var v = 1; v <= ateDireto; v++) {
-        // O acréscimo é o preço de esperar: ele conta uma vez para cada
-        // parcela depois da primeira. Em 1x não há espera, então o à vista
-        // sai pelo total do orçamento; daí cada opção sobe um degrau.
-        // Com R$ 100 por parcela: 800 · 900 · 1.000 · 1.100 · 1.200.
-        var esperas = v - 1;
-        var extra = 0;
-        if (d.modo === 'reais') extra = inteiro(d.acrescimo) * esperas;
-        else if (d.modo === 'porcento') {
-          extra = Math.round(aParcelar * (Number(d.acrescimo) || 0) / 100) * esperas;
-        }
-        // O total do degrau é dividido em parcelas iguais, que é o que o
-        // quadro do PDF promete na coluna "cada parcela".
-        var c = calcularParcelas(aParcelar, v, 'nenhum', 0,
-          ehData(d.primeira) ? d.primeira : hojeTexto(), extra > 0 ? aParcelar + extra : 0, 0);
+        // Mesma regra do parcelamento de cliente: o acréscimo conta uma vez
+        // para cada parcela depois da primeira, então o à vista sai pelo
+        // total do orçamento e cada opção sobe um degrau.
+        var c = calcularParcelas(aParcelar, v, d.modo || 'nenhum',
+          d.modo === 'porcento' ? (Number(d.acrescimo) || 0) : inteiro(d.acrescimo),
+          ehData(d.primeira) ? d.primeira : hojeTexto(), 0, 0);
         planos.push({ vezes: v, entrada: entrada, itens: c.itens,
                       total: entrada + c.total, acrescimo: c.acrescimoTotal });
       }
@@ -8661,30 +8676,34 @@
       return { itens: itens, total: totalAlvo, acrescimoTotal: totalAlvo - base, manual: true };
     }
 
-    var fatia = Math.floor(base / vezes);
-    var sobra = base - fatia * vezes;
-    for (var i = 0; i < vezes; i++) {
-      var semAcrescimo = fatia + (i === vezes - 1 ? sobra : 0);
-      var valor = semAcrescimo;
-      if (modo === 'porcento' && acrescimo > 0) valor = Math.round(semAcrescimo * (1 + acrescimo / 100));
-      if (modo === 'reais' && acrescimo > 0) valor = semAcrescimo + acrescimo;
-      itens.push({
-        numero: i + 1,
-        total: vezes,
-        valor: valor,
-        semAcrescimo: semAcrescimo,
-        vencimento: somaMeses(primeira, i)
-      });
+    // O acréscimo é o preço de esperar: conta uma vez para cada parcela
+    // depois da primeira. À vista não há espera, então o total é o valor
+    // combinado. Com R$ 100 por parcela sobre R$ 1.000,00:
+    // 1x 1.000,00 · 2x 1.100,00 · 3x 1.200,00 · 4x 1.300,00.
+    var esperas = vezes - 1;
+    var extra = 0;
+    if (acrescimo > 0) {
+      if (modo === 'porcento') extra = Math.round(base * acrescimo / 100) * esperas;
+      else if (modo === 'reais') extra = acrescimo * esperas;
     }
-    var total = itens.reduce(function (soma, p) { return soma + p.valor; }, 0);
+    var total = base + extra;
 
     // Com o valor da parcela escolhido, o acréscimo já está no total: só
     // refaço a divisão pelo valor pedido.
     if (porParcela > 0) {
       return { itens: porValorDaParcela(total, porParcela, primeira), total: total,
-               acrescimoTotal: total - base, manual: false, porParcela: true };
+               acrescimoTotal: extra, manual: false, porParcela: true };
     }
-    return { itens: itens, total: total, acrescimoTotal: total - base, manual: false };
+    return { itens: espalhar(total, vezes, primeira), total: total,
+             acrescimoTotal: extra, manual: false };
+  }
+
+  // Os registros que o próprio app cria ao combinar um parcelamento. Eles
+  // existem só enquanto o parcelamento existe.
+  var NOME_ACRESCIMO = /^acr[eé]scimo (do parcelamento|sobre o valor)/i;
+
+  function ehAcrescimoDeParcelamento(sv) {
+    return NOME_ACRESCIMO.test(String(sv.nome || ''));
   }
 
   function abrirFolhaParcelamento(clienteId, servicoId) {
@@ -8904,11 +8923,15 @@
               criadoEm: Date.now()
             });
           });
-          // O acréscimo é dinheiro a mais a receber: entra como registro próprio.
+          // O acréscimo é dinheiro a mais a receber: entra como registro
+          // próprio, seja ele do acréscimo por parcela ou do total escrito
+          // na mão. À vista não há parcelamento, então o nome muda.
           if (c.acrescimoTotal > 0) {
             estado.servicos.push({
               id: novoId(), clienteId: clienteId,
-              nome: 'Acréscimo do parcelamento em ' + c.itens.length + 'x',
+              nome: c.itens.length > 1
+                ? 'Acréscimo do parcelamento em ' + c.itens.length + 'x'
+                : 'Acréscimo sobre o valor combinado',
               tipo: TIPO_PADRAO, valor: c.acrescimoTotal,
               data: c.itens[0].vencimento, obs: '', criadoEm: Date.now()
             });
