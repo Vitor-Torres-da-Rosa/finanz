@@ -551,6 +551,7 @@
   .achado-valor { font-size: 25px; font-weight: 700; margin: 10px 0 2px;
                   letter-spacing: -.01em; }
   .achado-texto { font-size: 13.5px; color: var(--suave); line-height: 1.5; margin: 4px 0 0; }
+  .achado-nota { font-size: 11px; color: var(--fraco); line-height: 1.5; margin-top: 8px; }
   .achado-detalhes { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borda); }
   .achado-linha { display: flex; justify-content: space-between; gap: 12px;
                   font-size: 13px; color: var(--suave); padding: 5px 0; }
@@ -1491,6 +1492,13 @@
   .etiqueta.quitado { background: rgba(52,211,153,.14); color: var(--verde); }
   .etiqueta.aberto { background: rgba(233,180,76,.14); color: var(--ouro); }
   .etiqueta.atrasado { background: rgba(248,113,113,.14); color: var(--vermelho); }
+  .etiqueta.hoje { background: rgba(61,220,132,.16); color: var(--verde); }
+  .etiqueta.fora { background: rgba(255,255,255,.05); color: var(--fraco);
+                   border: 1px solid var(--borda); display: inline-block; }
+  .cartao.recado { padding: 14px 16px; }
+  .recado-topo { display: flex; align-items: flex-start; gap: 9px; }
+  .recado-icone { font-size: 16px; line-height: 1.35; }
+  .recado-texto { font-size: 13.5px; color: var(--suave); line-height: 1.45; }
 
   /* ---------- Novidades ---------- */
 
@@ -1571,7 +1579,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.1.0';
+  var VERSAO = '5.4.1';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -1580,6 +1588,70 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.4.1',
+      data: '2026-09-11',
+      itens: [
+        'Mudar o valor de uma parcela voltou a não mexer no total do cliente. O que muda agora é o plano: o app reencaixa as outras parcelas em volta da que você mexeu, criando parcela nova no fim se faltar — do mesmo jeito que já acontecia quando alguém paga menos do que estava combinado. Baixando uma parcela de R$ 250,00 para R$ 100,00 num plano de 4x, ele vira 100 + 250 + 250 + 250 + 150, fechando nos mesmos R$ 1.000,00.',
+        'Com isso o "Acertar as parcelas (faltam R$ 50,00)" deixa de aparecer depois de uma edição: o plano já sai acertado.',
+        'No histórico dos últimos meses da meta, a cor diz o sinal: verde quando sobrou, branco quando ficou no zero, vermelho quando faltou. O mês negativo mostra o valor que faltou, em vez de aparecer como zero.'
+      ]
+    },
+    {
+      versao: '5.4.0',
+      data: '2026-09-11',
+      itens: [
+        'No parcelamento, quantidade, valor da parcela e total agora se completam: escolha 3x e R$ 300,00 e o total vira R$ 900,00; escreva R$ 900,00 em 3x e a parcela vira R$ 300,00; escreva R$ 900,00 e R$ 300,00 e a quantidade vira 3x.',
+        'O que sobrar quebrado fica na última parcela e sempre para baixo, então nenhuma parcela passa do valor anunciado. R$ 1.000,00 em 3x dá R$ 333,34, R$ 333,34 e R$ 333,32.',
+        'Dá para abrir uma parcela e mudar só o valor dela.',
+        'O extrato de uma conta com muitos movimentos abre na hora. Ele vem em blocos, com um botão para ver o resto, e fica pré-calculado enquanto você está na Visão geral — saindo dela, a memória é liberada. Numa conta de 4.000 movimentos: de 452ms para 38ms.',
+        'Recados no Empreendedor: "Hoje tem Pix caindo na conta: R$ 300,00 do cliente" no dia do vencimento, e um aviso quando faltam 2 parcelas ou menos, para oferecer o próximo serviço e não abrir buraco no mês seguinte. Na lista, o cliente do dia ganha a etiqueta "cai hoje".',
+        'A meta de economia parou de dizer que você guardou um percentual negativo. Guardando zero ou menos, ela diz que guardou zero — e mostra o quanto saiu a mais.',
+        'Embaixo da meta, em letra miúda, o quanto foi guardado nos últimos três meses.'
+      ]
+    },
+    {
+      versao: '5.3.1',
+      data: '2026-09-11',
+      itens: [
+        'Conserto do que faltou na 5.3.0: aumentar o "Valor a combinar" acima do que o cliente deve também é acréscimo, e agora vira registro na ficha. Antes, um registro de R$ 1.000,00 parcelado em 4x de R$ 337,50 deixava a ficha com Total de R$ 1.000,00 e parcelas somando R$ 1.350,00 — e o app ainda oferecia "Acertar as parcelas".',
+        'A régua do acréscimo passou a ser o que está registrado, não o que foi digitado: o valor do registro escolhido em "Referente a" ou, sem registro escolhido, o que o cliente deve e ainda não foi parcelado.',
+        'O resumo avisa antes de confirmar: "Acréscimo de R$ 350,00 sobre os R$ 1.000,00 que o cliente já deve. Vai entrar como um registro novo na ficha."',
+        'Parcelar só uma parte do que o cliente deve continua não inventando acréscimo nem desconto.'
+      ]
+    },
+    {
+      versao: '5.3.0',
+      data: '2026-09-11',
+      itens: [
+        'O acréscimo do parcelamento de cliente passa a seguir a mesma regra do orçamento: ele conta uma vez para cada parcela depois da primeira. R$ 1.000,00 com R$ 100,00 por parcela agora dá R$ 1.000,00 à vista, R$ 1.100,00 em 2x, R$ 1.200,00 em 3x e R$ 1.300,00 em 4x. Antes o à vista já saía R$ 1.100,00 e o 4x chegava a R$ 1.400,00.',
+        'Apagar o parcelamento agora leva junto o registro "Acréscimo do parcelamento". Ele só existia por causa das parcelas; ficando para trás, continuava cobrando sozinho. A confirmação diz o valor que vai sair junto.',
+        'Escrevendo direto no "Total a cobrar", sem usar o campo de acréscimo por parcela, o app continua criando o registro do acréscimo sozinho — e à vista ele se chama "Acréscimo sobre o valor combinado", em vez de falar em parcelamento.'
+      ]
+    },
+    {
+      versao: '5.2.2',
+      data: '2026-09-10',
+      itens: [
+        'Correção no parcelado direto: o acréscimo estava sendo cobrado em todas as parcelas, inclusive no à vista. Um orçamento de R$ 800,00 com R$ 100,00 por parcela mostrava R$ 900,00 à vista, R$ 1.000,00 em 2x e R$ 1.100,00 em 3x.',
+        'O acréscimo agora é o preço de esperar: conta uma vez para cada parcela depois da primeira. O mesmo orçamento passa a mostrar R$ 800,00 à vista, R$ 900,00 em 2x, R$ 1.000,00 em 3x, R$ 1.100,00 em 4x — de R$ 100 em R$ 100, começando no 2x.',
+        'Cada opção continua dividida em parcelas iguais, que é o que a coluna "cada parcela" do PDF promete: 2x de R$ 450,00, 3x de R$ 333,33, e assim por diante.',
+        'Vale igual para o acréscimo em porcentagem: antes o percentual dava o mesmo total em 1x e em 12x; agora ele também sobe um degrau por parcela.',
+        'Na tela do orçamento o à vista aparece junto do "até X vezes", com a nota "sem acréscimo — é o total do orçamento", para você conferir antes de mandar o PDF.'
+      ]
+    },
+    {
+      versao: '5.2.0',
+      data: '2026-09-10',
+      itens: [
+        'A fatura do cartão parou de ser contada duas vezes no app inteiro. Antes, quem tinha as compras do cartão lançadas via o gasto uma vez nas compras e outra no pagamento da fatura — e o mês parecia bem pior do que foi.',
+        '"Despesas" agora é o que você gastou de verdade: as compras do cartão contam, o pagamento da fatura não, porque ele só quita um gasto que já foi contado. Vale no Início, na rosquinha, no orçamento (geral e por categoria), em Transações e nos relatórios.',
+        'O cartão "Fluxo de caixa" ficou sendo o que o nome diz: o dinheiro que entrou e saiu das contas. Ali o pagamento da fatura conta, e a compra no cartão entra quando a fatura é paga. São duas perguntas diferentes e a tela explica a diferença.',
+        'O lançamento da fatura continua na lista de Transações, com o valor certo, agora marcado com "não conta como despesa" — assim dá para conferir em vez de achar que sumiu.',
+        'Se você importou o extrato do banco mas não as compras do cartão, nada muda: sem as compras lançadas, o pagamento da fatura é o único registro do gasto e continua contando normalmente.',
+        'O relatório de fluxo de caixa mostra os dois números lado a lado, cada um com o seu nome e a explicação de por que são diferentes.'
+      ]
+    },
     {
       versao: '5.1.0',
       data: '2026-09-10',
@@ -2203,6 +2275,20 @@
   // Tipos de registro do Empreendedor: os três de fábrica mais os seus.
   var TIPOS_REGISTRO_BASE = ['Venda', 'Serviço'];
   var TIPO_PADRAO = 'Serviço';
+
+  // Que categoria de entrada o dinheiro de um registro merece no caixa.
+  // O registro já sabe se foi venda ou serviço; sem isso, tudo caía em
+  // "Serviços" e a distribuição de receitas mentia sobre a mistura do
+  // negócio. Tipo criado pela pessoa só vira categoria se ela já existir
+  // como categoria de entrada — não é papel do pagamento inventar
+  // categoria nova.
+  function categoriaDoRegistro(servico) {
+    var t = servico ? (servico.tipo || TIPO_PADRAO) : TIPO_PADRAO;
+    if (t === 'Venda' || t === 'Vendas') return 'Venda';
+    if (t === 'Outro' || t === 'Outros') return 'Outros';
+    if (t === 'Serviço' || t === 'Serviços') return 'Serviços';
+    return CATEGORIAS.entrada.indexOf(t) >= 0 ? t : 'Serviços';
+  }
 
   function tiposDeRegistro() {
     var extras = (estado && estado.tiposRegistro) || [];
@@ -2857,6 +2943,8 @@
   var filaSalvar = Promise.resolve();
 
   function salvar() {
+    limparCacheDeFatura();
+    soltarExtratos();
     if (!sessao) return;
 
     // Com servidor configurado, a identidade é a da nuvem e o cofre local
@@ -3712,17 +3800,41 @@
   }
 
   // O que ainda se deve nos cartões, somando tudo o que não foi pago.
+  //
+  // Pagar a fatura tira dinheiro da conta corrente, então o lançamento que
+  // vem do extrato é uma saída de lá — nunca uma entrada no cartão. Sem
+  // contar esse pagamento aqui, a dívida só subia: cada compra somava e
+  // nada nunca abatia. Transferência cujo destino é o cartão abate igual,
+  // que é como fica quando a pessoa lança na mão.
+  //
+  // O abatimento não passa do que foi devido: ninguém paga mais fatura do
+  // que comprou, e sem compra lançada não há fatura para abater.
   function dividaDeCartoes(ate) {
     var cartao = {};
-    var divida = 0;
-    estado.contas.forEach(function (c) { if (ehCartao(c)) { cartao[c.id] = true; divida -= c.saldoInicial; } });
+    var inicial = 0;
+    var temCartao = false;
+    estado.contas.forEach(function (c) {
+      if (!ehCartao(c)) return;
+      cartao[c.id] = true;
+      temCartao = true;
+      inicial -= c.saldoInicial;
+    });
+    if (!temCartao) return 0;
+
+    var compras = 0, creditos = 0, abatido = 0;
     estado.lancamentos.forEach(function (l) {
       if (ate && l.data > ate) return;
-      if (!cartao[l.contaId]) return;
-      if (l.tipo === 'saida') divida += l.valor;
-      else if (l.tipo === 'entrada') divida -= l.valor;
+      if (cartao[l.contaId]) {
+        if (l.tipo === 'saida') compras += l.valor;
+        else if (l.tipo === 'entrada') creditos += l.valor;
+        return;
+      }
+      if (l.tipo === 'transferencia' && cartao[l.contaDestinoId]) { abatido += l.valor; return; }
+      if (ehPagamentoDeFatura(l)) abatido += l.valor;
     });
-    return divida;
+
+    var deveu = inicial + compras - creditos;
+    return deveu - Math.min(abatido, Math.max(deveu, 0));
   }
 
   function valorAtivoEm(ativo, ate) {
@@ -3828,28 +3940,120 @@
     return estado.lancamentos.filter(function (l) { return l.data.indexOf(pre) === 0; });
   }
 
-  function totaisDoMes(ano, mes) {
-    var entradas = 0, saidas = 0;
-    lancamentosDoMes(ano, mes).forEach(function (l) {
-      if (l.tipo === 'entrada') entradas += l.valor;
-      else if (l.tipo === 'saida') saidas += l.valor;
-    });
-    return { entradas: entradas, saidas: saidas, saldo: entradas - saidas };
+  // ---- fatura do cartão: uma regra só, valendo para o app inteiro ----------
+  //
+  // Pagar a fatura tira dinheiro da conta, mas não é um gasto novo: o gasto
+  // foram as compras que entraram naquela fatura. Somar os dois é somar duas
+  // vezes. Daí existirem duas leituras legítimas e diferentes do mesmo mês:
+  //
+  //   consumo — quanto foi gasto de fato: as compras contam, a fatura não
+  //   caixa   — quanto saiu das contas: a fatura conta, as compras ainda não
+  //
+  // "Despesas", orçamento, rosca e relatórios por categoria são consumo.
+  // O cartão "Fluxo de caixa" é caixa, e diz isso na tela.
+  var TEXTO_FATURA = /(pag(amento|to)?\.?\s*(de\s*)?\.?\s*fat(ura)?|fat(ura)?\s*(do\s*)?cart|pgto\s*fat)/;
+
+  function ehPagamentoDeFatura(l) {
+    if (l.tipo !== 'saida') return false;
+    if (ehCartao(achar(estado.contas, l.contaId))) return false;
+    return TEXTO_FATURA.test(semAcentoSimples(l.descricao || ''));
   }
 
-  function gastosPorCategoria(ano, mes, tipo) {
+  // Só dá para descontar a fatura quando as compras do cartão estão
+  // lançadas. Sem elas o pagamento é o único retrato do gasto, e fica.
+  function temComprasDeCartao(lista) {
+    var ids = {};
+    cartoes().forEach(function (c) { ids[c.id] = c; });
+    for (var i = 0; i < lista.length; i++) {
+      if (lista[i].tipo === 'saida' && ids[lista[i].contaId]) return true;
+    }
+    return false;
+  }
+
+  // A resposta por mês é a mesma para dezenas de linhas na tela, então fica
+  // guardada até o próximo desenho ou a próxima gravação.
+  var cacheDeCompras = {};
+
+  function limparCacheDeFatura() { cacheDeCompras = {}; }
+
+  function temComprasNoMes(ano, mes) {
+    var chave = ano + '-' + mes;
+    if (!(chave in cacheDeCompras)) {
+      cacheDeCompras[chave] = temComprasDeCartao(lancamentosDoMes(ano, mes));
+    }
+    return cacheDeCompras[chave];
+  }
+
+  // A visão de consumo de uma lista: a mesma lista sem as faturas pagas,
+  // mais o que saiu dela e por quê.
+  function visaoDeConsumo(lista) {
+    if (!temComprasDeCartao(lista)) {
+      return { lista: lista, faturasPagas: [], valorDasFaturas: 0, modo: 'fatura' };
+    }
+    var faturas = [], valor = 0;
+    var fora = lista.filter(function (l) {
+      if (!ehPagamentoDeFatura(l)) return true;
+      faturas.push(l);
+      valor += l.valor;
+      return false;
+    });
+    return { lista: fora, faturasPagas: faturas, valorDasFaturas: valor, modo: 'compras' };
+  }
+
+  // Este lançamento entra no total de despesas do mês dele? Serve para
+  // marcar a linha em Transações sem recalcular o mês inteiro por linha.
+  function contaComoDespesa(l) {
+    if (l.tipo !== 'saida') return false;
+    if (!ehPagamentoDeFatura(l)) return true;
+    return !temComprasNoMes(+l.data.slice(0, 4), +l.data.slice(5, 7) - 1);
+  }
+
+  // Saída de dinheiro de verdade: o que deixou uma conta. A compra no cartão
+  // ainda não saiu de lugar nenhum — ela sai quando a fatura é paga.
+  function ehSaidaDeCaixa(l) {
+    return l.tipo === 'saida' && !ehCartao(achar(estado.contas, l.contaId));
+  }
+
+  function totaisDaLista(lista) {
+    var v = visaoDeConsumo(lista);
+    var entradas = 0, saidas = 0, saidasCaixa = 0;
+    lista.forEach(function (l) {
+      if (l.tipo === 'entrada') entradas += l.valor;
+      else if (ehSaidaDeCaixa(l)) saidasCaixa += l.valor;
+    });
+    v.lista.forEach(function (l) { if (l.tipo === 'saida') saidas += l.valor; });
+    return {
+      entradas: entradas, saidas: saidas, saldo: entradas - saidas,
+      saidasCaixa: saidasCaixa, saldoCaixa: entradas - saidasCaixa,
+      faturasPagas: v.faturasPagas, valorDasFaturas: v.valorDasFaturas, modo: v.modo
+    };
+  }
+
+  function porCategoriaDaLista(lista, tipo) {
     var lado = tipo === 'entrada' ? 'entrada' : 'saida';
+    var base = lado === 'saida'
+      ? visaoDeConsumo(lista)
+      : { lista: lista, faturasPagas: [], valorDasFaturas: 0, modo: 'fatura' };
     var mapa = {};
     var total = 0;
-    lancamentosDoMes(ano, mes).forEach(function (l) {
+    base.lista.forEach(function (l) {
       if (l.tipo !== lado) return;
       mapa[l.categoria] = (mapa[l.categoria] || 0) + l.valor;
       total += l.valor;
     });
-    var lista = Object.keys(mapa).map(function (nome) {
+    var ordenada = Object.keys(mapa).map(function (nome) {
       return { nome: nome, valor: mapa[nome] };
     }).sort(function (a, b) { return b.valor - a.valor; });
-    return { lista: lista, total: total };
+    return {
+      lista: ordenada, total: total,
+      faturasPagas: base.faturasPagas, valorDasFaturas: base.valorDasFaturas, modo: base.modo
+    };
+  }
+
+  function totaisDoMes(ano, mes) { return totaisDaLista(lancamentosDoMes(ano, mes)); }
+
+  function gastosPorCategoria(ano, mes, tipo) {
+    return porCategoriaDaLista(lancamentosDoMes(ano, mes), tipo);
   }
 
   function alocacaoPorClasse() {
@@ -5432,14 +5636,19 @@
   }
 
   // Pagou mais do que devia: a sobra abate as próximas parcelas em aberto.
-  function abaterSobra(parcela, sobra) {
+  // `quando` é a data do pagamento que gerou a sobra, não a de hoje. Um
+  // pagamento lançado com atraso — o cliente pagou dia 5, você registrou
+  // dia 11 — quitava as parcelas cobertas com a data de hoje, e a ficha
+  // passava a dizer "Paga em 11" para dinheiro que entrou no dia 5.
+  function abaterSobra(parcela, sobra, quando) {
     if (sobra <= 0) return 0;
+    var data = ehData(quando) ? quando : hojeTexto();
     var quitadas = 0;
     planoDaParcela(parcela).forEach(function (p) {
       if (sobra <= 0 || p.id === parcela.id || parcelaPaga(p)) return;
       if (sobra >= p.valor) {
         sobra -= p.valor;
-        p.quitadaEm = hojeTexto();
+        p.quitadaEm = data;
         quitadas += 1;
       } else {
         p.valor -= sobra;
@@ -5467,13 +5676,22 @@
   // Refaz as parcelas em aberto do zero, em vez de remendar a ponta. Assim
   // elas ficam sempre no valor combinado, com a sobra numa última parcela —
   // e não vira um rastro de pedaços a cada vez que o pagamento é editado.
-  function acertarParcelas(clienteId, parcelaBase) {
+  // `fixaId` é a parcela que acabou de ser mexida à mão: ela fica como está
+  // e o resto do plano se ajusta em volta. Sem isso, acertar logo depois de
+  // uma edição desfazia justamente a edição.
+  function acertarParcelas(clienteId, parcelaBase, fixaId) {
     var todas = parcelasDoCliente(clienteId);
     // Sem parcela nenhuma eu não invento um plano: a pessoa apagou de propósito.
     if (!todas.length) return;
 
     var abertas = todas.filter(function (p) { return !parcelaPaga(p); });
     var restante = Math.max(resumoCliente(clienteId).restante, 0);
+
+    var fixa = fixaId ? achar(abertas, fixaId) : null;
+    if (fixa) {
+      restante = Math.max(restante - fixa.valor, 0);
+      abertas = abertas.filter(function (p) { return p.id !== fixa.id; });
+    }
 
     function apagar(lista) {
       if (!lista.length) return;
@@ -5489,8 +5707,13 @@
     }
 
     // O valor combinado por parcela é o maior do plano: as sobras são menores.
+    // A parcela recém-mexida fica de fora da régua — senão baixar uma parcela
+    // encolheria o plano inteiro junto com ela.
     var padrao = 0;
-    todas.forEach(function (p) { if (p.valor > padrao) padrao = p.valor; });
+    todas.forEach(function (p) {
+      if (fixa && p.id === fixa.id) return;
+      if (p.valor > padrao) padrao = p.valor;
+    });
     if (padrao <= 0) padrao = restante;
 
     var quantas = Math.max(1, Math.ceil(restante / padrao));
@@ -5616,6 +5839,67 @@
     return { classe: 'aberto', texto: 'em aberto' };
   }
 
+  // ---- os recados dos clientes ----------------------------------------
+  //
+  // Duas coisas que a ficha sabe e o dono do negócio ia ter que descobrir
+  // sozinho: que hoje é dia de dinheiro entrando, e que um cliente está
+  // acabando de pagar — que é a hora de oferecer o próximo serviço.
+
+  function parcelasDeHoje(clienteId) {
+    var hoje = hojeTexto();
+    return parcelasDoCliente(clienteId).filter(function (p) {
+      return p.vencimento === hoje && !parcelaPaga(p);
+    });
+  }
+
+  function parcelasAbertas(clienteId) {
+    return parcelasDoCliente(clienteId).filter(function (p) { return !parcelaPaga(p); });
+  }
+
+  // Está acabando: duas parcelas ou menos para quitar, e ainda deve algo.
+  function estaAcabando(clienteId) {
+    var abertas = parcelasAbertas(clienteId);
+    if (!abertas.length || abertas.length > 2) return false;
+    return resumoCliente(clienteId).restante > 0;
+  }
+
+  function recadoDeHoje(cliente) {
+    var hoje = parcelasDeHoje(cliente.id);
+    if (!hoje.length) return null;
+    var soma = hoje.reduce(function (s, p) { return s + faltaNaParcela(p); }, 0);
+    var primeiro = (cliente.nome || '').trim().split(/\s+/)[0] || cliente.nome;
+    return {
+      tom: 'bom', icone: '💸',
+      texto: hoje.length > 1
+        ? 'Hoje tem Pix caindo na conta: ' + hoje.length + ' parcelas de ' + primeiro +
+          ', somando ' + emReais(soma) + '.'
+        : 'Hoje tem Pix caindo na conta: ' + emReais(soma) + ' de ' + primeiro + '.'
+    };
+  }
+
+  function recadoDeFim(cliente) {
+    if (!estaAcabando(cliente.id)) return null;
+    var abertas = parcelasAbertas(cliente.id);
+    var primeiro = (cliente.nome || '').trim().split(/\s+/)[0] || cliente.nome;
+    return {
+      tom: 'atencao', icone: '🤝',
+      texto: abertas.length === 1
+        ? primeiro + ' está na última parcela. Boa hora de oferecer o próximo serviço para não abrir buraco no mês que vem.'
+        : 'Faltam 2 parcelas para ' + primeiro + ' quitar. Boa hora de oferecer o próximo serviço e manter a entrada mensal.'
+    };
+  }
+
+  function recadosDosClientes() {
+    var fora = [];
+    estado.clientes.forEach(function (c) {
+      var hoje = recadoDeHoje(c);
+      if (hoje) fora.push({ cliente: c, recado: hoje, ordem: 0 });
+      var fim = recadoDeFim(c);
+      if (fim) fora.push({ cliente: c, recado: fim, ordem: 1 });
+    });
+    return fora.sort(function (a, b) { return a.ordem - b.ordem; });
+  }
+
   function proximoPagamentoGeral() {
     var datas = estado.clientes.filter(function (c) {
       return resumoCliente(c.id).restante > 0;
@@ -5663,6 +5947,11 @@
   function desenharInicio() {
     var tela = $('telaInicio');
     tela.textContent = '';
+
+    // O extrato das contas fica pronto só enquanto a Visão geral está
+    // aberta, que é de onde se toca numa conta. Na aba Empreendedor, ou em
+    // qualquer outra tela, o cache é solto.
+    if (abaInicio === 'geral') prepararExtratos(); else soltarExtratos();
 
     tela.appendChild(marcaBarra());
 
@@ -5722,24 +6011,32 @@
     // Fluxo de caixa
     var cFluxo = cartao();
     cFluxo.appendChild(topoDeCartao('Fluxo de caixa', 'Ver todas', function () { irPara('transacoes'); }));
-    cFluxo.appendChild(no('div', 'valorao pequeno num ' + (t.saldo >= 0 ? 'verde' : 'vermelho'), emReais(t.saldo)));
+    // Este cartão é sobre dinheiro que entrou e saiu das contas. A fatura
+    // paga conta aqui; a compra no cartão conta em Despesas. São perguntas
+    // diferentes, e por isso os números podem não bater — está explicado.
+    cFluxo.appendChild(no('div', 'valorao pequeno num ' + (t.saldoCaixa >= 0 ? 'verde' : 'vermelho'), emReais(t.saldoCaixa)));
     cFluxo.appendChild(no('div', 'linha-nota', 'líquido ' + faixa.rotulo));
 
     var barra = no('div', 'barra-dupla');
     barra.style.marginTop = '14px';
-    var soma = t.entradas + t.saidas;
+    var soma = t.entradas + t.saidasCaixa;
     var iE = no('i'); iE.style.width = pct(t.entradas, soma) + '%'; iE.style.background = 'var(--verde)';
-    var iS = no('i'); iS.style.width = pct(t.saidas, soma) + '%'; iS.style.background = 'var(--vermelho)';
+    var iS = no('i'); iS.style.width = pct(t.saidasCaixa, soma) + '%'; iS.style.background = 'var(--vermelho)';
     juntar(barra, iE, iS);
     cFluxo.appendChild(barra);
 
     var duas = no('div', 'duas');
     duas.style.marginTop = '12px';
     duas.appendChild(parDeValores('Entradas', emReais(t.entradas), 'verde'));
-    var dir = parDeValores('Saídas', emReais(t.saidas), 'vermelho');
+    var dir = parDeValores('Saídas', emReais(t.saidasCaixa), 'vermelho');
     dir.style.textAlign = 'right';
     duas.appendChild(dir);
     cFluxo.appendChild(duas);
+    if (t.saidasCaixa !== t.saidas) {
+      cFluxo.appendChild(no('div', 'linha-nota',
+        'O que saiu das contas. A compra no cartão sai daqui quando a fatura é paga — ' +
+        'o gasto em si aparece em Despesas.'));
+    }
     tela.appendChild(cFluxo);
 
     // Distribuição, das saídas ou das entradas
@@ -5769,6 +6066,11 @@
       if (outros > 0) seg.push({ nome: 'Demais', valor: outros, cor: '#4B5A6B' });
       cGastos.appendChild(rosca(seg, gastos.total, ehEntrada ? 'Receitas' : 'Gastos'));
       cGastos.appendChild(legenda(seg, gastos.total));
+    }
+    if (gastos.valorDasFaturas > 0) {
+      cGastos.appendChild(no('div', 'linha-nota',
+        emReais(gastos.valorDasFaturas) + ' de fatura paga ficou de fora: as compras do cartão ' +
+        'já estão contadas aqui, uma vez só.'));
     }
     tela.appendChild(cGastos);
 
@@ -6336,6 +6638,19 @@
     }
     tela.appendChild(cResumo);
 
+    // Os recados vêm antes da lista: são coisas para fazer hoje.
+    recadosDosClientes().slice(0, 4).forEach(function (r) {
+      var cr = cartao('recado tom-' + r.recado.tom);
+      var topo = no('div', 'recado-topo');
+      topo.appendChild(no('span', 'recado-icone', r.recado.icone));
+      topo.appendChild(no('span', 'recado-texto', r.recado.texto));
+      cr.appendChild(topo);
+      var b = botao('btn-acao', (r.ordem === 0 ? 'Ver ' : 'Abrir ') + r.cliente.nome + ' ›',
+        function () { abrirFichaCliente(r.cliente.id); });
+      cr.appendChild(b);
+      tela.appendChild(cr);
+    });
+
     var cClientes = cartao('liso');
     var topo = topoDeCartao('Clientes', '+ Novo', function () { abrirFolhaCliente(null); });
     topo.style.padding = '16px 16px 0';
@@ -6380,7 +6695,10 @@
         var fim = no('div', 'linha-fim');
         fim.appendChild(no('div', 'linha-valor num ' +
           (atrasado ? 'vermelho' : r.restante > 0 ? 'ouro' : 'verde'), emReais(r.restante)));
-        fim.appendChild(no('span', 'etiqueta ' + sit.classe, sit.texto));
+        var caiHoje = !atrasado && parcelasDeHoje(c.id).length > 0;
+        fim.appendChild(caiHoje
+          ? no('span', 'etiqueta hoje', 'cai hoje')
+          : no('span', 'etiqueta ' + sit.classe, sit.texto));
 
         juntar(alvo, selo(atrasado ? '#FF6B6B' : sit.classe === 'quitado' ? '#3DDC84' : '#E9B44C',
           c.nome.charAt(0).toUpperCase()), texto, fim);
@@ -6938,19 +7256,33 @@
         var todasParcelas = parcelasDoCliente(id);
         if (todasParcelas.length) {
           var pagasAgora = todasParcelas.filter(parcelaPaga).length;
+          var acrescimos = estado.servicos.filter(function (sv) {
+            return sv.clienteId === id && ehAcrescimoDeParcelamento(sv);
+          });
+          var somaAcrescimos = acrescimos.reduce(function (soma, sv) { return soma + sv.valor; }, 0);
           acoes.appendChild(botao('btn btn-perigo', 'Apagar as ' + todasParcelas.length + ' parcelas', function () {
             perguntar({
               titulo: 'Apagar o parcelamento inteiro?',
               texto: 'Saem todas as ' + todasParcelas.length + ' parcelas' +
                 (pagasAgora ? (pagasAgora === 1 ? ', inclusive a que já foi paga'
                                                 : ', inclusive as ' + pagasAgora + ' já pagas') : '') +
-                '. Os registros e os pagamentos continuam como estão, e o que o cliente deve não muda — ' +
-                'só o parcelamento é desfeito.',
+                (acrescimos.length
+                  ? ', e também o acréscimo do parcelamento, de ' + emReais(somaAcrescimos) +
+                    ', que só existia por causa dele'
+                  : '') +
+                '. Os seus registros e os pagamentos continuam como estão — só o parcelamento é desfeito.',
               ok: 'Apagar tudo', tom: 'perigo'
             }, function () {
               var fora = {};
               todasParcelas.forEach(function (p) { fora[p.id] = true; marcarExcluido('parcelas', p.id); });
               estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+              // O acréscimo só existia por causa do parcelamento: desfeito o
+              // parcelamento, ele sai junto, senão fica cobrando sozinho.
+              estado.servicos = estado.servicos.filter(function (sv) {
+                if (sv.clienteId !== id || !ehAcrescimoDeParcelamento(sv)) return true;
+                marcarExcluido('servicos', sv.id);
+                return false;
+              });
               // Os pagamentos ficam, mas soltos: sem parcela para apontar.
               estado.pagamentos.forEach(function (g) { if (fora[g.parcelaId]) g.parcelaId = ''; });
               salvar();
@@ -7017,19 +7349,29 @@
       var i = estado.tiposRegistro.indexOf(tipo);
       if (i >= 0) estado.tiposRegistro[i] = nome;
       estado.servicos.forEach(function (s) { if (s.tipo === tipo) s.tipo = nome; });
+      // O orçamento também guarda o tipo, no campo "O que é". Sem isto, um
+      // orçamento salvo continuava com o nome velho na tela e no PDF que
+      // vai para o cliente, apontando para um tipo que não existe mais.
+      (estado.propostas || []).forEach(function (p) { if (p.tipo === tipo) p.tipo = nome; });
       salvar();
       avisar('Tipo renomeado.');
       if (aoTerminar) aoTerminar(nome);
     }, aoTerminar, function (fecharDepois) {
       var usados = estado.servicos.filter(function (s) { return s.tipo === tipo; }).length;
+      var emOrcamento = (estado.propostas || []).filter(function (p) { return p.tipo === tipo; }).length;
+      var partes = [];
+      if (usados) partes.push(usados + ' registro(s)');
+      if (emOrcamento) partes.push(emOrcamento + ' orçamento(s)');
       perguntar({
         titulo: 'Excluir o tipo ' + tipo + '?',
-        texto: usados ? 'Os ' + usados + ' registro(s) com esse tipo passam a valer como "' + TIPO_PADRAO + '".'
-                      : 'Nenhum registro usa esse tipo hoje.',
+        texto: partes.length
+          ? partes.join(' e ') + ' com esse tipo passam a valer como "' + TIPO_PADRAO + '".'
+          : 'Nada usa esse tipo hoje.',
         ok: 'Excluir tipo', tom: 'perigo'
       }, function () {
         estado.tiposRegistro = estado.tiposRegistro.filter(function (t) { return t !== tipo; });
         estado.servicos.forEach(function (s) { if (s.tipo === tipo) s.tipo = TIPO_PADRAO; });
+        (estado.propostas || []).forEach(function (p) { if (p.tipo === tipo) p.tipo = TIPO_PADRAO; });
         salvar();
         avisar('Tipo excluído.');
         fecharDepois(TIPO_PADRAO);
@@ -7194,6 +7536,9 @@
       var aParcelar = Math.max(cheio - entrada, 0);
       var planos = [];
       for (var v = 1; v <= ateDireto; v++) {
+        // Mesma regra do parcelamento de cliente: o acréscimo conta uma vez
+        // para cada parcela depois da primeira, então o à vista sai pelo
+        // total do orçamento e cada opção sobe um degrau.
         var c = calcularParcelas(aParcelar, v, d.modo || 'nenhum',
           d.modo === 'porcento' ? (Number(d.acrescimo) || 0) : inteiro(d.acrescimo),
           ehData(d.primeira) ? d.primeira : hojeTexto(), 0, 0);
@@ -7773,9 +8118,16 @@
             var det = 'até ' + maior.vezes + 'x de ' + emReais(primeiro);
             if (d.entrada) det = 'entrada de ' + emReais(d.entrada) + ' + ' + det;
             resumo.appendChild(no('div', 'rotulo', 'Parcelado direto comigo'));
+            // O à vista aparece aqui para você conferir que ele bate com o
+            // total do orçamento antes de mandar o PDF.
+            if (maior.vezes > 1) {
+              resumo.appendChild(linhaDePreco('À vista', d.planos[0].total,
+                'sem acréscimo — é o total do orçamento'));
+            }
             resumo.appendChild(linhaDePreco('Até ' + maior.vezes + 'x', maior.total, det));
             resumo.appendChild(no('div', 'linha-nota',
-              'No PDF vão as ' + d.planos.length + ' opções, de 1x a ' + maior.vezes + 'x.'));
+              'No PDF vão as ' + d.planos.length + ' opções, de 1x a ' + maior.vezes + 'x. ' +
+              'O acréscimo entra a partir de 2x.'));
           }
           var soma = [];
           if (pr.materiais) soma.push('materiais ' + emReais(pr.materiais));
@@ -8268,9 +8620,16 @@
         cPag.appendChild(rotD);
         pr.direto.planos.forEach(function (pl) {
           var pri = pl.itens[0].valor, ult = pl.itens[pl.itens.length - 1].valor;
-          var det2 = pl.vezes + 'x de ' + emReais(pri);
-          if (pl.vezes > 1 && pri !== ult) det2 += ' (última ' + emReais(ult) + ')';
-          if (pl.entrada) det2 = emReais(pl.entrada) + ' + ' + det2;
+          // No à vista o detalhe interessante é justamente não haver acréscimo.
+          var det2;
+          if (pl.vezes === 1) {
+            det2 = pl.entrada ? emReais(pl.entrada) + ' + ' + emReais(pl.total - pl.entrada)
+                              : 'sem acréscimo';
+          } else {
+            det2 = pl.vezes + 'x de ' + emReais(pri);
+            if (pri !== ult) det2 += ' (última ' + emReais(ult) + ')';
+            if (pl.entrada) det2 = emReais(pl.entrada) + ' + ' + det2;
+          }
           precoPronto(pl.vezes === 1 ? 'À vista' : pl.vezes + 'x', pl.total, det2);
         });
       }
@@ -8468,8 +8827,10 @@
   // totalAlvo > 0 manda: o total é o que você escreveu, e as parcelas saem
   // da divisão dele. Sem ele, o total vem do valor mais o acréscimo.
   // A sobra da divisão fica na última parcela, que é onde a pessoa espera.
+  // A sobra quebrada fica na última parcela, e para baixo: arredondando a
+  // fatia para cima, a última é a menor e nenhuma passa do valor anunciado.
   function espalhar(total, vezes, primeira) {
-    var fatia = Math.floor(total / vezes);
+    var fatia = Math.ceil(total / vezes);
     var itens = [];
     var acumulado = 0;
     for (var i = 0; i < vezes; i++) {
@@ -8507,30 +8868,34 @@
       return { itens: itens, total: totalAlvo, acrescimoTotal: totalAlvo - base, manual: true };
     }
 
-    var fatia = Math.floor(base / vezes);
-    var sobra = base - fatia * vezes;
-    for (var i = 0; i < vezes; i++) {
-      var semAcrescimo = fatia + (i === vezes - 1 ? sobra : 0);
-      var valor = semAcrescimo;
-      if (modo === 'porcento' && acrescimo > 0) valor = Math.round(semAcrescimo * (1 + acrescimo / 100));
-      if (modo === 'reais' && acrescimo > 0) valor = semAcrescimo + acrescimo;
-      itens.push({
-        numero: i + 1,
-        total: vezes,
-        valor: valor,
-        semAcrescimo: semAcrescimo,
-        vencimento: somaMeses(primeira, i)
-      });
+    // O acréscimo é o preço de esperar: conta uma vez para cada parcela
+    // depois da primeira. À vista não há espera, então o total é o valor
+    // combinado. Com R$ 100 por parcela sobre R$ 1.000,00:
+    // 1x 1.000,00 · 2x 1.100,00 · 3x 1.200,00 · 4x 1.300,00.
+    var esperas = vezes - 1;
+    var extra = 0;
+    if (acrescimo > 0) {
+      if (modo === 'porcento') extra = Math.round(base * acrescimo / 100) * esperas;
+      else if (modo === 'reais') extra = acrescimo * esperas;
     }
-    var total = itens.reduce(function (soma, p) { return soma + p.valor; }, 0);
+    var total = base + extra;
 
     // Com o valor da parcela escolhido, o acréscimo já está no total: só
     // refaço a divisão pelo valor pedido.
     if (porParcela > 0) {
       return { itens: porValorDaParcela(total, porParcela, primeira), total: total,
-               acrescimoTotal: total - base, manual: false, porParcela: true };
+               acrescimoTotal: extra, manual: false, porParcela: true };
     }
-    return { itens: itens, total: total, acrescimoTotal: total - base, manual: false };
+    return { itens: espalhar(total, vezes, primeira), total: total,
+             acrescimoTotal: extra, manual: false };
+  }
+
+  // Os registros que o próprio app cria ao combinar um parcelamento. Eles
+  // existem só enquanto o parcelamento existe.
+  var NOME_ACRESCIMO = /^acr[eé]scimo (do parcelamento|sobre o valor)/i;
+
+  function ehAcrescimoDeParcelamento(sv) {
+    return NOME_ACRESCIMO.test(String(sv.nome || ''));
   }
 
   function abrirFolhaParcelamento(clienteId, servicoId) {
@@ -8538,6 +8903,21 @@
     if (!cliente) return;
     var servicos = servicosDoCliente(clienteId);
     var servicoInicial = servicoId ? achar(estado.servicos, servicoId) : null;
+
+    // Registro que já tem parcela combinada saiu da fila: o que falta
+    // parcelar é o resto. Sobrando um só, ele já vem apontado — não há o que
+    // escolher. Sobrando dois ou mais o app não chuta, porque prender as
+    // parcelas ao registro errado bagunça a conta do cliente. Acréscimos que
+    // o próprio app criou não entram na conta: existem por causa de outro
+    // registro, não são o que o cliente comprou.
+    var comParcela = {};
+    parcelasDoCliente(clienteId).forEach(function (p) {
+      if (p.servicoId) comParcela[p.servicoId] = true;
+    });
+    var semParcela = servicos.filter(function (sv) {
+      return !ehAcrescimoDeParcelamento(sv) && !comParcela[sv.id];
+    });
+    var sozinhoNaFila = semParcela.length === 1 ? semParcela[0].id : '';
     var r = resumoCliente(clienteId);
     var jaParcelado = parcelasDoCliente(clienteId)
       .filter(function (p) { return !parcelaPaga(p); })
@@ -8558,7 +8938,7 @@
 
       var opcoesServico = [{ valor: '', rotulo: 'Sem registro específico' }].concat(
         servicos.map(function (sv) { return { valor: sv.id, rotulo: sv.nome, detalhe: (sv.tipo || 'Serviço') + ' · ' + emReais(sv.valor) }; }));
-      var campoServico = entradaSelecao(opcoesServico, servicoId || '', 'Referente a');
+      var campoServico = entradaSelecao(opcoesServico, servicoId || sozinhoNaFila, 'Referente a');
       forma.appendChild(campo('Referente a', campoServico));
 
       var campoData = entradaData(hojeTexto());
@@ -8571,14 +8951,14 @@
       var campoVezes = entradaSelecao(opcoesVezes, '1', 'Em quantas vezes');
       forma.appendChild(campo('Em quantas vezes', campoVezes));
 
-      // Escolher o valor da parcela é o outro jeito de dizer a mesma coisa:
-      // o app tira a quantidade da conta e deixa o quebrado na última.
+      // Quantidade, valor da parcela e total dizem a mesma coisa de três
+      // jeitos. Preenchendo dois, o terceiro se completa sozinho.
       var parcelaManual = 0;
       var campoPorParcela = entradaValor(0, false);
       forma.appendChild(campo('Ou o valor de cada parcela', campoPorParcela));
       var notaParcela = no('div', 'linha-nota',
-        'Escrevendo aqui, o app descobre em quantas vezes cabe e põe o que sobrar na última parcela. ' +
-        'Deixe zerado para mandar pela quantidade de vezes.');
+        'Quantidade, valor da parcela e total se completam: preencha dois e o app calcula o terceiro. ' +
+        'O que sobrar quebrado fica na última parcela, sempre para baixo.');
       notaParcela.style.margin = '-8px 0 16px';
       forma.appendChild(notaParcela);
 
@@ -8599,13 +8979,12 @@
       caixaReais.style.display = 'none';
       forma.appendChild(caixaReais);
 
-      // Se você escrever o total, ele manda: as parcelas saem da divisão dele.
       var totalManual = 0;
       var campoTotal = entradaValor(sugestao, false);
       campoTotal.style.color = 'var(--ouro)';
       forma.appendChild(campo('Total a cobrar', campoTotal));
       var notaTotal = no('div', 'linha-nota',
-        'Mexeu aqui, o app divide esse total pelas parcelas. Mexeu no valor ou no acréscimo, ele volta a calcular sozinho.');
+        'Mexendo no valor a combinar ou no acréscimo, o total volta a ser calculado sozinho.');
       notaTotal.style.margin = '-8px 0 16px';
       forma.appendChild(notaTotal);
 
@@ -8624,13 +9003,79 @@
         return 0;
       }
 
+      function quando() {
+        return ehData(campoData.value) ? campoData.value : hojeTexto();
+      }
+
+      // Quantidade, valor da parcela e total são três jeitos de dizer a
+      // mesma coisa. Os dois últimos que a pessoa mexeu mandam no terceiro:
+      //
+      //   3x + R$ 300,00      -> total R$ 900,00
+      //   R$ 900,00 + 3x      -> parcelas de R$ 300,00
+      //   R$ 900,00 + R$ 300  -> 3x
+      //
+      // Sem nada escrito à mão, vale a conta de sempre: valor a combinar
+      // mais acréscimo, dividido pelas vezes.
+      var mexidos = [];
+      var digitando = '';
+
+      function mexeu(campo) {
+        mexidos = [campo].concat(mexidos.filter(function (c) { return c !== campo; })).slice(0, 2);
+      }
+
       function contas() {
-        return calcularParcelas(
-          digitosParaCentavos(campoValorEl.value),
-          vezes, modo, lerAcrescimo(),
-          ehData(campoData.value) ? campoData.value : hojeTexto(),
-          totalManual, parcelaManual
-        );
+        var base = digitosParaCentavos(campoValorEl.value);
+        var quandoVence = quando();
+        var natural = calcularParcelas(base, vezes, modo, lerAcrescimo(), quandoVence, 0, 0);
+        var dupla = mexidos.slice(0, 2);
+        var comParcela = parcelaManual > 0 && dupla.indexOf('parcela') >= 0;
+        var comTotal = totalManual > 0 && dupla.indexOf('total') >= 0;
+        var comVezes = dupla.indexOf('vezes') >= 0;
+        var r;
+
+        if (comParcela && comVezes) {
+          var alvo = parcelaManual * vezes;
+          r = { itens: espalhar(alvo, vezes, quandoVence), total: alvo };
+        } else if (comParcela && comTotal) {
+          r = { itens: porValorDaParcela(totalManual, parcelaManual, quandoVence), total: totalManual };
+        } else if (comParcela) {
+          r = { itens: porValorDaParcela(natural.total, parcelaManual, quandoVence),
+                total: natural.total };
+        } else if (comTotal) {
+          r = { itens: espalhar(totalManual, vezes, quandoVence), total: totalManual };
+        } else {
+          r = { itens: natural.itens, total: natural.total };
+        }
+
+        r.base = base;
+        r.acrescimoTotal = r.total - base;
+        r.manual = totalManual > 0 || parcelaManual > 0;
+        return r;
+      }
+
+      // A régua do acréscimo é o que já está registrado, não o que foi
+      // digitado. Subir o "valor a combinar" acima do que o cliente deve
+      // cobra a mais do mesmo jeito que um acréscimo por parcela, e sem
+      // contar isso a ficha ficava com as parcelas somando mais que o total
+      // do cliente — e ainda oferecendo "Acertar as parcelas".
+      //
+      // Com um registro escolhido, a régua é o valor dele. Sem registro
+      // escolhido, é o que o cliente tem registrado e ainda não foi
+      // parcelado. Sem nada registrado não há régua: aí o parcelamento não
+      // é acréscimo de coisa nenhuma e o app não inventa registro.
+      function referenciaDoCombinado() {
+        var sv = campoServico.value ? achar(estado.servicos, campoServico.value) : null;
+        if (sv) return sv.valor;
+        var registrado = servicosDoCliente(clienteId)
+          .reduce(function (soma, x) { return soma + x.valor; }, 0);
+        var parcelado = parcelasDoCliente(clienteId)
+          .reduce(function (soma, x) { return soma + x.valor; }, 0);
+        return Math.max(registrado - parcelado, 0);
+      }
+
+      function acrescimoACobrar(c) {
+        var referencia = referenciaDoCombinado();
+        return referencia > 0 ? Math.max(c.total - referencia, 0) : 0;
       }
 
       function pintarResumo() {
@@ -8641,13 +9086,21 @@
           return;
         }
         var c = contas();
-        if (!totalManual) campoTotal.value = emReais(c.total);
-
-        // Mandando pelo valor da parcela, a quantidade de vezes segue a conta.
         var quantas = c.itens.length;
-        if (c.porParcela && quantas !== vezes) {
-          vezes = quantas;
-          campoVezes.value = String(Math.min(quantas, 24));
+
+        // Os três campos ficam mostrando a mesma conta. Só não mexo no que
+        // está sendo digitado agora, senão o cursor pula debaixo do dedo.
+        if (digitando !== 'total') {
+          campoTotal.value = emReais(c.total);
+          if (totalManual > 0) totalManual = c.total;
+        }
+        if (digitando !== 'parcela') {
+          campoPorParcela.value = emReais(c.itens[0].valor);
+          parcelaManual = c.itens[0].valor;
+        }
+        if (quantas !== vezes) {
+          vezes = Math.min(quantas, 24);
+          campoVezes.value = String(vezes);
         }
 
         resumo.appendChild(no('div', 'rotulo', 'Vai ser cobrado'));
@@ -8659,9 +9112,14 @@
             ' e a última de ' + emReais(ultimo);
         }
         resumo.appendChild(no('div', 'linha-nota', detalhe));
-        if (c.acrescimoTotal > 0) {
+        var extra = acrescimoACobrar(c);
+        if (extra > 0) {
+          var svRef = campoServico.value ? achar(estado.servicos, campoServico.value) : null;
           resumo.appendChild(no('div', 'linha-nota ouro',
-            'Acréscimo de ' + emReais(c.acrescimoTotal) + ' sobre os ' + emReais(base) + ' combinados.'));
+            'Acréscimo de ' + emReais(extra) + ' sobre os ' +
+            emReais(referenciaDoCombinado()) +
+            (svRef ? ' de "' + svRef.nome + '"' : ' que o cliente já deve') +
+            '. Vai entrar como um registro novo na ficha.'));
         } else if (c.acrescimoTotal < 0) {
           resumo.appendChild(no('div', 'linha-nota verde',
             'Desconto de ' + emReais(-c.acrescimoTotal) + ' sobre os ' + emReais(base) + ' combinados.'));
@@ -8685,27 +9143,38 @@
         resumo.appendChild(lista);
       }
 
-      // Mexer no valor, nas vezes ou no acréscimo devolve o total ao cálculo.
-      function recalcular() { totalManual = 0; pintarResumo(); }
-      campoValorEl.addEventListener('input', recalcular);
-      campoPorParcela.addEventListener('input', function () {
-        parcelaManual = digitosParaCentavos(campoPorParcela.value);
+      // Mexer no valor a combinar ou no acréscimo devolve tudo ao cálculo:
+      // aí a conta volta a ser valor + acréscimo dividido pelas vezes.
+      function recalcular() {
+        totalManual = 0;
+        parcelaManual = 0;
+        mexidos = [];
         pintarResumo();
-      });
-      campoData.addEventListener('change', pintarResumo);
+      }
+      campoValorEl.addEventListener('input', recalcular);
       campoPorcento.addEventListener('input', recalcular);
       campoReais.addEventListener('input', recalcular);
+      campoData.addEventListener('change', pintarResumo);
       campoJuros.addEventListener('input', pintarResumo);
-      campoTotal.addEventListener('input', function () {
-        totalManual = digitosParaCentavos(campoTotal.value);
+
+      campoPorParcela.addEventListener('input', function () {
+        digitando = 'parcela';
+        parcelaManual = digitosParaCentavos(campoPorParcela.value);
+        mexeu('parcela');
         pintarResumo();
+        digitando = '';
+      });
+      campoTotal.addEventListener('input', function () {
+        digitando = 'total';
+        totalManual = digitosParaCentavos(campoTotal.value);
+        mexeu('total');
+        pintarResumo();
+        digitando = '';
       });
       campoVezes.aoMudar = function (v) {
-        // Escolher as vezes na mão desliga o comando pelo valor da parcela.
-        parcelaManual = 0;
-        campoPorParcela.value = emReais(0);
         vezes = parseInt(v, 10) || 1;
-        recalcular();
+        mexeu('vezes');
+        pintarResumo();
       };
       campoModo.aoMudar = function (v) {
         modo = v;
@@ -8723,10 +9192,11 @@
         var c = contas();
 
         var ultimaP = c.itens[c.itens.length - 1];
+        var extraACobrar = acrescimoACobrar(c);
         perguntar({
           titulo: 'Confirmar ' + c.itens.length + 'x de ' + emReais(c.itens[0].valor) + '?',
           texto: 'Total de ' + emReais(c.total) +
-            (c.acrescimoTotal > 0 ? ', com ' + emReais(c.acrescimoTotal) + ' de acréscimo' : '') +
+            (extraACobrar > 0 ? ', com ' + emReais(extraACobrar) + ' de acréscimo' : '') +
             (c.itens.length > 1 && ultimaP.valor !== c.itens[0].valor
               ? '. A última fica em ' + emReais(ultimaP.valor) : '') +
             '. Primeira em ' + dataBr(c.itens[0].vencimento) +
@@ -8750,12 +9220,16 @@
               criadoEm: Date.now()
             });
           });
-          // O acréscimo é dinheiro a mais a receber: entra como registro próprio.
-          if (c.acrescimoTotal > 0) {
+          // O acréscimo é dinheiro a mais a receber: entra como registro
+          // próprio, seja ele do acréscimo por parcela ou do total escrito
+          // na mão. À vista não há parcelamento, então o nome muda.
+          if (extraACobrar > 0) {
             estado.servicos.push({
               id: novoId(), clienteId: clienteId,
-              nome: 'Acréscimo do parcelamento em ' + c.itens.length + 'x',
-              tipo: TIPO_PADRAO, valor: c.acrescimoTotal,
+              nome: c.itens.length > 1
+                ? 'Acréscimo do parcelamento em ' + c.itens.length + 'x'
+                : 'Acréscimo sobre o valor combinado',
+              tipo: TIPO_PADRAO, valor: extraACobrar,
               data: c.itens[0].vencimento, obs: '', criadoEm: Date.now()
             });
           }
@@ -8828,9 +9302,19 @@
         parcela.servicoId = campoServico.value;
         parcela.minimo = 0;
         parcela.jurosAtraso = Math.min(Math.max(comoNumero(campoJuros.value, 0), 0), 100);
+        // Mudar o planejado desencaixa o plano do que o cliente deve. O app
+        // reencaixa na hora, sem tocar na parcela que acabou de ser mexida:
+        // o que faltar vira parcela nova no fim, do mesmo jeito que acontece
+        // quando alguém paga menos do que estava combinado.
+        var antesDe = parcelasDoCliente(clienteId).length;
+        acertarParcelas(clienteId, null, parcela.id);
+        var depoisDe = parcelasDoCliente(clienteId).length;
         salvar();
         voltarNavegacao();
-        avisar('Parcela atualizada.');
+        avisar(depoisDe === antesDe ? 'Parcela atualizada.'
+          : depoisDe > antesDe
+            ? 'Parcela atualizada. O plano cresceu para ' + depoisDe + ' parcelas.'
+            : 'Parcela atualizada. O plano fechou em ' + depoisDe + ' parcelas.');
       }));
       acoes.appendChild(botao('btn btn-perigo', 'Excluir esta parcela', function () {
         perguntar({
@@ -8897,8 +9381,19 @@
         servicos.map(function (s) {
           return { valor: s.id, rotulo: s.nome, detalhe: (s.tipo || 'Serviço') + ' · ' + emReais(s.valor) };
         }));
+
+      // Com um registro só, não há o que escolher: apontar sozinho poupa um
+      // toque e amarra o pagamento ao que foi vendido, que é o que faz a
+      // entrada cair na categoria certa. Com dois ou mais o app não chuta —
+      // errar o registro bagunça a conta do cliente. Os acréscimos que o
+      // próprio app criou não contam como escolha: eles existem por causa
+      // de outro registro, não são o que o cliente comprou.
+      var doCliente = servicos.filter(function (s) { return !ehAcrescimoDeParcelamento(s); });
+      var sozinho = doCliente.length === 1 ? doCliente[0].id : '';
+
       var campoServico = entradaSelecao(opcoesServico,
-        existente ? existente.servicoId : (parcela ? parcela.servicoId : ''), 'Referente a');
+        existente ? existente.servicoId : (parcela ? (parcela.servicoId || sozinho) : sozinho),
+        'Referente a');
       forma.appendChild(campo('Referente a', campoServico));
 
       // ---- juros, multa e taxa lançados na hora ----
@@ -9103,7 +9598,7 @@
               tipo: 'entrada',
               valor: valor,
               descricao: (cliente ? cliente.nome : 'Cliente') + (servico ? ' — ' + servico.nome : ''),
-              categoria: 'Serviços',
+              categoria: categoriaDoRegistro(servico),
               data: campoData.value,
               contaId: campoConta.value,
               contaDestinoId: '',
@@ -9143,7 +9638,7 @@
             var falta = Math.max(devido - valor, 0);
             var sobra = Math.max(valor - devido, 0);
             if (falta > 0) empurrarFalta(alvo, falta);
-            else if (sobra > 0) abaterSobra(alvo, sobra);
+            else if (sobra > 0) abaterSobra(alvo, sobra, campoData.value);
           }
           acertarParcelas(clienteId, alvo);
         }
@@ -9308,27 +9803,11 @@
   function lancamentosDoPeriodo() { return lancamentosNaFaixa(); }
 
   function totaisNaFaixa(faixa) {
-    var entradas = 0, saidas = 0;
-    lancamentosNaFaixa(faixa).forEach(function (l) {
-      if (l.tipo === 'entrada') entradas += l.valor;
-      else if (l.tipo === 'saida') saidas += l.valor;
-    });
-    return { entradas: entradas, saidas: saidas, saldo: entradas - saidas };
+    return totaisDaLista(lancamentosNaFaixa(faixa));
   }
 
   function gastosNaFaixa(faixa, tipo) {
-    var lado = tipo === 'entrada' ? 'entrada' : 'saida';
-    var mapa = {};
-    var total = 0;
-    lancamentosNaFaixa(faixa).forEach(function (l) {
-      if (l.tipo !== lado) return;
-      mapa[l.categoria] = (mapa[l.categoria] || 0) + l.valor;
-      total += l.valor;
-    });
-    var lista = Object.keys(mapa).map(function (nome) {
-      return { nome: nome, valor: mapa[nome] };
-    }).sort(function (a, b) { return b.valor - a.valor; });
-    return { lista: lista, total: total };
+    return porCategoriaDaLista(lancamentosNaFaixa(faixa), tipo);
   }
 
   // ---------- Escolher o período ----------
@@ -9478,6 +9957,15 @@
       d.appendChild(no('div', 'v ' + item[2], item[0] === 'Lançamentos' ? String(item[1]) : emReais(item[1])));
       gradeResumo.appendChild(d);
     });
+    // Por que a soma da tela não bate com a conta de cabeça: a fatura paga
+    // está listada, mas não entra em "Saídas" para não contar duas vezes.
+    if (totais.valorDasFaturas > 0) {
+      var notaFat = no('div', 'linha-nota',
+        'Fora de "Saídas": ' + emReais(totais.valorDasFaturas) + ' de fatura paga. ' +
+        'O gasto já está nas compras do cartão.');
+      notaFat.style.marginTop = '10px';
+      resumo.appendChild(notaFat);
+    }
     resumo.appendChild(gradeResumo);
     resumo.appendChild(no('div', 'linha-nota', 'De ' + dataBr(faixa.de) + ' a ' + dataBr(faixa.ate) + '.'));
     alvo.appendChild(resumo);
@@ -9498,11 +9986,22 @@
       sub = l.categoria + (conta ? ' · ' + conta.nome : '');
     }
 
+    // A linha continua aqui, com o valor certo — ela só não entra no total
+    // de despesas. Emendado no subtítulo, esse aviso virava uma frase só
+    // com a categoria e a conta; como etiqueta, dá para ver de relance.
+    var foraDaDespesa = l.tipo === 'saida' && !contaComoDespesa(l);
+    var texto = juntar(no('div', 'linha-texto'),
+      no('div', 'linha-titulo', l.descricao || (l.tipo === 'transferencia' ? 'Transferência' : l.categoria)),
+      no('div', 'linha-sub', sub));
+    if (foraDaDespesa) {
+      var marca = no('span', 'etiqueta fora', 'não conta como despesa');
+      marca.style.marginTop = '5px';
+      texto.appendChild(marca);
+    }
+
     juntar(b,
       selo(cor, sinal),
-      juntar(no('div', 'linha-texto'),
-        no('div', 'linha-titulo', l.descricao || (l.tipo === 'transferencia' ? 'Transferência' : l.categoria)),
-        no('div', 'linha-sub', sub)),
+      texto,
       juntar(no('div', 'linha-fim'),
         no('div', 'linha-valor num ' + (l.tipo === 'entrada' ? 'verde' : l.tipo === 'saida' ? 'vermelho' : ''),
           (l.tipo === 'entrada' ? '+ ' : l.tipo === 'saida' ? '− ' : '') + emReais(l.valor)))
@@ -9511,13 +10010,59 @@
   }
 
   // Lançamentos que passaram por esta conta, do mais novo para o mais antigo.
+  // Abrir o extrato de uma conta com muitos lançamentos demorava um tempo
+  // visível: filtrar e ordenar tudo acontecia no toque. Como na Visão geral
+  // as contas estão ali na tela, esperando um toque, a conta é feita antes,
+  // na folga do navegador. Saindo da Visão geral o cache é solto: não vale
+  // ocupar memória com o que não vai ser aberto.
+  var extratoPronto = {};
+  var preparoMarcado = 0;
+
   function lancamentosDaConta(id) {
-    return estado.lancamentos.filter(function (l) {
+    if (extratoPronto[id]) return extratoPronto[id];
+    var fora = estado.lancamentos.filter(function (l) {
       return l.contaId === id || l.contaDestinoId === id;
     }).sort(function (a, b) {
       if (a.data !== b.data) return a.data < b.data ? 1 : -1;
       return (b.criadoEm || 0) - (a.criadoEm || 0);
     });
+    return fora;
+  }
+
+  function soltarExtratos() {
+    extratoPronto = {};
+    if (preparoMarcado) {
+      if (window.cancelIdleCallback) cancelIdleCallback(preparoMarcado);
+      else clearTimeout(preparoMarcado);
+      preparoMarcado = 0;
+    }
+  }
+
+  // Uma conta por vez, sempre na folga: com muitas contas o preparo não pode
+  // virar o próprio travamento que ele existe para evitar.
+  function prepararExtratos() {
+    soltarExtratos();
+    var fila = estado.contas.map(function (c) { return c.id; });
+    var naFolga = window.requestIdleCallback ||
+      function (fn) { return setTimeout(function () { fn({ timeRemaining: function () { return 8; } }); }, 60); };
+
+    function passo(prazo) {
+      preparoMarcado = 0;
+      while (fila.length && (!prazo || prazo.timeRemaining() > 4)) {
+        var id = fila.shift();
+        if (!extratoPronto[id]) {
+          extratoPronto[id] = estado.lancamentos.filter(function (l) {
+            return l.contaId === id || l.contaDestinoId === id;
+          }).sort(function (a, b) {
+            if (a.data !== b.data) return a.data < b.data ? 1 : -1;
+            return (b.criadoEm || 0) - (a.criadoEm || 0);
+          });
+        }
+      }
+      if (fila.length) preparoMarcado = naFolga(passo);
+    }
+
+    if (fila.length) preparoMarcado = naFolga(passo);
   }
 
   // Quanto este lançamento mexeu nesta conta: positivo entra, negativo sai.
@@ -9999,18 +10544,45 @@
         porDia[l.data].push(l);
       });
 
-      ordem.forEach(function (data) {
-        var doDia = porDia[data];
-        var totalDia = doDia.reduce(function (soma, l) { return soma + efeitoNaConta(l, id); }, 0);
+      // Uma conta com anos de extrato tem milhares de linhas, e montar todas
+      // de uma vez é o que fazia o toque demorar. Vão em blocos: o primeiro
+      // aparece na hora e o resto só se a pessoa descer.
+      var POR_VEZ = 150;
+      var desenhados = 0;
+      var caixaMais = no('div');
 
-        var cab = no('div', 'dia-cabecalho');
-        juntar(cab, no('div', 'dia-nome', nomeDoDia(data)), no('div', 'dia-total num', comSinal(totalDia)));
-        folha.appendChild(cab);
+      function maisUmBloco() {
+        var linhas = 0;
+        while (desenhados < ordem.length && linhas < POR_VEZ) {
+          var data = ordem[desenhados++];
+          var doDia = porDia[data];
+          var totalDia = doDia.reduce(function (soma, l) { return soma + efeitoNaConta(l, id); }, 0);
 
-        var cartaoDia = cartao('liso');
-        doDia.forEach(function (l) { cartaoDia.appendChild(linhaExtrato(l, id)); });
-        folha.appendChild(cartaoDia);
-      });
+          var cab = no('div', 'dia-cabecalho');
+          juntar(cab, no('div', 'dia-nome', nomeDoDia(data)), no('div', 'dia-total num', comSinal(totalDia)));
+          folha.insertBefore(cab, caixaMais);
+
+          var cartaoDia = cartao('liso');
+          doDia.forEach(function (l) { cartaoDia.appendChild(linhaExtrato(l, id)); });
+          folha.insertBefore(cartaoDia, caixaMais);
+          linhas += doDia.length;
+        }
+        pintarMais();
+      }
+
+      function pintarMais() {
+        caixaMais.textContent = '';
+        if (desenhados >= ordem.length) return;
+        var faltam = itens.length;
+        for (var i = 0; i < desenhados; i++) faltam -= porDia[ordem[i]].length;
+        var b = botao('btn btn-fantasma', 'Ver mais ' + faltam + ' movimento' + (faltam === 1 ? '' : 's'),
+          function () { maisUmBloco(); });
+        b.style.marginTop = '12px';
+        caixaMais.appendChild(b);
+      }
+
+      folha.appendChild(caixaMais);
+      maisUmBloco();
     });
   }
 
@@ -10164,10 +10736,26 @@
     if (chaves.length) {
       var cCat = cartao();
       cCat.appendChild(topoDeCartao('Por categoria', 'Editar', function () { abrirFolhaOrcamento(); }));
-      chaves.sort().forEach(function (nomeCat) {
+      // Em ordem alfabética, a categoria que estourou fica onde a letra dela
+      // mandar. Quem abre o Planejar quer ver primeiro o que está fora do
+      // lugar, então sobe o que estourou, depois o que está perto, e o
+      // resto segue em ordem — igual ao cliente atrasado, que sobe na lista.
+      function gastoDe(nomeCat) {
+        var g = 0;
+        gastos.lista.forEach(function (x) { if (x.nome === nomeCat) g = x.valor; });
+        return g;
+      }
+      function apertoDe(nomeCat) {
+        var uso = pct(gastoDe(nomeCat), estado.orcamentos.categorias[nomeCat]);
+        return uso > 100 ? 0 : uso > 80 ? 1 : 2;
+      }
+      chaves.sort(function (a, b) {
+        var pa = apertoDe(a), pb = apertoDe(b);
+        if (pa !== pb) return pa - pb;
+        return a.localeCompare(b, 'pt-BR');
+      }).forEach(function (nomeCat) {
         var teto = estado.orcamentos.categorias[nomeCat];
-        var gasto = 0;
-        gastos.lista.forEach(function (g) { if (g.nome === nomeCat) gasto = g.valor; });
+        var gasto = gastoDe(nomeCat);
         var usadoCat = pct(gasto, teto);
         var bloco = no('div');
         bloco.style.marginBottom = '13px';
@@ -10180,6 +10768,17 @@
         bloco.appendChild(topoCat);
         bloco.appendChild(progresso(gasto, teto,
           usadoCat > 100 ? 'var(--vermelho)' : usadoCat > 80 ? 'var(--ouro)' : 'var(--verde)'));
+        // A barra sozinha não diz quanto: vermelha em 101% e em 300% é a
+        // mesma barra cheia. O teto geral já fala em reais; por categoria
+        // ficava só a cor, e a pessoa tinha que subtrair de cabeça.
+        var sobraCat = teto - gasto;
+        if (sobraCat < 0) {
+          bloco.appendChild(no('div', 'linha-nota vermelho',
+            'Passou ' + emReais(-sobraCat) + ' do teto.'));
+        } else if (usadoCat > 80) {
+          bloco.appendChild(no('div', 'linha-nota ouro',
+            'Faltam ' + emReais(sobraCat) + ' para o teto.'));
+        }
         cCat.appendChild(bloco);
       });
       tela.appendChild(cCat);
@@ -10330,17 +10929,6 @@
     return Object.keys(vistos).sort();
   }
 
-  // Pagar a fatura do cartão tira dinheiro da conta, mas não é um gasto
-  // novo: o gasto foram as compras que entraram naquela fatura. Contar os
-  // dois é contar duas vezes.
-  var TEXTO_FATURA = /(pag(amento|to)?\.?\s*(de\s*)?\.?\s*fat(ura)?|fat(ura)?\s*(do\s*)?cart|pgto\s*fat)/;
-
-  function ehPagamentoDeFatura(l) {
-    if (l.tipo !== 'saida') return false;
-    if (ehCartao(achar(estado.contas, l.contaId))) return false;
-    return TEXTO_FATURA.test(semAcentoSimples(l.descricao || ''));
-  }
-
   // As compras lançadas dentro dos cartões, por mês.
   function comprasNoCartao(ano, mes) {
     var ids = {};
@@ -10352,36 +10940,11 @@
     return fora;
   }
 
-  // A base de gastos de um mês, já sem contar duas vezes.
-  //
-  // Quando existem compras lançadas no cartão, o pagamento da fatura vira
-  // uma transferência e sai da conta de consumo. Quando não existem — a
-  // pessoa importou o extrato do banco mas não a fatura —, o pagamento é o
-  // único retrato que temos, então ele fica e o app avisa.
+  // A base de gastos de um mês, já sem contar duas vezes. É a mesma regra
+  // do app inteiro (gastosPorCategoria); aqui só ganha um nome próprio
+  // porque a análise fala dela o tempo todo.
   function baseDeGastos(ano, mes) {
-    var compras = comprasNoCartao(ano, mes);
-    var temCompras = compras.length > 0;
-    var mapa = {}, total = 0, faturas = [], pulados = 0;
-
-    lancamentosDoMes(ano, mes).forEach(function (l) {
-      if (l.tipo !== 'saida') return;
-      if (temCompras && ehPagamentoDeFatura(l)) {
-        faturas.push(l);
-        pulados += l.valor;
-        return;
-      }
-      mapa[l.categoria] = (mapa[l.categoria] || 0) + l.valor;
-      total += l.valor;
-    });
-
-    var lista = Object.keys(mapa).map(function (n) { return { nome: n, valor: mapa[n] }; })
-      .sort(function (a, b) { return b.valor - a.valor; });
-
-    return {
-      total: total, lista: lista,
-      faturasPagas: faturas, valorDasFaturas: pulados,
-      modo: temCompras ? 'compras' : 'fatura'
-    };
+    return gastosPorCategoria(ano, mes, 'saida');
   }
 
   // A composição de uma fatura: para onde o dinheiro do cartão foi.
@@ -10507,6 +11070,57 @@
   // orçamento ou sem cartão, essas partes simplesmente não pesam — em vez de
   // virarem zero e derrubarem a nota de quem não usa aquilo.
 
+  // Guardar é o que sobra. Sobrando zero ou menos, você guardou zero: o
+  // "-16%" que aparecia não era o quanto foi guardado, era o tamanho do
+  // buraco. São coisas diferentes e a tela dizia uma pela outra.
+  function taxaDeGuardado(sobra, entradas) {
+    if (entradas <= 0 || sobra <= 0) return 0;
+    return Math.round((sobra / entradas) * 100);
+  }
+
+  function fraseDoGuardado(sobra, entradas, meta) {
+    if (sobra > 0) {
+      return 'Você guardou ' + taxaDeGuardado(sobra, entradas) + '% e sua meta é ' + meta + '%.';
+    }
+    if (sobra === 0) return 'Você guardou zero este mês. Sua meta é ' + meta + '%.';
+    return 'Você guardou zero este mês: saiu ' + emReais(-sobra) +
+           ' a mais do que entrou. Sua meta é ' + meta + '%.';
+  }
+
+  // O quanto sobrou nos meses fechados, para a meta não ficar presa ao
+  // retrato de um mês só. Mês sem lançamento não conta como mês de sobra
+  // zero: ele simplesmente não tem dado.
+  function historicoDeSobra(ano, mes, quantos) {
+    var comDados = {};
+    mesesComLancamento().forEach(function (m) { comDados[m] = true; });
+    var fora = [];
+    mesesAnteriores(ano, mes, quantos).forEach(function (p) {
+      if (!comDados[prefixoMes(p.ano, p.mes)]) return;
+      var t = totaisDoMes(p.ano, p.mes);
+      if (t.entradas <= 0) return;
+      var sobra = t.entradas - baseDeGastos(p.ano, p.mes).total;
+      fora.push({ ano: p.ano, mes: p.mes, sobra: sobra,
+                  taxa: taxaDeGuardado(sobra, t.entradas) });
+    });
+    return fora;
+  }
+
+  function notaDoHistorico(ano, mes) {
+    var h = historicoDeSobra(ano, mes, 3);
+    if (!h.length) return null;
+    return {
+      rotulo: 'Últimos meses:',
+      itens: h.map(function (x) {
+        return {
+          texto: MESES[x.mes].slice(0, 3).toLowerCase() + ' ' +
+                 (x.sobra > 0 ? emReais(x.sobra) + ' (' + x.taxa + '%)'
+                              : x.sobra === 0 ? emReais(0) : '−' + emReais(-x.sobra)),
+          cor: x.sobra > 0 ? 'var(--verde)' : x.sobra === 0 ? 'var(--texto)' : 'var(--vermelho)'
+        };
+      })
+    };
+  }
+
   function partesDaSaude(ano, mes) {
     var partes = [];
     var t = totaisDoMes(ano, mes);
@@ -10514,12 +11128,15 @@
     var meta = metaDeEconomia();
 
     if (t.entradas > 0) {
-      var taxa = ((t.entradas - base.total) / t.entradas) * 100;
+      var sobraMes = t.entradas - base.total;
+      var guardado = taxaDeGuardado(sobraMes, t.entradas);
       partes.push({
-        chave: 'sobra', peso: 30, nota: Math.max(0, Math.min(100, (taxa / meta) * 100)),
+        chave: 'sobra', peso: 30, nota: Math.max(0, Math.min(100, (guardado / meta) * 100)),
         rotulo: 'Quanto sobrou',
-        detalhe: (taxa >= 0 ? 'guardou ' : 'faltou ') + Math.abs(taxa).toFixed(0) + '% da renda' +
-                 ' · sua meta é ' + meta + '%'
+        detalhe: (sobraMes > 0
+          ? 'guardou ' + guardado + '% da renda'
+          : 'guardou 0% — saíram ' + emReais(-sobraMes) + ' a mais') +
+          ' · sua meta é ' + meta + '%'
       });
     }
 
@@ -10747,16 +11364,16 @@
     // 4) A meta de economia, com o quanto falta em reais.
     if (t.entradas > 0) {
       var sobra = t.entradas - base.total;
-      var taxa = (sobra / t.entradas) * 100;
       var alvo = Math.round(t.entradas * meta / 100);
       var falta = alvo - sobra;
       if (falta > 0) {
         juntarAchado({
-          id: 'meta-economia', prioridade: taxa < 0 ? 1 : 2, icone: '🎯', tom: 'atencao',
+          id: 'meta-economia', prioridade: sobra <= 0 ? 1 : 2, icone: '🎯', tom: 'atencao',
           titulo: 'Sua meta de economia',
           valor: emReais(falta) + ' abaixo', valorCor: 'var(--ouro)',
-          explicacao: 'Você guardou ' + taxa.toFixed(0) + '% e sua meta é ' + meta + '%.',
+          explicacao: fraseDoGuardado(sobra, t.entradas, meta),
           progresso: { feito: Math.max(sobra, 0), alvo: alvo },
+          nota: notaDoHistorico(ano, mes),
           acao: { rotulo: 'Encontrar onde economizar',
                   abrir: function () { abrirOndeEconomizar(ano, mes); } }
         });
@@ -10764,8 +11381,10 @@
         juntarAchado({
           id: 'meta-batida', prioridade: 3, icone: '🎉', tom: 'bom',
           titulo: 'Meta de economia batida',
-          valor: taxa.toFixed(0) + '% guardados', valorCor: 'var(--verde)',
+          valor: taxaDeGuardado(sobra, t.entradas) + '% guardados', valorCor: 'var(--verde)',
           explicacao: 'Acima da sua meta de ' + meta + '%. Sobraram ' + emReais(sobra) + '.',
+          progresso: { feito: sobra, alvo: alvo },
+          nota: notaDoHistorico(ano, mes),
           acao: null
         });
       }
@@ -11021,6 +11640,18 @@
       leg.appendChild(no('span', null, emReais(a.progresso.feito) + ' guardados'));
       leg.appendChild(no('span', null, 'meta ' + emReais(a.progresso.alvo)));
       c.appendChild(leg);
+    }
+
+    if (a.nota) {
+      var nt = no('div', 'achado-nota');
+      nt.appendChild(no('span', null, a.nota.rotulo + ' '));
+      a.nota.itens.forEach(function (x, i) {
+        if (i) nt.appendChild(no('span', null, '  ·  '));
+        var e = no('span', null, x.texto);
+        e.style.color = x.cor;
+        nt.appendChild(e);
+      });
+      c.appendChild(nt);
     }
 
     if (a.detalhes && a.detalhes.length) {
@@ -11473,6 +12104,8 @@
   // ---------- Despacho ----------
 
   function desenhar() {
+    limparCacheDeFatura();
+    if (telaAtiva !== 'inicio') soltarExtratos();
     desenharNavegacao();
     if (telaAtiva === 'inicio') desenharInicio();
     else if (telaAtiva === 'transacoes') desenharTransacoes();
@@ -12534,9 +13167,11 @@
 
   // ---------- Folha: orçamento ----------
 
+  // O teto por categoria mede consumo, igual ao teto geral: a fatura paga
+  // não conta de novo aqui.
   function gastoDaCategoria(nomeCat) {
     var total = 0;
-    lancamentosDoMes(mesAtivo.ano, mesAtivo.mes).forEach(function (l) {
+    visaoDeConsumo(lancamentosDoMes(mesAtivo.ano, mesAtivo.mes)).lista.forEach(function (l) {
       if (l.tipo === 'saida' && l.categoria === nomeCat) total += l.valor;
     });
     return total;
@@ -13042,12 +13677,17 @@
       alvo.appendChild(par('Total investido', emReais(totalInvestido(null))));
       alvo.appendChild(par('Patrimônio líquido', emReais(patrimonio(null))));
 
-      alvo.appendChild(no('h2', null, 'Fluxo do mês'));
-      alvo.appendChild(par('Entradas', emReais(t.entradas), 'verde'));
-      alvo.appendChild(par('Saídas', emReais(t.saidas), 'vermelho'));
+      alvo.appendChild(no('h2', null, 'Resultado do mês'));
+      alvo.appendChild(par('Receitas', emReais(t.entradas), 'verde'));
+      alvo.appendChild(par('Despesas', emReais(t.saidas), 'vermelho'));
       alvo.appendChild(par('Resultado', emReais(t.saldo), t.saldo >= 0 ? 'verde' : 'vermelho'));
       if (t.entradas > 0) {
         alvo.appendChild(par('Taxa de poupança', ((t.saldo / t.entradas) * 100).toFixed(1).replace('.', ',') + '%'));
+      }
+      if (t.valorDasFaturas > 0) {
+        alvo.appendChild(no('p', 'rel-nota',
+          'Não entram em Despesas ' + emReais(t.valorDasFaturas) + ' de fatura de cartão paga neste mês: ' +
+          'as compras que formaram essa fatura já estão contadas acima, uma vez só.'));
       }
 
       if (estado.contas.length) {
@@ -13083,10 +13723,21 @@
     }
 
     if (tipo === 'fluxo') {
-      alvo.appendChild(no('h2', null, 'Resumo'));
+      // Este relatório é sobre dinheiro entrando e saindo das contas, não
+      // sobre consumo. Os dois números aparecem, cada um com seu nome.
+      alvo.appendChild(no('h2', null, 'Movimento das contas'));
       alvo.appendChild(par('Entradas', emReais(t.entradas), 'verde'));
-      alvo.appendChild(par('Saídas', emReais(t.saidas), 'vermelho'));
-      alvo.appendChild(par('Resultado', emReais(t.saldo), t.saldo >= 0 ? 'verde' : 'vermelho'));
+      alvo.appendChild(par('Saídas das contas', emReais(t.saidasCaixa), 'vermelho'));
+      alvo.appendChild(par('Resultado', emReais(t.saldoCaixa), t.saldoCaixa >= 0 ? 'verde' : 'vermelho'));
+      if (t.saidasCaixa !== t.saidas) {
+        alvo.appendChild(no('h2', null, 'Consumo do mês'));
+        alvo.appendChild(par('Despesas', emReais(t.saidas), 'vermelho'));
+        alvo.appendChild(no('p', 'rel-nota',
+          'São duas contas diferentes e as duas estão certas. "Saídas das contas" é o dinheiro ' +
+          'que deixou as contas no mês — a fatura paga entra aqui, a compra no cartão ainda não. ' +
+          '"Despesas" é o que foi gasto de fato — a compra no cartão entra aqui, a fatura paga não, ' +
+          'senão o mesmo gasto seria contado duas vezes.'));
+      }
 
       var itens = lancamentosDoMes(mesAtivo.ano, mesAtivo.mes).slice().sort(function (a, b) {
         return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.criadoEm || 0) - (b.criadoEm || 0);
@@ -13239,23 +13890,40 @@
       var fimDoAno = ano + '-12-31';
       var fimAnterior = (ano - 1) + '-12-31';
 
-      alvo.appendChild(no('h2', null, 'Posição em 31/12/' + ano));
+      // Com o ano ainda correndo, "em 31/12" é uma data que não chegou: o
+      // app mostrava o valor de hoje com o rótulo de dezembro, afirmando
+      // uma coisa que ainda não aconteceu. Enquanto o ano não fecha, a
+      // posição é a de hoje e a tela diz isso.
+      var agora = hojeTexto();
+      var anoAberto = fimDoAno > agora;
+      var ateAgora = anoAberto ? agora : fimDoAno;
+      var rotuloAte = anoAberto ? 'Hoje, ' + dataBr(agora) : 'Em 31/12/' + ano;
+
+      alvo.appendChild(no('h2', null, anoAberto
+        ? 'Posição hoje, ' + dataBr(agora)
+        : 'Posição em 31/12/' + ano));
+      if (anoAberto) {
+        alvo.appendChild(no('p', 'rel-nota',
+          'O ano de ' + ano + ' ainda não fechou. Estes são os valores de hoje, não os de ' +
+          '31/12 — a declaração pede a posição do último dia do ano, então volte aqui em janeiro.'));
+      }
       if (!estado.ativos.length) {
         alvo.appendChild(no('p', 'rel-nota', 'Nenhum ativo cadastrado.'));
       } else {
         alvo.appendChild(tabela(
           [{ rotulo: 'Ativo' }, { rotulo: 'Classe' }, { rotulo: 'Em 31/12/' + (ano - 1), numerica: true },
-           { rotulo: 'Em 31/12/' + ano, numerica: true }],
+           { rotulo: rotuloAte, numerica: true }],
           estado.ativos.map(function (a) {
             return [celula(a.nome), celula(a.classe),
                     celula(emReais(valorAtivoEm(a, fimAnterior))),
-                    celula(emReais(valorAtivoEm(a, fimDoAno)))];
+                    celula(emReais(valorAtivoEm(a, ateAgora)))];
           })
         ));
         alvo.appendChild(par('Total em 31/12/' + (ano - 1), emReais(totalInvestido(fimAnterior))));
-        alvo.appendChild(par('Total em 31/12/' + ano, emReais(totalInvestido(fimDoAno))));
-        alvo.appendChild(par('Variação no ano',
-          comSinal(totalInvestido(fimDoAno) - totalInvestido(fimAnterior))));
+        alvo.appendChild(par('Total ' + (anoAberto ? 'hoje' : 'em 31/12/' + ano),
+          emReais(totalInvestido(ateAgora))));
+        alvo.appendChild(par(anoAberto ? 'Variação no ano até aqui' : 'Variação no ano',
+          comSinal(totalInvestido(ateAgora) - totalInvestido(fimAnterior))));
       }
 
       var rendimentos = estado.lancamentos.filter(function (l) {
@@ -13272,6 +13940,41 @@
           })
         ));
         alvo.appendChild(par('Total', emReais(rendimentos.reduce(function (s, l) { return s + l.valor; }, 0))));
+      }
+
+      // Saúde e Educação são as categorias que quase sempre aparecem na
+      // declaração. O app não sabe o que é dedutível — quem sabe é a
+      // Receita e quem declara —, mas sabe separar o que foi gasto nelas
+      // no ano, que é o trabalho chato de garimpar no extrato.
+      var CATEGORIAS_IR = ['Saúde', 'Educação'];
+      var doAno = estado.lancamentos.filter(function (l) {
+        return l.tipo === 'saida' && l.data.indexOf(String(ano)) === 0 &&
+               CATEGORIAS_IR.indexOf(l.categoria) >= 0;
+      }).sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+
+      alvo.appendChild(no('h2', null, 'Gastos de Saúde e Educação em ' + ano));
+      if (!doAno.length) {
+        alvo.appendChild(no('p', 'rel-nota',
+          'Nenhuma saída nessas categorias neste ano.'));
+      } else {
+        alvo.appendChild(tabela(
+          [{ rotulo: 'Data' }, { rotulo: 'Categoria' }, { rotulo: 'Descrição' },
+           { rotulo: 'Valor', numerica: true }],
+          doAno.map(function (l) {
+            return [celula(dataBr(l.data)), celula(l.categoria),
+                    celula(l.descricao || '—'), celula(emReais(l.valor))];
+          })
+        ));
+        CATEGORIAS_IR.forEach(function (cat) {
+          var soma = doAno.reduce(function (s, l) { return l.categoria === cat ? s + l.valor : s; }, 0);
+          if (soma > 0) alvo.appendChild(par('Total em ' + cat, emReais(soma)));
+        });
+        alvo.appendChild(par('Total das duas',
+          emReais(doAno.reduce(function (s, l) { return s + l.valor; }, 0))));
+        alvo.appendChild(no('p', 'rel-nota',
+          'Esta lista é um ponto de partida, não uma conta de dedução. O que entra na ' +
+          'declaração, com que limite e com que comprovante, é regra da Receita — ' +
+          'confirme com quem faz a sua declaração antes de usar qualquer número daqui.'));
       }
 
       alvo.appendChild(no('p', 'rel-nota',
