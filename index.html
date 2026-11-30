@@ -2933,7 +2933,8 @@
       versao: '5.117.0',
       data: '2026-11-30',
       itens: [
-        { r: "Embaixo da porcentagem de Receitas e Despesas no Início, bem pequeno: contra qual mês compara e quanto foi (\"vs out: R$ …\").", d: "blocoKpi: o \"↑/↓ x%\" compara o total do período escolhido com o período anterior (faixaAnterior). No modo mês é o mês anterior inteiro; em outros períodos, o mesmo tamanho de período logo antes. Embaixo da porcentagem entra uma linha .variacao-contra de 10,5px com \"vs\" + as três primeiras letras do mês anterior (ex.: \"vs out\"), ou \"vs anterior\" fora do modo mês, e o valor desse período. O valor tem a classe num, então embaça no modo privado. Vale também para o cartão Investido." }
+        { r: "Embaixo da porcentagem de Receitas e Despesas no Início, bem pequeno: contra qual mês compara e quanto foi (\"vs out: R$ …\").", d: "blocoKpi: o \"↑/↓ x%\" compara o total do período escolhido com o período anterior (faixaAnterior). No modo mês é o mês anterior inteiro; em outros períodos, o mesmo tamanho de período logo antes. Embaixo da porcentagem entra uma linha .variacao-contra de 10,5px com \"vs\" + as três primeiras letras do mês anterior (ex.: \"vs out\"), ou \"vs anterior\" fora do modo mês, e o valor desse período. O valor tem a classe num, então embaça no modo privado. Vale também para o cartão Investido." },
+        { r: "Transferência que perdeu um dos lados (extrato tirado ou lançamento apagado) volta sozinha a ser receita ou despesa, e pode ser juntada de novo.", d: "Os dois lados de uma transferência juntada ficam como saída e entrada, cada um com parTransferencia apontando para o outro. Tirando o extrato de um lado, o outro ficava com a marca apontando para um lançamento que não existe: já contava de novo como receita/despesa nos totais (semPernasDeTransferencia), mas sumia da aba de Transferências (paresJuntados pula quando o outro lado não existe) e não podia ser sugerido para juntar com o lado reimportado (a busca de pares pula quem tem marca). Agora soltarPernasOrfas() limpa a marca morta no começo de cada desenhar() e grava, com o motivo no histórico do saldo. Resultado: o lado que sobrou volta a ser receita ou despesa comum e, quando o outro lado é importado de novo, o par aparece em Transferências como \"ainda não juntada\"." }
       ]
     },
     {
@@ -13720,6 +13721,26 @@
     l.parTransferencia = '';
     if (outro) outro.parTransferencia = '';
     return outro;
+  }
+
+  // Transferência pela metade (pedido de 30/11/2026): quando um dos lados
+  // some (extrato tirado, lançamento apagado, outro aparelho), o que ficou
+  // perde a marca e volta a ser receita ou despesa, como era antes de
+  // juntar. Sem isso ele continuava na aba de Transferências como
+  // "juntada", com o outro lado em branco. Importando o lado de novo, o
+  // par volta a ser sugerido para juntar. Devolve quantas soltou.
+  function soltarPernasOrfas() {
+    if (!estado || !estado.lancamentos) return 0;
+    var temMarca = false;
+    for (var i = 0; i < estado.lancamentos.length; i++) { if (estado.lancamentos[i].parTransferencia) { temMarca = true; break; } }
+    if (!temMarca) return 0;
+    var existe = {};
+    estado.lancamentos.forEach(function (x) { existe[x.id] = true; });
+    var soltas = 0;
+    estado.lancamentos.forEach(function (l) {
+      if (l.parTransferencia && !existe[l.parTransferencia]) { l.parTransferencia = ''; soltas++; }
+    });
+    return soltas;
   }
 
   // Uma perna de transferência juntada: continua sendo saída ou entrada na
@@ -30284,6 +30305,9 @@
   }
 
   function desenhar() {
+    // Transferência com um lado apagado volta a ser receita/despesa (pedido
+    // de 30/11/2026). Achou alguma? Guarda, para não depender de outra mexida.
+    if (soltarPernasOrfas()) { comMotivo('transferência sem o outro lado voltou a ser receita ou despesa'); salvar(); }
     tirarSaldosDaExportacao();
     limparCacheDeFatura();
     cacheRadar = {};
