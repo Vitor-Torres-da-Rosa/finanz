@@ -136,7 +136,7 @@ await page.screenshot({ path: dir+'/s02-limite.png', fullPage: true });
 await page.goBack(); await folhaFechou(); await page.waitForTimeout(1200);
 await page.click('#navegacao button:has-text("Início")'); await page.waitForTimeout(1400);
 conferir('10d. a linha da lista diz quanto do limite já foi',
-  /0% do limite/.test(limpo(await page.textContent('#telaInicio'))),
+  /usado R\$\s*0,00 · 0%/.test(limpo(await page.textContent('#telaInicio'))),
   (limpo(await page.textContent('#telaInicio')).match(/C6 Bank cartão.{0,60}/) || ['?'])[0]);
 
 // Reabrindo, o melhor dia volta como 4: o app guardou o fechamento (3) e

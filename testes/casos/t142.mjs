@@ -123,10 +123,10 @@ await page.screenshot({ path: dir + '/z31-uber-historico.png', fullPage: true })
 // ---- gastos ----
 await page.click('#telaInicio .abas-modulo button:has-text("Gastos")'); await page.waitForTimeout(800);
 const gastos = await tela();
-conferir('16. combustível: R$ 50,00, 10 litros, 2 km por litro',
-  /R\$ 50,00/.test(gastos) && /10,00 litros/.test(gastos) && /2,0 km por litro/.test(gastos), gastos.slice(0, 260));
-await page.click('#telaInicio .abas-modulo button:has-text("Extras")'); await page.waitForTimeout(600);
-conferir('17. extras: a lavagem', /Lavagem/.test(await tela()) && /R\$ 15,00/.test(await tela()));
+// Gastos numa tela só (01/12/2026); km por litro pelo painel do carro.
+conferir('16. combustível: R$ 50,00, 10 litros; sem o km do painel, pede para lançar',
+  /Combustível · R\$ 50,00/.test(gastos) && /10,00 litros/.test(gastos) && /Km por litro: lance o km do painel/.test(gastos), gastos.slice(0, 400));
+conferir('17. extras: a lavagem, na mesma tela', /Lavagem · R\$ 15,00/.test(gastos));
 
 // ---- a entrada do Empreendedor ----
 await page.click('#telaInicio .modulo-voltar'); await page.waitForTimeout(800);

@@ -84,8 +84,8 @@ conferir('5. Despesas abre o detalhamento', /Detalhamento/.test(await page.textC
 conferir('6. começa pelas despesas, dia a dia', det.indexOf('Despesas · R$ 55,39') >= 0 &&
   det.indexOf('Despesas · R$ 55,39') < det.indexOf('Faturamento · '), det.slice(0, 200));
 conferir('7. ontem: a conta dos km, e quanto abasteceu',
-  /Combustível · 03 nov\s*57,3 km ÷ 8,3 km\/l × R\$ 5,85\s*− R\$ 40,39\s*abasteceu R\$ 100,00/.test(det), det.slice(0, 400));
-conferir('8. hoje: não abasteceu, fica fora do lucro', /Combustível · 04 nov\s*não abasteceu\s*R\$ 0,00\s*fora do lucro/.test(det), det.slice(0, 400));
+  /Combustível\s*57,3 km ÷ 8,3 km\/l × R\$ 5,85\s*03 nov\s*− R\$ 40,39\s*abasteceu R\$ 100,00/.test(det), det.slice(0, 400));
+conferir('8. hoje: não abasteceu, fica fora do lucro', /Combustível\s*não abasteceu\s*04 nov\s*R\$ 0,00\s*fora do lucro/.test(det), det.slice(0, 400));
 conferir('9. a lavagem aparece', /Lavagem.*− R\$ 15,00/.test(det));
 await page.screenshot({ path: dir + '/z59-detalhe-despesas.png', fullPage: true });
 await page.goBack(); await page.waitForTimeout(700);
