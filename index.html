@@ -2960,6 +2960,7 @@
         { r: "Anotações do carro: campo de orçamento e, no fim, a estimativa para fazer tudo.", d: "uberNotas ganhou orcamento (centavos, opcional). Na lista, a anotação pendente com orçamento mostra o valor no lugar de \"pendente\" (e \"orçamento · pendente\" embaixo). No fim do cartão, \"Estimativa para fazer tudo\" soma os orçamentos das pendentes e avisa quantas ainda estão sem orçamento. A estimativa não entra em gastos nem no lucro. O cartão ganhou o \"i\" (uber.notas)." },
         { r: "Uber › Resumo: o \"Hoje\" mostra a data, e dia só com gasto não aparece mais como \"0 corrida(s) · 0,0 km\".", d: "O rótulo virou \"Hoje · 30 nov\": sem nada lançado no dia, os quadros ficam em zero e parecia que o resumo não mostrava nada. O vazio de \"Registros de hoje\" diz a data do último registro e que o mês está no histórico, logo abaixo. No histórico, o dia sem corrida, km ou tempo (só abastecimento ou manutenção) mostra \"sem corridas · só gastos\" e o gasto em vermelho, em vez de R$ 0,00 e um lucro negativo." },
         { r: "Fatura do Inter: o débito automático parcial e o estorno dele não viram mais gasto.", d: "ajeitarFatura recebe o banco. Só no Inter, PAGAMENTO_NA_FATURA_INTER (/(est(orno)? )?deb(ito)? aut(om(atico)?)? parcial/) marca \"DEB AUT PARCIAL\" (o débito automático que pagou parte da fatura) e \"EST DEB AUTOM PARCIAL MAN\" (o estorno dele) como pagamento, e eles saem da conferência como o \"PAGAMENTO DE FATURA\". Antes entravam como dois gastos de R$ 500,00 (Gastos R$ 3.013,37 em vez de R$ 2.013,37). Os outros bancos não mudam. E o resumo da conferência mostra o período da data mais velha à mais nova (a fatura do Inter vem da mais nova para a mais velha e saía \"De 07/08 a 16/07\")." },
+        { r: "Importando fatura ou extrato, a conta escolhida é a do banco do arquivo; se ela não existe, o app cria ao importar.", d: "contaSugerida: com o banco reconhecido e nenhuma conta dele (pelo campo banco ou pelo nome, com ou sem \"Banco\" na frente), não cai mais na única conta do mesmo tipo: a fatura do Inter ia para o cartão do C6. O seletor fica em \"+ Criar conta Banco Inter (cartão)\" e importarEscolhidos cria a conta (novaContaDoBanco) só depois do \"É esse mesmo?\", que avisa \"Essa conta ainda não existe: eu crio agora\". Cancelando, nada é criado. Banco não reconhecido segue como antes." },
         { r: "Cartões no Início: o vencimento em destaque e o limite usado embaixo do valor.", d: "cartaoDeCartoes: a linha de baixo do nome mostra o vencimento sem o ano (\"Vence em 10/12\"), em dourado (.vence-cartao), porque cortava com \"…\". O \"% do limite\" saiu dali e foi para baixo do valor da fatura como \"usado R$ X · Y%\" (.limite-usado, embaça no modo privado)." },
         { r: "Os botões não colam mais no cartão de baixo no Início.", d: "#telaInicio .acoes + .cartao ganhou margin-top de 18px (no Uber, \"+ Anotar algo no carro\", \"+ Outro item de manutenção\" e \"+ Outra despesa\" encostavam no cartão de baixo)." }
       ]
@@ -36802,9 +36803,15 @@
         if (pool[i].banco === lido.banco.chave) return pool[i].id;
       }
       var alvo = semAcentoSimples(lido.banco.nome);
+      var curto = alvo.replace(/^banco /, '');
       for (var k = 0; k < pool.length; k++) {
-        if (semAcentoSimples(pool[k].nome).indexOf(alvo) >= 0) return pool[k].id;
+        var nk = semAcentoSimples(pool[k].nome);
+        if (nk.indexOf(alvo) >= 0 || new RegExp('(^|[^a-z0-9])' + curto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(nk)) return pool[k].id;
       }
+      // Banco reconhecido e nenhuma conta dele (01/12/2026): a fatura do
+      // Inter caía no único cartão que existia, o do C6. Agora fica em
+      // "+ Criar conta Banco Inter (cartão)", e importar cria a conta.
+      return '';
     }
     // Nada do tipo certo: melhor criar a conta do que enfiar um extrato de
     // conta dentro de um cartão de crédito.
@@ -36822,7 +36829,15 @@
 
   // Cria a conta do banco que eu reconheci, já com o nome, a cor e a marca.
   function criarContaDoBanco() {
-    var dados = extratoLido;
+    var conta = novaContaDoBanco(extratoLido);
+    salvar();
+    montarFolhaExtrato();
+    avisar('Conta ' + conta.nome + ' criada.');
+  }
+
+  // `soMontar`: devolve a conta sem guardar (a importação só guarda depois
+  // do "É esse mesmo?").
+  function novaContaDoBanco(dados, soMontar) {
     var b = dados.banco;
     var nome = b ? b.nome : 'Banco';
     if (dados.fatura) nome += ' (cartão)';
@@ -36834,11 +36849,10 @@
       cor: b ? b.cor : CORES[0],
       banco: b ? b.chave : ''
     };
+    if (soMontar) return conta;
     estado.contas.push(conta);
     dados.contaId = conta.id;
-    salvar();
-    montarFolhaExtrato();
-    avisar('Conta ' + conta.nome + ' criada.');
+    return conta;
   }
 
   // Tirar um lançamento de dentro da conferência, sem sair dela. Pedido do
@@ -37381,6 +37395,13 @@
     if (!escolhidos.length) return;
     var contaId = dados.contaId;
     var conta = achar(estado.contas, contaId);
+    // Banco reconhecido e sem conta escolhida: o seletor mostra "+ Criar
+    // conta …", e importar cria essa conta (pedido de 01/12/2026).
+    var contaNova = null;
+    if (!conta && dados.banco && (!contaId || contaId === '__nova__')) {
+      conta = contaNova = novaContaDoBanco(dados, true);
+      contaId = conta.id;
+    }
     if (!conta) {
       avisarCaixa('Falta escolher a conta',
         'Escolha em qual conta os lançamentos entram, ou crie a conta do banco ali no seletor.', function () {});
@@ -37401,11 +37422,13 @@
       texto: 'Estou lendo uma ' + oQue + ' do ' + deQuem + ' e vou lançar ' +
              escolhidos.length + ' lançamento(s) em "' + (conta ? conta.nome : '') + '"' +
              (conta ? ' (' + conta.tipo + ')' : '') + '.' +
+             (contaNova ? ' Essa conta ainda não existe: eu crio agora.' : '') +
              (trocadas ? ' Você trocou ' + trocadas + ' categoria(s).' : '') +
              (futuras ? ' E mais ' + futuras + ' parcela(s) nas próximas faturas.' : '') +
              ' Se não for isso, cancele e troque o banco ou a conta lá em cima.',
       ok: 'Sim, pode lançar'
     }, function () {
+      if (contaNova) { estado.contas.push(contaNova); dados.contaId = contaNova.id; }
       var agora = Date.now();
       var importacaoId = novoId();
       // Fatura: todos na fatura do vencimento. Sem vencimento nem cartão
