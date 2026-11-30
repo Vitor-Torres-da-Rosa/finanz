@@ -2938,7 +2938,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.119.0';
+  var VERSAO = '5.120.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2947,6 +2947,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.120.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "A fatura do cartão agora tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo com compras de julho.", d: "faturaDoCartao: rotulo vem de rotuloDaFatura(vence), o mês e o ano do vencimento (sem dia de vencimento no cartão, continua o do fechamento). Vale para as abas de mês da tela do cartão (o nome sai do f.vence), a conferência da importação (\"Tudo entra na fatura de setembro, que vence em 07/09\"), o \"Fatura de …\" da lista de cartões, os avisos de vencida e a prévia das parcelas na folha de despesa no cartão. A chave interna (f.chave) continua sendo o mês do fechamento: nada do que está gravado muda. Vinculada ao extrato: o pagamento no mês do vencimento agora também liga (antes só no mês do fechamento, que é diferente quando o cartão vence no mês seguinte ao fechamento). O \"i\" de Faturas explica (versão 4)." }
+      ]
+    },
     {
       versao: '5.119.0',
       data: '2026-12-01',
@@ -13985,17 +13992,26 @@
     if (!fecha) {
       var deM = comDia(ano, mes, 1);
       var ateM = comDia(ano, mes, 31);
+      var venceM = vence ? proximoDia(ano, mes, vence, 1) : '';
       return { chave: prefixoMes(ano, mes), de: deM, ate: ateM,
-               vence: vence ? proximoDia(ano, mes, vence, 1) : '',
-               rotulo: MESES[mes] + ' de ' + ano };
+               vence: venceM, rotulo: rotuloDaFatura(venceM, ano, mes) };
     }
     var antes = new Date(ano, mes - 1, 1);
     var de = proximoDia(antes.getFullYear(), antes.getMonth(), fecha, 0);
     de = somarUmDia(de);
     var ate = comDia(ano, mes, fecha);
+    var venceF = vence ? proximoDia(ano, mes, vence, vence > fecha ? 0 : 1) : '';
     return { chave: prefixoMes(ano, mes), de: de, ate: ate,
-             vence: vence ? proximoDia(ano, mes, vence, vence > fecha ? 0 : 1) : '',
-             rotulo: MESES[mes] + ' de ' + ano };
+             vence: venceF, rotulo: rotuloDaFatura(venceF, ano, mes) };
+  }
+
+  // A fatura tem o nome do mês em que vence (pedido de 01/12/2026): a que
+  // vence em 07/09 é a de setembro, mesmo com compras de julho. A chave
+  // interna continua sendo o mês do fechamento. Sem dia de vencimento, o
+  // nome é o do fechamento, como antes.
+  function rotuloDaFatura(vence, ano, mes) {
+    if (vence) { var v = vence.split('-'); return MESES[+v[1] - 1] + ' de ' + v[0]; }
+    return MESES[mes] + ' de ' + ano;
   }
 
   // Uma data que cai dentro da fatura com esse vencimento, neste cartão.
@@ -14100,8 +14116,10 @@
       if (achou) {
         usados[achou.id] = true; f.situacao = 'paga'; f.pagaEm = achou.data; f.pagamento = achou;
         // Ligada: o pagamento caiu no mesmo mês da fatura. Só aí as compras
-        // dela contam como gasto, no lugar do pagamento.
-        f.ligada = achou.data.slice(0, 7) === f.chave;
+        // dela contam como gasto, no lugar do pagamento. O mês da fatura é o
+        // do vencimento (01/12/2026); o do fechamento continua valendo, para
+        // não desligar o que já estava ligado.
+        f.ligada = achou.data.slice(0, 7) === f.chave || (!!f.vence && achou.data.slice(0, 7) === f.vence.slice(0, 7));
         return;
       }
       if (f.ate && f.ate >= hoje) f.situacao = 'aberta';
@@ -14276,8 +14294,9 @@
     if (chaves.indexOf(escolhida) < 0) escolhida = aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 3, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 4, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
+      'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
       'O pontinho do mês diz a situação: verde é paga, dourado é aberta ou futura, vermelho é vencida sem pagamento.',
       'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor e no mesmo mês. Aí as compras contam nos gastos, no lugar do pagamento.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
@@ -14298,7 +14317,7 @@
       mesDaFaturaNaTela[id] = chave;
       faixa.innerHTML = '';
       faturas.forEach(function (f) {
-        var p = f.chave.split('-');
+        var p = (f.vence || f.chave).split('-');
         var b = botao('mes-fatura' + (f.chave === chave ? ' ativa' : ''), null, function () {
           if (f.chave !== escolhida) mostrar(f.chave, f.chave > escolhida ? 'dir' : 'esq');
         });
@@ -31513,7 +31532,8 @@
         var cart = noCartao ? achar(estado.contas, campoConta.value) : null;
         var onde = function (o) {
           if (cart) {
-            var ch = faturaDaCompra(cart, o.data).chave.split('-');
+            var fc = faturaDaCompra(cart, o.data);
+            var ch = (fc.vence || fc.chave).split('-');
             return MESES[+ch[1] - 1].slice(0, 3) + '/' + ch[0];
           }
           return dataBr(o.data);
