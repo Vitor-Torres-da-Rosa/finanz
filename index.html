@@ -2680,7 +2680,7 @@
     vertical-align: middle; background: var(--fraco); }
   .mes-fatura .ponto.paga { background: var(--verde); }
   .mes-fatura .ponto.vencida { background: var(--vermelho); }
-  .mes-fatura .ponto.aberta, .mes-fatura .ponto.futura { background: var(--ouro); }
+  .mes-fatura .ponto.aberta, .mes-fatura .ponto.futura, .mes-fatura .ponto.fechada { background: var(--ouro); }
   /* O elo no mês: a fatura está vinculada ao extrato (pedido de 25/11/2026). */
   .mes-fatura .elo-fatura { display: inline-grid; vertical-align: middle; margin-left: 5px; color: var(--ouro); }
   .mes-fatura .elo-fatura svg { width: 14px; height: 14px; }
@@ -2938,7 +2938,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.120.1';
+  var VERSAO = '5.121.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2947,6 +2947,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.121.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Faturas do cartão: os meses seguem sem pular. A fatura sem lançamento aparece, com as parcelas que deviam cair nela.", d: "cartaoFaturasPorMes só mostrava as faturas com lançamento e a aberta. A que vence em 07/12 (fechou em 28/11, sem compras) sumia, a tela ia de novembro para janeiro e a parcela 5/6 não aparecia para lançar. Agora, entre a primeira e a última fatura, todo mês entra: o que falta vem de faturaDoCartao, vazio, com situação aberta (ainda não fechou), fechada (fechou e não venceu, ponto dourado) ou paga (venceu sem nada a pagar). As parcelas a lançar (parcelasQueFaltam) já valiam para fatura vazia." }
+      ]
+    },
     {
       versao: '5.120.1',
       data: '2026-12-01',
@@ -14299,6 +14306,28 @@
       faturas.sort(function (a, b) { return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0; });
     }
     var hoje = hojeTexto();
+    // Sem buracos entre os meses (pedido de 01/12/2026): a fatura que vence
+    // em 07/12 não tinha nenhum lançamento e sumia, pulando de novembro
+    // para janeiro, e a parcela 5/6 que devia cair nela não aparecia em
+    // lugar nenhum. O mês que falta entra vazio, com as parcelas a lançar.
+    if (faturas.length > 1) {
+      var cheias = [];
+      var pc0 = faturas[0].chave.split('-'), pcN = faturas[faturas.length - 1].chave.split('-');
+      var dMes = new Date(+pc0[0], +pc0[1] - 1, 1), fimMes = new Date(+pcN[0], +pcN[1] - 1, 1);
+      var porChave = {};
+      faturas.forEach(function (f) { porChave[f.chave] = f; });
+      for (var guarda = 0; dMes <= fimMes && guarda < 240; guarda++) {
+        var vazia = faturaDoCartao(cart, dMes.getFullYear(), dMes.getMonth());
+        if (porChave[vazia.chave]) cheias.push(porChave[vazia.chave]);
+        else {
+          vazia.itens = []; vazia.total = 0; vazia.pago = 0; vazia.resta = 0;
+          vazia.situacao = vazia.ate >= hoje ? 'aberta' : vazia.vence && vazia.vence >= hoje ? 'fechada' : 'paga';
+          cheias.push(vazia);
+        }
+        dMes = new Date(dMes.getFullYear(), dMes.getMonth() + 1, 1);
+      }
+      faturas = cheias;
+    }
     faturas.forEach(function (f) { if (f.de && f.de > hoje && f.situacao !== 'paga') f.situacao = 'futura'; });
     var chaves = faturas.map(function (f) { return f.chave; });
     var escolhida = mesDaFaturaNaTela[id];
