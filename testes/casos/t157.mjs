@@ -124,7 +124,7 @@ conferir('12. Manutenção mostra os km atuais pelo painel', /Km atual do carro\
 conferir('13. e as trocas, com quanto falta',
   /Troca de óleo e filtro\s*trocado com 45\.400 km · 07 nov\s*faltam 5\.000 km\s*em 50\.400 km/.test(t) &&
   /Filtro do ar-condicionado\s*registre a última troca/.test(t) && !/Filtro de óleo/.test(t), t.slice(0, 700));
-conferir('14. a anotação pendente e o histórico de trocas', /Anotações do carro\s*Barulho na suspensão dianteira/.test(t) && /Trocas feitas\s*Troca de óleo e filtro\s*07\/11\/2026 · 45\.400 km · 5W30 sintético\s*− R\$ 180,00/.test(t));
+conferir('14. a anotação pendente e o histórico de trocas', /Anotações do carro\s*i?\s*Barulho na suspensão dianteira/.test(t) && /Trocas feitas\s*Troca de óleo e filtro\s*07\/11\/2026 · 45\.400 km · 5W30 sintético\s*− R\$ 180,00/.test(t));
 await page.screenshot({ path: dir + '/z65-manutencao.png', fullPage: true });
 
 // ---- mudar o nome e o intervalo ----
@@ -175,7 +175,7 @@ await fecharFolhas();
 await aba('Manutenção');
 t = await tela();
 conferir('22. a anotação do registro foi para a Manutenção, e a resolvida saiu das pendentes',
-  /Anotações do carro\s*Pastilha de freio chiando/.test(t) && !/Barulho na suspensão dianteira/.test(t) && /Ver as resolvidas \(1\)/.test(t), (t.match(/Anotações do carro.{0,200}/) || [''])[0]);
+  /Anotações do carro\s*i?\s*Pastilha de freio chiando/.test(t) && !/Barulho na suspensão dianteira/.test(t) && /Ver as resolvidas \(1\)/.test(t), (t.match(/Anotações do carro.{0,200}/) || [''])[0]);
 
 // ---- recarregar mantém tudo ----
 await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(3500);
