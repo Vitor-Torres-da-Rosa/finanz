@@ -50,6 +50,8 @@ await page.evaluate(() => new Promise(res => {
     lancamentos: [],
     uberRegistros: [
       { id: 'a1-' + s, tipo: 'abastecimento', data: '2026-11-01', litros: 30, precoLitro: 600, valor: 18000, odometro: 45000, combustivel: 'Gasolina', criadoEm: 1 },
+      // No dia da primeira leitura do painel (abasteceu e depois rodou): conta.
+      { id: 'd0-' + s, tipo: 'dia', data: '2026-11-01', hora: '21:00', valor: 0, km: 100, viagens: 1, minutos: 60, plataforma: 'Uber', criadoEm: 2 },
       { id: 'd1-' + s, tipo: 'dia', data: '2026-11-03', hora: '20:00', valor: 30000, km: 200, viagens: 12, minutos: 300, plataforma: 'Uber', criadoEm: 2 },
       { id: 'a2-' + s, tipo: 'abastecimento', data: '2026-11-05', litros: 30, precoLitro: 600, valor: 18000, odometro: 45400, combustivel: 'Gasolina', criadoEm: 3 }
     ],
@@ -78,9 +80,9 @@ conferir('2. no topo do Resumo, os alertas de troca',
   /Troca de óleo e filtro: troca muito próxima\s*Faltam 400 km\. A troca está prevista para 45\.800 km\./.test(t) &&
   /Filtro de ar do motor: troca se aproximando\s*Faltam 600 km/.test(t) && t.indexOf('Troca de óleo e filtro:') < t.indexOf('Filtro de ar do motor:'), t.slice(0, 500));
 conferir('3. o filtro de combustível, longe, não alerta', !/Filtro de combustível:/.test(t));
-conferir('4. km fora do Uber: 400 no painel − 200 no Uber = 200, e a gasolina estimada',
-  /Km fora do Uber · novembro\s*Rodados no painel\s*400 km\s*No Uber\s*200,0 km\s*Fora do Uber\s*200,0 km\s*Gasolina estimada fora\s*− R\$ 90,00/.test(t) &&
-  /média de 13,3 km\/l \(pelos litros abastecidos\) e litro a R\$ 6,00/.test(t), (t.match(/Km fora do Uber.{0,420}/) || [''])[0]);
+conferir('4. km rodados: 400 no painel − 300 no Uber (contando o dia da primeira leitura) = 100, e a gasolina estimada',
+  /Km rodados · novembro\s*i?\s*Rodados no painel\s*400 km\s*No Uber\s*300,0 km\s*Fora do Uber\s*100,0 km\s*Gasolina estimada fora\s*− R\$ 45,00/.test(t) &&
+  /média de 13,3 km\/l \(pelos litros abastecidos\) e litro a R\$ 6,00/.test(t), (t.match(/Km rodados.{0,420}/) || [''])[0]);
 await page.screenshot({ path: dir + '/z64-resumo-alertas.png', fullPage: true });
 
 // ---- "Irei trocar" ----
