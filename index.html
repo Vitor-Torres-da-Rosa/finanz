@@ -2938,7 +2938,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.120.0';
+  var VERSAO = '5.120.1';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2947,6 +2947,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.120.1',
+      data: '2026-12-01',
+      itens: [
+        { r: "Cartão sem gastos: o botão \"Importar fatura\" não passa mais da borda do cartão.", d: "Na tela do cartão sem nenhuma fatura, o rótulo de arquivo com .btn (width: 100%) ganhava margem de 16px dos lados e saía para a direita. Agora tem width: calc(100% - 32px) e display: block, como os botões de \"Cadastrar primeiro cliente\" e \"Cadastrar primeiro ativo\"." }
+      ]
+    },
     {
       versao: '5.120.0',
       data: '2026-12-01',
@@ -14240,7 +14247,11 @@
         // arquivo, igual ao de cima.
         var importarVazio = rotuloDeArquivo('arquivoExtrato', 'btn btn-ouro');
         importarVazio.textContent = 'Importar fatura';
+        // Com width: 100% e a margem dos lados, o botão passava da borda do
+        // cartão (01/12/2026). A largura desconta as margens.
         importarVazio.style.margin = '0 16px 16px';
+        importarVazio.style.width = 'calc(100% - 32px)';
+        importarVazio.style.display = 'block';
         vazio.appendChild(importarVazio);
         folha.appendChild(vazio);
         return;
