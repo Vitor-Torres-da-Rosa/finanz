@@ -34,7 +34,7 @@ await page.screenshot({ path: dir+'/e01-fatura.png' });
 // cria a conta do banco
 await page.click('#folha .selecao'); await page.waitForTimeout(700);
 console.log('2. opções de conta:', await page.$$eval('#escolhaLista .escolha-item .txt', ns=>ns.map(x=>x.textContent.replace(/\s+/g,' '))));
-await page.click('#escolhaLista .escolha-item:has-text("Criar conta")'); await page.waitForTimeout(1500);
+await page.click('#escolhaLista .escolha-item:has-text("Criar o cartão")'); await page.waitForTimeout(1500);
 console.log('3. conta agora:', await page.textContent('#folha .selecao'));
 await page.screenshot({ path: dir+'/e02-conta-criada.png' });
 // confirma
