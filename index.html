@@ -275,6 +275,7 @@
   p.linha-sub { white-space: normal; overflow: visible; }
   .linha-fim { flex: 0 0 auto; text-align: right; }
   .linha-valor { font-size: 15px; font-weight: 700; }
+  .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
 
   .verde { color: var(--verde); }
@@ -2204,6 +2205,9 @@
   .barras-chave i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
   .chave-fat { background: var(--ouro); }
   .chave-lucro { background: var(--verde); }
+  .chave-despesa { background: var(--vermelho); }
+  .barra-despesa { left: 54%; right: 12%; background: linear-gradient(180deg, #FF9A9A, #D94B4B); opacity: .95; }
+  .barra-lucro.com-despesa { left: 12%; right: 54%; }
 
   .selo-icone svg { width: 20px; height: 20px; }
 
@@ -2920,7 +2924,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.117.0';
+  var VERSAO = '5.118.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2929,6 +2933,15 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.118.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Uber: o cartão \"Km fora do Uber\" virou \"Km rodados\", e o Uber do dia da primeira leitura do painel passou a contar.", d: "kmForaDoUber compara duas leituras do painel (os km lançados nos abastecimentos) com os km dos registros do Uber entre elas. Antes contava os registros com data depois da primeira leitura (x.data > inicio.data); agora conta desde o dia dela (>=): o registro do Uber não tem hora, e quem abastece e depois roda via o dia inteiro de fora (no caso do Vitor, os 84,6 km de 05/11 sumiam e \"No Uber\" dava 0). Dias do Uber antes da primeira leitura continuam fora, porque o painel não diz quanto o carro rodou neles. O cartão ganhou o \"i\" explicando cada linha e a nota diz que o Uber dos dois dias das leituras entra." },
+        { r: "Uber: o gráfico do histórico (dia, semana e mês) mostra também as despesas, em vermelho.", d: "graficoBarras aceita valor3 (despesas): uma barra vermelha fina à direita, dentro da coluna; com ela, o lucro (verde) vai para a esquerda. A escala considera as três. Tocando num dia, a linha de cima mostra o faturamento, as despesas e o lucro; sem tocar, o total do período. Dia sem faturamento e com despesa (só abastecimento, por exemplo) agora aparece no gráfico, só com a barra vermelha. Legenda: Faturamento, Despesas e Lucro. O gráfico do combustível, que usa a mesma função, não muda." },
+        { r: "Uber: no detalhamento das despesas, tudo em ordem de data, do mais novo para o mais velho, com a data pequena em cima do valor.", d: "Antes a lista do detalhamento (Despesas) vinha em dois blocos: primeiro o combustível de cada dia com fechamento, depois os abastecimentos avulsos e as outras despesas (manutenção, extras), cada bloco com a sua ordem, e um dia de 28/11 aparecia embaixo de um de 02/11. Agora as linhas dos dois blocos entram numa lista só, ordenada pela data (a mais nova em cima); no mesmo dia, mantém a ordem de antes. A data saiu do nome (\"Combustível · 05 nov\" virou \"Combustível\") e do texto de baixo (\"12/11/2026 · Troca de óleo\" virou \"Troca de óleo\") e foi para uma linha de 10,5px em cima do valor (linhaSimples ganhou a opção acima; linhaUber, o parâmetro dataEmCima, usado só nesse detalhamento). Assim o texto de baixo tem mais espaço e corta menos com \"…\"." }
+      ]
+    },
     {
       versao: '5.117.0',
       data: '2026-11-30',
@@ -14659,6 +14672,9 @@
   function linhaSimples(opcoes) {
     var l = opcoes.aoTocar ? botao('linha', null, opcoes.aoTocar) : no('div', 'linha');
     var fim = no('div', 'linha-fim');
+    // `acima`: um texto bem pequeno em cima do valor, como a data numa
+    // lista que já vem em ordem de data (pedido de 01/12/2026).
+    if (opcoes.acima) fim.appendChild(no('div', 'linha-acima', opcoes.acima));
     fim.appendChild(no('div', 'linha-valor num ' + (opcoes.cor || ''), opcoes.valor || ''));
     if (opcoes.nota) fim.appendChild(no('div', 'linha-nota num ' + (opcoes.corNota || ''), opcoes.nota));
     // `qtd`: um número curto que nunca some, colado à direita do título
@@ -14753,6 +14769,9 @@
       juntar(legenda,
         no('span', 'barras-quando', it ? it.titulo : legendaTotal.titulo),
         no('span', 'num ouro', emReais(it ? it.valor : legendaTotal.valor)),
+        (it ? it.valor3 != null : legendaTotal.valor3 != null)
+          ? no('span', 'num vermelho', 'despesas ' + emReais(it ? it.valor3 : legendaTotal.valor3))
+          : null,
         (it ? it.valor2 != null : legendaTotal.valor2 != null)
           ? no('span', 'num ' + ((it ? it.valor2 : legendaTotal.valor2) < 0 ? 'vermelho' : 'verde'),
               'lucro ' + emReais(it ? it.valor2 : legendaTotal.valor2))
@@ -14760,7 +14779,8 @@
     }
     contar(null);
     var maximo = 0;
-    itens.forEach(function (it) { maximo = Math.max(maximo, it.valor, it.valor2 || 0); });
+    itens.forEach(function (it) { maximo = Math.max(maximo, it.valor, it.valor2 || 0, it.valor3 || 0); });
+    var comDespesas = itens.some(function (it) { return it.valor3 != null; });
     var barras = no('div', 'barras');
     barras.setAttribute('role', 'img');
     barras.setAttribute('aria-label', itens.map(function (it) { return it.titulo + ' ' + emReais(it.valor); }).join(', '));
@@ -14774,8 +14794,16 @@
       cheia.style.height = (maximo ? Math.max(it.valor / maximo * 100, it.valor ? 2 : 0) : 0) + '%';
       cheia.style.animationDelay = (i * 25) + 'ms';
       trilho.appendChild(cheia);
+      // Despesas (pedido de 01/12/2026): fina, à direita; o lucro vai para
+      // a esquerda para os dois caberem dentro do faturamento.
+      if (it.valor3 != null && it.valor3 > 0) {
+        var gasto = no('div', 'barra barra-despesa');
+        gasto.style.height = (maximo ? Math.max(it.valor3 / maximo * 100, 2) : 0) + '%';
+        gasto.style.animationDelay = (i * 25 + 120) + 'ms';
+        trilho.appendChild(gasto);
+      }
       if (it.valor2 != null && it.valor2 > 0) {
-        var dentro = no('div', 'barra barra-lucro');
+        var dentro = no('div', 'barra barra-lucro' + (comDespesas ? ' com-despesa' : ''));
         dentro.style.height = (maximo ? it.valor2 / maximo * 100 : 0) + '%';
         dentro.style.animationDelay = (i * 25 + 80) + 'ms';
         trilho.appendChild(dentro);
@@ -16992,7 +17020,9 @@
     var painel = fim.odometro - inicio.odometro;
     var uber = 0, litros = 0, gastoComb = 0;
     estado.uberRegistros.forEach(function (x) {
-      if ((x.tipo === 'dia' || x.tipo === 'corrida') && x.data > inicio.data && x.data <= fim.data) uber += x.km || 0;
+      // O dia da primeira leitura conta (01/12/2026): o registro do Uber não
+      // tem hora, e quem abastece antes de rodar via o dia inteiro de fora.
+      if ((x.tipo === 'dia' || x.tipo === 'corrida') && x.data >= inicio.data && x.data <= fim.data) uber += x.km || 0;
       if (x.tipo === 'abastecimento' && x.id !== inicio.id && depoisDoInicio(x) && ateOFim(x)) { litros += x.litros || 0; gastoComb += x.valor; }
     });
     uber = Math.round(uber * 10) / 10;
@@ -17014,7 +17044,13 @@
   function cartaoKmForaDoUber(de, ate, titulo) {
     var k = kmForaDoUber(de, ate);
     var c = cartao('km-fora');
-    c.appendChild(topoDeCartao('Km fora do Uber · ' + titulo, null));
+    // "Km rodados" (pedido de 01/12/2026): o cartão mostra o painel, o
+    // Uber e o que sobra, não só o de fora.
+    c.appendChild(topoDeCartao('Km rodados · ' + titulo, null, null, null, { chave: 'uber.km', titulo: 'Km rodados', itens: [
+      'Rodados no painel: a diferença entre duas leituras do painel lançadas nos abastecimentos (a primeira e a última do período, ou a última de antes do período).',
+      'No Uber: os km dos seus registros do Uber entre essas duas leituras, contando o dia da primeira leitura e o da última.',
+      'Fora do Uber: o que o painel rodou além do Uber (mercado, farmácia, passeio), e a gasolina estimada desse uso, que já está dentro dos abastecimentos lançados.',
+      'Dias do Uber antes da primeira leitura do painel não entram: para contar, lance os km do painel num abastecimento de antes deles.'] }));
     if (!k.painel) {
       c.appendChild(no('div', 'linha-nota', k.leituras
         ? 'Lance os km do painel em mais um abastecimento para o app calcular quanto o carro rodou fora do Uber.'
@@ -17032,7 +17068,7 @@
       c.appendChild(lg);
     }
     c.appendChild(no('div', 'linha-nota',
-      'De ' + dataBr(k.inicio.data) + ' (' + milharBr(k.inicio.odometro) + ' km) a ' + dataBr(k.fim.data) + ' (' + milharBr(k.fim.odometro) + ' km). ' +
+      'De ' + dataBr(k.inicio.data) + ' (' + milharBr(k.inicio.odometro) + ' km) a ' + dataBr(k.fim.data) + ' (' + milharBr(k.fim.odometro) + ' km), contando o Uber desses dois dias. ' +
       (k.gasto
         ? 'Estimativa com média de ' + decimalBr(k.kmL, 1) + ' km/l (' + (k.origem === 'abastecimentos' ? 'pelos litros abastecidos' : 'a última que você digitou') +
           ') e litro a ' + emReais(k.preco) + '. Esse gasto já está dentro dos abastecimentos lançados.'
@@ -17136,7 +17172,9 @@
   }
 
   // `reabrir`: a folha de onde a linha foi tocada, para voltar a ela.
-  function linhaUber(x, reabrir) {
+  // `dataEmCima`: a data sai do nome e do texto de baixo e vai pequena em
+  // cima do valor (no detalhamento das despesas, pedido de 01/12/2026).
+  function linhaUber(x, reabrir, dataEmCima) {
     function abrir(f) {
       return function () {
         if (reabrir) porCima(reabrir, function () { f(x.id, true); });
@@ -17173,7 +17211,8 @@
       var antOdo = x.odometro ? odometroAnterior(x.data, x.id, x.criadoEm) : null;
       return linhaSimples({
         titulo: (x.combustivel || 'Combustível') + ' · ' + decimalBr(x.litros, 2) + ' L',
-        sub: dataBr(x.data) + ' · ' + emReais(x.precoLitro) + ' por litro',
+        sub: (dataEmCima ? '' : dataBr(x.data) + ' · ') + emReais(x.precoLitro) + ' por litro',
+        acima: dataEmCima ? dataCurta(x.data) : '',
         valor: '− ' + emReais(x.valor), cor: 'vermelho',
         // Os km do painel, e quanto rodou desde o abastecimento anterior.
         nota: x.odometro ? milharBr(x.odometro) + ' km' +
@@ -17184,7 +17223,8 @@
     }
     return linhaSimples({
       titulo: x.categoria || 'Despesa',
-      sub: dataBr(x.data) + (x.descricao ? ' · ' + x.descricao : ''),
+      sub: dataEmCima ? (x.descricao || '') : dataBr(x.data) + (x.descricao ? ' · ' + x.descricao : ''),
+      acima: dataEmCima ? dataCurta(x.data) : '',
       valor: '− ' + emReais(x.valor), cor: 'vermelho',
       selo: seloIcone('ferramenta', '#FF6B6B'),
       aoTocar: abrir(abrirFolhaGastoUber)
@@ -17886,10 +17926,11 @@
     c.appendChild(topoDeCartao(escalaUber === 'dia' ? 'Dia a dia ' + emPeriodoEmp()
       : escalaUber === 'semana' ? 'Últimas 8 semanas' : 'Últimos 6 meses', null));
     c.appendChild(graficoBarras(pedacos.map(function (p) {
-      return { rotulo: p.rotulo, titulo: p.titulo, valor: p.n.faturamento, valor2: p.n.lucro };
-    }), { titulo: 'No total', valor: t.faturamento, valor2: t.lucro }));
+      return { rotulo: p.rotulo, titulo: p.titulo, valor: p.n.faturamento, valor2: p.n.lucro, valor3: p.n.despesas };
+    }), { titulo: 'No total', valor: t.faturamento, valor2: t.lucro, valor3: t.despesas }));
     var leg = no('div', 'barras-chave');
     juntar(leg, juntar(no('span'), no('i', 'chave-fat'), document.createTextNode('Faturamento')),
+                juntar(no('span'), no('i', 'chave-despesa'), document.createTextNode('Despesas')),
                 juntar(no('span'), no('i', 'chave-lucro'), document.createTextNode('Lucro')));
     c.appendChild(leg);
     corpo.appendChild(c);
@@ -17998,6 +18039,11 @@
       var cD = cartao('liso detalhe-uber-despesas');
       cD.appendChild(topoDeCartao('Despesas · ' + emReais(n.despesas), null));
       var linhasD = 0;
+      // Tudo numa lista só, do mais novo para o mais velho (pedido de
+      // 01/12/2026): antes vinham primeiro os dias de combustível e depois
+      // os abastecimentos e as outras despesas, cada grupo com as suas
+      // datas, e ficava um em cima do outro.
+      var itensD = [];
       Object.keys(combDias).sort().reverse().forEach(function (d) {
         var c = combDias[d];
         var fechs = regs.filter(function (x) { return x.tipo === 'dia' && x.data === d; });
@@ -18012,21 +18058,25 @@
         if (c.avulsos) partes.push('abastecimento ' + emReais(c.avulsos));
         if (!partes.length) partes.push('não abasteceu');
         linhasD++;
-        cD.appendChild(linhaSimples({
-          titulo: 'Combustível · ' + dataCurta(d),
+        itensD.push({ data: d, el: linhaSimples({
+          titulo: 'Combustível',
           sub: partes.join(' · '),
+          acima: dataCurta(d),
           valor: c.total ? '− ' + emReais(c.total) : emReais(0), cor: c.total ? 'vermelho' : '',
           nota: !c.total ? 'fora do lucro' : c.abastecido > c.total ? 'abasteceu ' + emReais(c.abastecido) : '',
           selo: seloIcone('bomba', '#FF6B6B'),
           aoTocar: fechs.length ? function () { porCima(reabrir, function () { abrirFechamentoDoDia(d, true, fechs[0].id); }); } : null
-        }));
+        }) });
       });
       regs.forEach(function (x) {
         if (x.tipo === 'despesa' || (x.tipo === 'abastecimento' && !combDias[x.data])) {
           linhasD++;
-          cD.appendChild(linhaUber(x, reabrir));
+          itensD.push({ data: x.data, el: linhaUber(x, reabrir, true) });
         }
       });
+      itensD.map(function (it, i) { it.i = i; return it; })
+        .sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : a.i - b.i; })
+        .forEach(function (it) { cD.appendChild(it.el); });
       if (!linhasD) cD.appendChild(estadoVazio('Nenhuma despesa', 'Combustível e outras despesas do período aparecem aqui.'));
 
       var ordem = foco === 'faturamento' ? [cF, cL, cD] : foco === 'despesas' ? [cD, cL, cF] : [cL, cF, cD];
