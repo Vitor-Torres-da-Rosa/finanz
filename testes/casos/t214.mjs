@@ -37,7 +37,7 @@ await page.waitForSelector('#folha .item-extrato', { timeout: 60000 }); await pa
 const itens = await page.$$eval('#folha .item-extrato', ns => ns.map(n => n.textContent.replace(/\s+/g, ' ').trim()));
 console.log(itens.join('\n'));
 conferir('1. só a compra parcelada entra', itens.length === 1 && /LOJA EXEMPLO/.test(itens[0]) && /16\/07\/2026/.test(itens[0]), itens.length + ' itens');
-conferir('2. o débito automático parcial, o estorno dele e o pagamento da fatura ficam de fora', !itens.some(t => /DEB AUT|PAGAMENTO DE FATURA/i.test(t)));
+conferir('2. o débito automático parcial, o estorno dele, o pagamento da fatura e o pagamento on-line ficam de fora', !itens.some(t => /DEB AUT|PAGAMENTO DE FATURA|PAGAMENTO ON LINE/i.test(t)));
 const tela = limpo(await page.textContent('#folha'));
 conferir('3. gastos R$ 2.013,37', /Gastos R\$ 2\.013,37/.test(tela), (tela.match(/Gastos R\$ [\d.,]+/) || [''])[0]);
 conferir('4. o período vai da data mais velha para a mais nova', /De 16\/07\/2026 a 16\/07\/2026/.test(tela), (tela.match(/De \S+ a \S+/) || [''])[0]);

@@ -1,7 +1,7 @@
 # Fatura do cartao do Banco Inter (sintetica, nomes inventados), no
 # formato dos prints do Vitor de 01/12/2026: o debito automatico parcial
 # ("DEB AUT PARCIAL") e o estorno dele ("EST DEB AUTOM PARCIAL MAN") nao
-# sao compra, nem o "PAGAMENTO DE FATURA". So a parcela da loja e compra:
+# sao compra, nem o "PAGAMENTO DE FATURA" e o "PAGAMENTO ON LINE". So a parcela da loja e compra:
 # R$ 2.013,37. Gera inter-fatura-deb-parcial.pdf.
 paginas = []
 paginas.append([
@@ -14,6 +14,7 @@ paginas.append([
     (684, [(40, 'F1', '09 de ago. 2026'), (140, 'F1', 'EST DEB AUTOM PARCIAL MAN'), (360, 'F1', '-'), (480, 'F1', 'R$ 500,00')]),
     (670, [(40, 'F1', '07 de ago. 2026'), (140, 'F1', 'PAGAMENTO DE FATURA'), (360, 'F1', '-'), (480, 'F1', '+ R$ 2.013,40')]),
     (656, [(40, 'F1', '07 de ago. 2026'), (140, 'F1', 'DEB AUT PARCIAL'), (360, 'F1', '-'), (480, 'F1', '+ R$ 500,00')]),
+    (663, [(40, 'F1', '07 de ago. 2026'), (140, 'F1', 'PAGAMENTO ON LINE'), (360, 'F1', '-'), (480, 'F1', 'R$ 2.013,37')]),
     (642, [(40, 'F1', '16 de jul. 2026'), (140, 'F1', 'LOJA EXEMPLO* CICLANO (Parcela 02 de 06)'), (360, 'F1', '-'), (480, 'F1', 'R$ 2.013,37')]),
     (610, [(40, 'F1', 'Total da fatura'), (480, 'F1', 'R$ 2.013,37')]),
 ])
