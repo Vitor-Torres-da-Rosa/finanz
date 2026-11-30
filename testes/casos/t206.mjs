@@ -4,13 +4,18 @@
 // sincronizando, e tudo continua no celular.
 import { chromium, dir, ENDERECO } from '../comum.mjs';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const velho = path.join(aqui, '..', 'appteste', 'velho5110');
 fs.mkdirSync(velho, { recursive: true });
-for (const f of fs.readdirSync(path.join(aqui, '..', '..', 'versoes', '5.110.0'))) {
-  fs.copyFileSync(path.join(aqui, '..', '..', 'versoes', '5.110.0', f), path.join(velho, f));
+// O app 5.110.0 fica guardado aqui nos testes (a pasta versoes/ só guarda
+// as últimas e esta já saiu dela). As imagens vêm do app de hoje.
+const raizApp = path.join(aqui, '..', '..');
+fs.writeFileSync(path.join(velho, 'index.html'), zlib.gunzipSync(fs.readFileSync(path.join(aqui, '..', 'amostras', 'app-5.110.0.html.gz'))));
+for (const f of fs.readdirSync(raizApp).filter((f) => /\.(webp|png|svg|webmanifest)$/.test(f))) {
+  fs.copyFileSync(path.join(raizApp, f), path.join(velho, f));
 }
 fs.copyFileSync(path.join(aqui, '..', 'config-teste.js'), path.join(velho, 'config.js'));
 const ENDERECO_VELHO = ENDERECO.replace(/index\.html$/, '') + 'velho5110/index.html';
