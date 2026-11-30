@@ -31,8 +31,8 @@ await page.evaluate(() => new Promise(res => {
   const conta = 'cc' + s, imp = 'im' + s;
   const dados = {
     contas: [{ id: conta, nome: 'C6', tipo: 'Conta corrente', saldoInicial: 100000 }, { id: 'it' + s, nome: 'Itaú', tipo: 'Conta corrente', saldoInicial: 0 }],
-    importacoes: [{ id: imp, contaId: conta, banco: 'C6', arquivo: 'extrato.pdf', quando: Date.now(), quantos: 2, de: '2026-11-01', ate: '2026-11-09' },
-                  { id: 'ii' + s, contaId: 'it' + s, banco: 'Itaú', arquivo: 'itau.pdf', quando: Date.now(), quantos: 1, de: '2026-11-10', ate: '2026-11-14' }],
+    importacoes: [{ id: imp, contaId: conta, banco: 'C6', arquivo: 'extrato.pdf', quando: new Date('2026-11-09T12:00:00').getTime(), quantos: 2, de: '2026-11-01', ate: '2026-11-09' },
+                  { id: 'ii' + s, contaId: 'it' + s, banco: 'Itaú', arquivo: 'itau.pdf', quando: new Date('2026-11-14T12:00:00').getTime(), quantos: 1, de: '2026-11-10', ate: '2026-11-14' }],
     lancamentos: [
       { id: 'l1' + s, tipo: 'saida', valor: 5000, descricao: 'Mercado', categoria: 'Mercado', data: '2026-11-08', contaId: conta, importacaoId: imp },
       { id: 'l2' + s, tipo: 'saida', valor: 3000, descricao: 'Padaria', categoria: 'Alimentação', data: '2026-11-09', contaId: conta, importacaoId: imp },
@@ -53,7 +53,7 @@ await page.waitForFunction(() => /dias sem extrato|Principais|Ver a análise/.te
 await page.waitForTimeout(800);
 const tudo = limpo(await page.textContent('#folha'));
 conferir('2. o aviso é do banco parado, com os dias; o lançamento à mão não conta e o Itaú em dia não avisa',
-  /C6: 7 dias sem extrato\s*7 dias\s*O último lançamento do extrato do C6 é de 09\/11\/2026/.test(tudo) && !/Itaú: \d+ dias sem extrato/.test(tudo), (tudo.match(/.{0,40}dias sem extrato.{0,120}/) || [''])[0]);
+  /C6: 7 dias sem extrato\s*7 dias\s*O último extrato do C6 foi importado em 09\/11\/2026/.test(tudo) && !/Itaú: \d+ dias sem extrato/.test(tudo), (tudo.match(/.{0,40}dias sem extrato.{0,120}/) || [''])[0]);
 conferir('3. com o botão para importar', /Importar extrato/.test(tudo));
 await page.screenshot({ path: dir + '/z78-sino-extrato.png' });
 // 17/11/2026: o banco parado é aviso do sino, não assunto da análise do mês.

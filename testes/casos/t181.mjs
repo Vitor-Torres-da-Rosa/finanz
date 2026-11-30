@@ -23,12 +23,17 @@ await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitF
 await page.evaluate(() => new Promise(res => {
   const m = Math.random().toString(36).slice(2, 8);
   const conta = (id, nome, tipo) => ({ id: m + id, nome, tipo: tipo || 'Conta corrente', saldoInicial: 0 });
-  const imp = (id, c, de, ate) => ({ id: m + id, contaId: m + c, banco: 'X', arquivo: id + '.pdf', quando: Date.now(), quantos: 1, de, ate });
+  // Desde 30/11/2026 os dias contam do dia em que o extrato foi importado
+  // (quando), não do fim do período: aqui cada um foi importado no dia em
+  // que terminava, e o do Bradesco, velho, foi importado hoje.
+  const imp = (id, c, de, ate, em) => ({ id: m + id, contaId: m + c, banco: 'X', arquivo: id + '.pdf',
+    quando: em ? Date.now() : new Date(ate + 'T12:00:00').getTime(), quantos: 1, de, ate });
   const L = (id, c, data, imp) => ({ id: m + id, tipo: 'saida', valor: 1000, descricao: 'Compra ' + id, categoria: 'Outros', data, contaId: m + c, importacaoId: imp ? m + imp : undefined });
   const dados = {
-    contas: [conta('in', 'Banco Inter'), conta('c6', 'C6 Bank'), conta('it', 'Itaú'), conta('cart', 'Carteira', 'Dinheiro físico'), conta('nu', 'Nubank')],
+    contas: [conta('in', 'Banco Inter'), conta('c6', 'C6 Bank'), conta('it', 'Itaú'), conta('cart', 'Carteira', 'Dinheiro físico'), conta('nu', 'Nubank'), conta('br', 'Bradesco')],
     importacoes: [imp('i1', 'in', '2026-11-01', '2026-11-17'), imp('i0', 'in', '2026-10-01', '2026-10-31'),
-                  imp('i2', 'c6', '2026-10-20', '2026-11-05'), imp('i3', 'it', '2026-09-01', '2026-10-15')],
+                  imp('i2', 'c6', '2026-10-20', '2026-11-05'), imp('i3', 'it', '2026-09-01', '2026-10-15'),
+                  imp('i4', 'br', '2026-09-01', '2026-10-01', true)],
     lancamentos: [L('a', 'in', '2026-11-17', 'i1'), L('b', 'c6', '2026-11-05', 'i2'), L('c', 'it', '2026-10-15', 'i3'),
                   L('d', 'nu', '2026-11-18')] };
   const f = new File([JSON.stringify({ app: 'finanz', dados })], 'b.json', { type: 'application/json' });
@@ -45,11 +50,12 @@ const idade = async (nome) => {
   if (!(await e.count())) return null;
   return { t: limpo(await e.textContent()), cls: await e.getAttribute('class') };
 };
-const inter = await idade('Banco Inter'), c6 = await idade('C6 Bank'), itau = await idade('Itaú'), cart = await idade('Carteira'), nu = await idade('Nubank');
+const inter = await idade('Banco Inter'), c6 = await idade('C6 Bank'), itau = await idade('Itaú'), cart = await idade('Carteira'), nu = await idade('Nubank'), br = await idade('Bradesco');
 console.log(JSON.stringify({ inter, c6, itau, cart, nu }));
-conferir('1. Inter: extrato até 17/11, há 2 dias, em dia (verde)', inter && inter.t === '2 dias' && /em-dia/.test(inter.cls), inter && inter.t);
-conferir('2. C6: até 05/11, 14 dias, hora de atualizar (dourado)', c6 && c6.t === '14 dias' && /atencao/.test(c6.cls), c6 && c6.t);
-conferir('3. Itaú: até 15/10, 35 dias, bem velho (vermelho)', itau && itau.t === '35 dias' && /velho/.test(itau.cls), itau && itau.t);
+conferir('1. Inter: importado em 17/11, há 2 dias, em dia (verde)', inter && inter.t === '2 dias' && /em-dia/.test(inter.cls), inter && inter.t);
+conferir('2. C6: importado em 05/11, 14 dias, hora de atualizar (dourado)', c6 && c6.t === '14 dias' && /atencao/.test(c6.cls), c6 && c6.t);
+conferir('3. Itaú: importado em 15/10, 35 dias, bem velho (vermelho)', itau && itau.t === '35 dias' && /velho/.test(itau.cls), itau && itau.t);
+conferir('3b. extrato que acaba em 01/10, mas importado hoje: conta de hoje', br && br.t === 'hoje' && /em-dia/.test(br.cls), br && br.t);
 conferir('4. a carteira sem lançamento diz "sem lançamento"', cart && cart.t === 'sem lançamento', cart && cart.t);
 conferir('5. conta sem extrato importado diz "sem extrato"', nu && nu.t === 'sem extrato', nu && nu.t);
 const tipo = limpo(await contas.locator('.linha', { hasText: 'Banco Inter' }).first().locator('.linha-sub').textContent());

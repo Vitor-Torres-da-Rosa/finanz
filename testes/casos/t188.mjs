@@ -23,7 +23,8 @@ await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitF
 await page.evaluate(() => new Promise(res => {
   const m = Math.random().toString(36).slice(2, 8);
   const conta = (id, nome) => ({ id: m + id, nome, tipo: 'Conta corrente', saldoInicial: 0 });
-  const imp = (id, c, ate) => ({ id: m + id, contaId: m + c, banco: 'X', arquivo: id + '.pdf', quando: Date.now(), quantos: 1, de: '2026-11-01', ate });
+  // Importado no dia em que o extrato termina (os dias contam do quando).
+  const imp = (id, c, ate) => ({ id: m + id, contaId: m + c, banco: 'X', arquivo: id + '.pdf', quando: new Date(ate + 'T12:00:00').getTime(), quantos: 1, de: '2026-11-01', ate });
   const L = (id, c, data, i) => ({ id: m + id, tipo: 'saida', valor: 1000, descricao: 'Compra ' + id, categoria: 'Outros', data, contaId: m + c, importacaoId: m + i });
   const dados = {
     contas: [conta('in', 'Banco Inter'), conta('c6', 'C6 Bank'), conta('it', 'Itaú'), conta('br', 'Bradesco'), conta('nu', 'Nubank')],
