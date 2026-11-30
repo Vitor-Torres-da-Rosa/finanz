@@ -275,6 +275,8 @@
   p.linha-sub { white-space: normal; overflow: visible; }
   .linha-fim { flex: 0 0 auto; text-align: right; }
   .linha-valor { font-size: 15px; font-weight: 700; }
+  .vence-cartao { color: var(--ouro); font-weight: 600; }
+  .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
 
   .verde { color: var(--verde); }
@@ -522,6 +524,8 @@
   .forma[data-tipo="transferencia"] .valor-grande { color: var(--azul); }
 
   .acoes { display: flex; flex-direction: column; gap: 9px; margin-top: 20px; }
+  .acoes.acoes-duas { flex-direction: row; }
+  .acoes.acoes-duas .btn { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; }
 
   .btn {
     width: 100%;
@@ -2174,7 +2178,15 @@
   .detalhe-uber-lucro .pct { display: inline-block; min-width: 52px; margin-left: 8px; text-align: right;
     font-size: 12px; font-weight: 600; color: var(--suave); }
   .detalhe-uber-lucro .parcela-linha.total { border-bottom: 0; font-weight: 700; font-size: 15px; }
-  .detalhe-uber-faturamento > .cartao-topo, .detalhe-uber-despesas > .cartao-topo { padding: 16px 16px 0; margin-bottom: 8px; }
+  .detalhe-uber-faturamento > .cartao-topo, .detalhe-uber-despesas > .cartao-topo, .gastos-uber-categoria > .cartao-topo { padding: 16px 16px 0; margin-bottom: 8px; }
+  .gastos-uber-categoria { margin-top: 12px; }
+  .gastos-uber-resumo { padding: 0 16px 10px; }
+  .media-painel strong { color: var(--texto); }
+  .botao-sem-painel { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 1px 6px; vertical-align: 1px;
+    border: 1px solid rgba(233,180,76,.45); border-radius: 999px; background: transparent; color: var(--ouro); font-size: 10.5px; font-weight: 700; line-height: 1.4; }
+  .botao-sem-painel svg { width: 11px; height: 11px; }
+  .estimativa-conserto { margin: 0 16px; padding: 14px 0 12px; border-bottom: 0; font-weight: 700; font-size: 15px; }
+  .estimativa-conserto-nota { padding: 0 16px 14px; }
   .secao-rotulo { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--fraco); margin: 4px 2px 8px; }
 
   .grafico-animado { animation: revelar .9s ease both; }
@@ -2204,6 +2216,9 @@
   .barras-chave i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
   .chave-fat { background: var(--ouro); }
   .chave-lucro { background: var(--verde); }
+  .chave-despesa { background: var(--vermelho); }
+  .barra-despesa { left: 54%; right: 12%; background: linear-gradient(180deg, #FF9A9A, #D94B4B); opacity: .95; }
+  .barra-lucro.com-despesa { left: 12%; right: 54%; }
 
   .selo-icone svg { width: 20px; height: 20px; }
 
@@ -2606,6 +2621,9 @@
   .fechamento-nota { grid-column: 1 / -1; margin-top: 4px; }
   /* Folha do vendedor de doces: os botões não colam no cartão de baixo. */
   .folha .acoes + .cartao, .folha .acoes + .cartao-liso { margin-top: 18px; }
+  /* No Início também (01/12/2026): no Uber, "+ Anotar algo no carro" e
+     "+ Outra despesa" colavam no cartão de baixo. */
+  #telaInicio .acoes + .cartao { margin-top: 18px; }
   .historico-toggle {
     display: flex; justify-content: space-between; align-items: center; width: 100%;
     padding: 14px 16px; border-top: 1px solid rgba(198,158,78,.14);
@@ -2662,7 +2680,7 @@
     vertical-align: middle; background: var(--fraco); }
   .mes-fatura .ponto.paga { background: var(--verde); }
   .mes-fatura .ponto.vencida { background: var(--vermelho); }
-  .mes-fatura .ponto.aberta, .mes-fatura .ponto.futura { background: var(--ouro); }
+  .mes-fatura .ponto.aberta, .mes-fatura .ponto.futura, .mes-fatura .ponto.fechada { background: var(--ouro); }
   /* O elo no mês: a fatura está vinculada ao extrato (pedido de 25/11/2026). */
   .mes-fatura .elo-fatura { display: inline-grid; vertical-align: middle; margin-left: 5px; color: var(--ouro); }
   .mes-fatura .elo-fatura svg { width: 14px; height: 14px; }
@@ -2920,7 +2938,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.117.0';
+  var VERSAO = '5.121.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2929,6 +2947,53 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.121.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Faturas do cartão: os meses seguem sem pular. A fatura sem lançamento aparece, com as parcelas que deviam cair nela.", d: "cartaoFaturasPorMes só mostrava as faturas com lançamento e a aberta. A que vence em 07/12 (fechou em 28/11, sem compras) sumia, a tela ia de novembro para janeiro e a parcela 5/6 não aparecia para lançar. Agora, entre a primeira e a última fatura, todo mês entra: o que falta vem de faturaDoCartao, vazio, com situação aberta (ainda não fechou), fechada (fechou e não venceu, ponto dourado) ou paga (venceu sem nada a pagar). As parcelas a lançar (parcelasQueFaltam) já valiam para fatura vazia." }
+      ]
+    },
+    {
+      versao: '5.120.1',
+      data: '2026-12-01',
+      itens: [
+        { r: "Cartão sem gastos: o botão \"Importar fatura\" não passa mais da borda do cartão.", d: "Na tela do cartão sem nenhuma fatura, o rótulo de arquivo com .btn (width: 100%) ganhava margem de 16px dos lados e saía para a direita. Agora tem width: calc(100% - 32px) e display: block, como os botões de \"Cadastrar primeiro cliente\" e \"Cadastrar primeiro ativo\"." }
+      ]
+    },
+    {
+      versao: '5.120.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "A fatura do cartão agora tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo com compras de julho.", d: "faturaDoCartao: rotulo vem de rotuloDaFatura(vence), o mês e o ano do vencimento (sem dia de vencimento no cartão, continua o do fechamento). Vale para as abas de mês da tela do cartão (o nome sai do f.vence), a conferência da importação (\"Tudo entra na fatura de setembro, que vence em 07/09\"), o \"Fatura de …\" da lista de cartões, os avisos de vencida e a prévia das parcelas na folha de despesa no cartão. A chave interna (f.chave) continua sendo o mês do fechamento: nada do que está gravado muda. Vinculada ao extrato: o pagamento no mês do vencimento agora também liga (antes só no mês do fechamento, que é diferente quando o cartão vence no mês seguinte ao fechamento). O \"i\" de Faturas explica (versão 4)." }
+      ]
+    },
+    {
+      versao: '5.119.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Fatura do Inter: o \"PAGAMENTO ON LINE\" (pagamento da fatura passada) não entra mais como gasto.", d: "Entrou em PAGAMENTO_NA_FATURA_INTER (/\\bpagamento on ?-?line\\b/), junto do débito automático parcial e do estorno dele: marcado como pagamento de fatura e tirado da conferência, como o \"PAGAMENTO DE FATURA\". Só no Inter. Antes somava R$ 2.013,37 a mais nos gastos (R$ 4.026,74 em vez de R$ 2.013,37)." },
+        { r: "Na conferência de uma fatura, a lista de \"Cartão\" mostra só cartões de crédito.", d: "montarFolhaExtrato: com dados.fatura, as opções do seletor são só as contas de tipo Cartão de crédito, mais \"+ Criar o cartão <banco>\" (criado ao importar, depois do \"É esse mesmo?\"). Conta corrente que vinha escolhida de antes (extrato anterior do lote) é trocada pelo criar. Sem o cartão ainda, a folha usa um cartão provisório com o dia do vencimento impresso para dizer em qual fatura tudo entra, e o cartão criado nasce com esse dia de vencimento." }
+      ]
+    },
+    {
+      versao: '5.118.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Uber: o cartão \"Km fora do Uber\" virou \"Km rodados\", e o Uber do dia da primeira leitura do painel passou a contar.", d: "kmForaDoUber compara duas leituras do painel (os km lançados nos abastecimentos) com os km dos registros do Uber entre elas. Antes contava os registros com data depois da primeira leitura (x.data > inicio.data); agora conta desde o dia dela (>=): o registro do Uber não tem hora, e quem abastece e depois roda via o dia inteiro de fora (no caso do Vitor, os 84,6 km de 05/11 sumiam e \"No Uber\" dava 0). Dias do Uber antes da primeira leitura continuam fora, porque o painel não diz quanto o carro rodou neles. O cartão ganhou o \"i\" explicando cada linha e a nota diz que o Uber dos dois dias das leituras entra." },
+        { r: "Uber: o gráfico do histórico (dia, semana e mês) mostra também as despesas, em vermelho.", d: "graficoBarras aceita valor3 (despesas): uma barra vermelha fina à direita, dentro da coluna; com ela, o lucro (verde) vai para a esquerda. A escala considera as três. Tocando num dia, a linha de cima mostra o faturamento, as despesas e o lucro; sem tocar, o total do período. Dia sem faturamento e com despesa (só abastecimento, por exemplo) agora aparece no gráfico, só com a barra vermelha. Legenda: Faturamento, Despesas e Lucro. O gráfico do combustível, que usa a mesma função, não muda." },
+        { r: "Uber: no detalhamento das despesas, tudo em ordem de data, do mais novo para o mais velho, com a data pequena em cima do valor.", d: "Antes a lista do detalhamento (Despesas) vinha em dois blocos: primeiro o combustível de cada dia com fechamento, depois os abastecimentos avulsos e as outras despesas (manutenção, extras), cada bloco com a sua ordem, e um dia de 28/11 aparecia embaixo de um de 02/11. Agora as linhas dos dois blocos entram numa lista só, ordenada pela data (a mais nova em cima); no mesmo dia, mantém a ordem de antes. A data saiu do nome (\"Combustível · 05 nov\" virou \"Combustível\") e do texto de baixo (\"12/11/2026 · Troca de óleo\" virou \"Troca de óleo\") e foi para uma linha de 10,5px em cima do valor (linhaSimples ganhou a opção acima; linhaUber, o parâmetro dataEmCima, usado só nesse detalhamento). Assim o texto de baixo tem mais espaço e corta menos com \"…\"." },
+        { r: "Uber › Gastos numa tela só: o combustível e as outras despesas juntos, com cada categoria embaixo.", d: "desenharGastosUber: saíram as abas Combustível e Extras (abaGastosUber não é mais usada). A rosca junta o combustível (n.combustivel, o mesmo do lucro) e cada categoria das despesas; embaixo, um cartão por categoria (.gastos-uber-categoria), do mais caro para o mais barato, com as linhas (linhaUber com a data pequena em cima do valor). Combustível: litros, média do litro, R$ por km rodado e a média de km/l pelo painel. Os botões + Abastecimento e + Outra despesa ficam lado a lado. O gráfico de barras do combustível saiu: as despesas de cada dia estão no gráfico do histórico. Ganhou o \"i\" (uber.gastos)." },
+        { r: "Manutenção agora pode ser preventiva ou corretiva, com o que foi feito.", d: "Despesa de categoria Manutenção ganhou o campo manutencao ('preventiva' | 'corretiva' | ''), normalizado em limparDados. Na folha \"Outra despesa\", as fichas Preventiva/Corretiva só aparecem com Manutenção escolhida (.campo-manutencao), e \"Descrição\" virou \"O que foi feito\". A despesa criada por uma troca da aba Manutenção é preventiva (gravada na troca e, nas antigas, deduzida por uberTrocas.despesaId em tipoDeManutencao). O cartão da Manutenção em Gastos soma Preventiva e Corretiva, e cada linha diz o tipo antes do que foi feito." },
+        { r: "Km por litro calculado pelo painel do carro, com um aviso pequeno dos abastecimentos sem o km do painel.", d: "A conta antiga (km lançados no Uber ÷ litros) dava 4,4 km/l para o Vitor: os litros rodaram também fora do Uber e em dias sem registro. mediaPeloPainel(de, ate): km entre a primeira e a última leitura de painel do mês ÷ litros abastecidos depois da primeira leitura até a última (com ou sem painel, porque foram queimados no caminho). Abastecimentos antes da primeira leitura ficam fora. Os sem o km do painel aparecem num botãozinho (.botao-sem-painel, ⚠ + número) ao lado da média, que abre a lista para completar. Com menos de duas leituras, pede para lançar o km do painel." },
+        { r: "Anotações do carro: campo de orçamento e, no fim, a estimativa para fazer tudo.", d: "uberNotas ganhou orcamento (centavos, opcional). Na lista, a anotação pendente com orçamento mostra o valor no lugar de \"pendente\" (e \"orçamento · pendente\" embaixo). No fim do cartão, \"Estimativa para fazer tudo\" soma os orçamentos das pendentes e avisa quantas ainda estão sem orçamento. A estimativa não entra em gastos nem no lucro. O cartão ganhou o \"i\" (uber.notas)." },
+        { r: "Uber › Resumo: o \"Hoje\" mostra a data, e dia só com gasto não aparece mais como \"0 corrida(s) · 0,0 km\".", d: "O rótulo virou \"Hoje · 30 nov\": sem nada lançado no dia, os quadros ficam em zero e parecia que o resumo não mostrava nada. O vazio de \"Registros de hoje\" diz a data do último registro e que o mês está no histórico, logo abaixo. No histórico, o dia sem corrida, km ou tempo (só abastecimento ou manutenção) mostra \"sem corridas · só gastos\" e o gasto em vermelho, em vez de R$ 0,00 e um lucro negativo." },
+        { r: "Fatura do Inter: o débito automático parcial e o estorno dele não viram mais gasto.", d: "ajeitarFatura recebe o banco. Só no Inter, PAGAMENTO_NA_FATURA_INTER (/(est(orno)? )?deb(ito)? aut(om(atico)?)? parcial/) marca \"DEB AUT PARCIAL\" (o débito automático que pagou parte da fatura) e \"EST DEB AUTOM PARCIAL MAN\" (o estorno dele) como pagamento, e eles saem da conferência como o \"PAGAMENTO DE FATURA\". Antes entravam como dois gastos de R$ 500,00 (Gastos R$ 3.013,37 em vez de R$ 2.013,37). Os outros bancos não mudam. E o resumo da conferência mostra o período da data mais velha à mais nova (a fatura do Inter vem da mais nova para a mais velha e saía \"De 07/08 a 16/07\")." },
+        { r: "Importando fatura ou extrato, a conta escolhida é a do banco do arquivo; se ela não existe, o app cria ao importar.", d: "contaSugerida: com o banco reconhecido e nenhuma conta dele (pelo campo banco ou pelo nome, com ou sem \"Banco\" na frente), não cai mais na única conta do mesmo tipo: a fatura do Inter ia para o cartão do C6. O seletor fica em \"+ Criar conta Banco Inter (cartão)\" e importarEscolhidos cria a conta (novaContaDoBanco) só depois do \"É esse mesmo?\", que avisa \"Essa conta ainda não existe: eu crio agora\". Cancelando, nada é criado. Banco não reconhecido segue como antes." },
+        { r: "Cartões no Início: o vencimento em destaque e o limite usado embaixo do valor.", d: "cartaoDeCartoes: a linha de baixo do nome mostra o vencimento sem o ano (\"Vence em 10/12\"), em dourado (.vence-cartao), porque cortava com \"…\". O \"% do limite\" saiu dali e foi para baixo do valor da fatura como \"usado R$ X · Y%\" (.limite-usado, embaça no modo privado)." },
+        { r: "Os botões não colam mais no cartão de baixo no Início.", d: "#telaInicio .acoes + .cartao ganhou margin-top de 18px (no Uber, \"+ Anotar algo no carro\", \"+ Outro item de manutenção\" e \"+ Outra despesa\" encostavam no cartão de baixo)." }
+      ]
+    },
     {
       versao: '5.117.0',
       data: '2026-11-30',
@@ -5958,6 +6023,8 @@
     limpo.uberNotas = lista('uberNotas').map(function (x) {
       return { id: x.id, texto: texto(x.texto).slice(0, 200), data: soData(x.data) || hojeTexto(), km: km(x.km),
                situacao: x.situacao === 'resolvida' ? 'resolvida' : 'pendente', resolvidaEm: soData(x.resolvidaEm) || '',
+               // Quanto a oficina orçou para resolver (01/12/2026).
+               orcamento: positivo(x.orcamento),
                criadoEm: marca(x.criadoEm) || Date.now() };
     }).filter(function (x) { return x.texto; });
 
@@ -5975,6 +6042,8 @@
         categoria: texto(r.categoria).slice(0, 30),
         plataforma: texto(r.plataforma).slice(0, 20),
         descricao: texto(r.descricao).slice(0, 80),
+        // Despesa de manutenção: preventiva ou corretiva (01/12/2026).
+        manutencao: ['preventiva', 'corretiva'].indexOf(r.manutencao) >= 0 ? r.manutencao : '',
         jornadaId: texto(r.jornadaId),
         // Corrida particular paga depois: quando, e o cliente e o registro
         // que o app criou em Serviços e Vendas para cobrar.
@@ -13864,7 +13933,7 @@
   function cartaoDeCartoes() {
     var c = cartao('liso');
     var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', itens: [
-        'Cada cartão mostra a fatura em destaque (a aberta ou a próxima a vencer) e quanto do limite já está usado.',
+        'Cada cartão mostra a fatura em destaque (a aberta ou a próxima a vencer), com o vencimento embaixo do nome e, embaixo do valor, quanto do limite já está usado.',
         'Toque no cartão para ver as faturas, os gastos e importar a fatura do banco em PDF.',
         'A fatura só conta como gasto quando o pagamento dela aparece no extrato de uma conta no mesmo mês. Aí os dois ficam ligados, em dourado.',
         '"Total a pagar nos cartões" é o que falta pagar, e desconta do seu patrimônio.'] });
@@ -13888,10 +13957,14 @@
         seloDeConta(cart),
         juntar(no('div', 'linha-texto'),
           no('div', 'linha-titulo', cart.nome),
-          no('div', 'linha-sub', f.rotuloCurto +
-            (cart.limite > 0 ? ' · ' + Math.round(pct(situacaoDasFaturas(cart.id).usado, cart.limite)) + '% do limite' : ''))),
+          // O vencimento em destaque e sem o ano, que cortava com "…"
+          // (pedido de 01/12/2026).
+          no('div', 'linha-sub vence-cartao', f.rotuloCurto.replace(/(\d{2}\/\d{2})\/\d{4}/, '$1'))),
         juntar(no('div', 'linha-fim'),
-          no('div', 'linha-valor num' + (f.total > 0 ? ' vermelho' : ''), emReais(f.total)))
+          no('div', 'linha-valor num' + (f.total > 0 ? ' vermelho' : ''), emReais(f.total)),
+          // O limite usado, perto do valor da fatura (pedido de 01/12/2026).
+          cart.limite > 0 ? no('div', 'linha-nota num limite-usado', 'usado ' + emReais(situacaoDasFaturas(cart.id).usado) +
+            ' · ' + Math.round(pct(situacaoDasFaturas(cart.id).usado, cart.limite)) + '%') : null)
       );
       linha.appendChild(alvo);
 
@@ -13933,17 +14006,26 @@
     if (!fecha) {
       var deM = comDia(ano, mes, 1);
       var ateM = comDia(ano, mes, 31);
+      var venceM = vence ? proximoDia(ano, mes, vence, 1) : '';
       return { chave: prefixoMes(ano, mes), de: deM, ate: ateM,
-               vence: vence ? proximoDia(ano, mes, vence, 1) : '',
-               rotulo: MESES[mes] + ' de ' + ano };
+               vence: venceM, rotulo: rotuloDaFatura(venceM, ano, mes) };
     }
     var antes = new Date(ano, mes - 1, 1);
     var de = proximoDia(antes.getFullYear(), antes.getMonth(), fecha, 0);
     de = somarUmDia(de);
     var ate = comDia(ano, mes, fecha);
+    var venceF = vence ? proximoDia(ano, mes, vence, vence > fecha ? 0 : 1) : '';
     return { chave: prefixoMes(ano, mes), de: de, ate: ate,
-             vence: vence ? proximoDia(ano, mes, vence, vence > fecha ? 0 : 1) : '',
-             rotulo: MESES[mes] + ' de ' + ano };
+             vence: venceF, rotulo: rotuloDaFatura(venceF, ano, mes) };
+  }
+
+  // A fatura tem o nome do mês em que vence (pedido de 01/12/2026): a que
+  // vence em 07/09 é a de setembro, mesmo com compras de julho. A chave
+  // interna continua sendo o mês do fechamento. Sem dia de vencimento, o
+  // nome é o do fechamento, como antes.
+  function rotuloDaFatura(vence, ano, mes) {
+    if (vence) { var v = vence.split('-'); return MESES[+v[1] - 1] + ' de ' + v[0]; }
+    return MESES[mes] + ' de ' + ano;
   }
 
   // Uma data que cai dentro da fatura com esse vencimento, neste cartão.
@@ -14048,8 +14130,10 @@
       if (achou) {
         usados[achou.id] = true; f.situacao = 'paga'; f.pagaEm = achou.data; f.pagamento = achou;
         // Ligada: o pagamento caiu no mesmo mês da fatura. Só aí as compras
-        // dela contam como gasto, no lugar do pagamento.
-        f.ligada = achou.data.slice(0, 7) === f.chave;
+        // dela contam como gasto, no lugar do pagamento. O mês da fatura é o
+        // do vencimento (01/12/2026); o do fechamento continua valendo, para
+        // não desligar o que já estava ligado.
+        f.ligada = achou.data.slice(0, 7) === f.chave || (!!f.vence && achou.data.slice(0, 7) === f.vence.slice(0, 7));
         return;
       }
       if (f.ate && f.ate >= hoje) f.situacao = 'aberta';
@@ -14170,7 +14254,11 @@
         // arquivo, igual ao de cima.
         var importarVazio = rotuloDeArquivo('arquivoExtrato', 'btn btn-ouro');
         importarVazio.textContent = 'Importar fatura';
+        // Com width: 100% e a margem dos lados, o botão passava da borda do
+        // cartão (01/12/2026). A largura desconta as margens.
         importarVazio.style.margin = '0 16px 16px';
+        importarVazio.style.width = 'calc(100% - 32px)';
+        importarVazio.style.display = 'block';
         vazio.appendChild(importarVazio);
         folha.appendChild(vazio);
         return;
@@ -14218,14 +14306,37 @@
       faturas.sort(function (a, b) { return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0; });
     }
     var hoje = hojeTexto();
+    // Sem buracos entre os meses (pedido de 01/12/2026): a fatura que vence
+    // em 07/12 não tinha nenhum lançamento e sumia, pulando de novembro
+    // para janeiro, e a parcela 5/6 que devia cair nela não aparecia em
+    // lugar nenhum. O mês que falta entra vazio, com as parcelas a lançar.
+    if (faturas.length > 1) {
+      var cheias = [];
+      var pc0 = faturas[0].chave.split('-'), pcN = faturas[faturas.length - 1].chave.split('-');
+      var dMes = new Date(+pc0[0], +pc0[1] - 1, 1), fimMes = new Date(+pcN[0], +pcN[1] - 1, 1);
+      var porChave = {};
+      faturas.forEach(function (f) { porChave[f.chave] = f; });
+      for (var guarda = 0; dMes <= fimMes && guarda < 240; guarda++) {
+        var vazia = faturaDoCartao(cart, dMes.getFullYear(), dMes.getMonth());
+        if (porChave[vazia.chave]) cheias.push(porChave[vazia.chave]);
+        else {
+          vazia.itens = []; vazia.total = 0; vazia.pago = 0; vazia.resta = 0;
+          vazia.situacao = vazia.ate >= hoje ? 'aberta' : vazia.vence && vazia.vence >= hoje ? 'fechada' : 'paga';
+          cheias.push(vazia);
+        }
+        dMes = new Date(dMes.getFullYear(), dMes.getMonth() + 1, 1);
+      }
+      faturas = cheias;
+    }
     faturas.forEach(function (f) { if (f.de && f.de > hoje && f.situacao !== 'paga') f.situacao = 'futura'; });
     var chaves = faturas.map(function (f) { return f.chave; });
     var escolhida = mesDaFaturaNaTela[id];
     if (chaves.indexOf(escolhida) < 0) escolhida = aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 3, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 4, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
+      'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
       'O pontinho do mês diz a situação: verde é paga, dourado é aberta ou futura, vermelho é vencida sem pagamento.',
       'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor e no mesmo mês. Aí as compras contam nos gastos, no lugar do pagamento.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
@@ -14246,7 +14357,7 @@
       mesDaFaturaNaTela[id] = chave;
       faixa.innerHTML = '';
       faturas.forEach(function (f) {
-        var p = f.chave.split('-');
+        var p = (f.vence || f.chave).split('-');
         var b = botao('mes-fatura' + (f.chave === chave ? ' ativa' : ''), null, function () {
           if (f.chave !== escolhida) mostrar(f.chave, f.chave > escolhida ? 'dir' : 'esq');
         });
@@ -14659,6 +14770,9 @@
   function linhaSimples(opcoes) {
     var l = opcoes.aoTocar ? botao('linha', null, opcoes.aoTocar) : no('div', 'linha');
     var fim = no('div', 'linha-fim');
+    // `acima`: um texto bem pequeno em cima do valor, como a data numa
+    // lista que já vem em ordem de data (pedido de 01/12/2026).
+    if (opcoes.acima) fim.appendChild(no('div', 'linha-acima', opcoes.acima));
     fim.appendChild(no('div', 'linha-valor num ' + (opcoes.cor || ''), opcoes.valor || ''));
     if (opcoes.nota) fim.appendChild(no('div', 'linha-nota num ' + (opcoes.corNota || ''), opcoes.nota));
     // `qtd`: um número curto que nunca some, colado à direita do título
@@ -14753,6 +14867,9 @@
       juntar(legenda,
         no('span', 'barras-quando', it ? it.titulo : legendaTotal.titulo),
         no('span', 'num ouro', emReais(it ? it.valor : legendaTotal.valor)),
+        (it ? it.valor3 != null : legendaTotal.valor3 != null)
+          ? no('span', 'num vermelho', 'despesas ' + emReais(it ? it.valor3 : legendaTotal.valor3))
+          : null,
         (it ? it.valor2 != null : legendaTotal.valor2 != null)
           ? no('span', 'num ' + ((it ? it.valor2 : legendaTotal.valor2) < 0 ? 'vermelho' : 'verde'),
               'lucro ' + emReais(it ? it.valor2 : legendaTotal.valor2))
@@ -14760,7 +14877,8 @@
     }
     contar(null);
     var maximo = 0;
-    itens.forEach(function (it) { maximo = Math.max(maximo, it.valor, it.valor2 || 0); });
+    itens.forEach(function (it) { maximo = Math.max(maximo, it.valor, it.valor2 || 0, it.valor3 || 0); });
+    var comDespesas = itens.some(function (it) { return it.valor3 != null; });
     var barras = no('div', 'barras');
     barras.setAttribute('role', 'img');
     barras.setAttribute('aria-label', itens.map(function (it) { return it.titulo + ' ' + emReais(it.valor); }).join(', '));
@@ -14774,8 +14892,16 @@
       cheia.style.height = (maximo ? Math.max(it.valor / maximo * 100, it.valor ? 2 : 0) : 0) + '%';
       cheia.style.animationDelay = (i * 25) + 'ms';
       trilho.appendChild(cheia);
+      // Despesas (pedido de 01/12/2026): fina, à direita; o lucro vai para
+      // a esquerda para os dois caberem dentro do faturamento.
+      if (it.valor3 != null && it.valor3 > 0) {
+        var gasto = no('div', 'barra barra-despesa');
+        gasto.style.height = (maximo ? Math.max(it.valor3 / maximo * 100, 2) : 0) + '%';
+        gasto.style.animationDelay = (i * 25 + 120) + 'ms';
+        trilho.appendChild(gasto);
+      }
       if (it.valor2 != null && it.valor2 > 0) {
-        var dentro = no('div', 'barra barra-lucro');
+        var dentro = no('div', 'barra barra-lucro' + (comDespesas ? ' com-despesa' : ''));
         dentro.style.height = (maximo ? it.valor2 / maximo * 100 : 0) + '%';
         dentro.style.animationDelay = (i * 25 + 80) + 'ms';
         trilho.appendChild(dentro);
@@ -16718,11 +16844,28 @@
 
     var pend = notasPendentes();
     var cn = cartao('liso');
-    var tn = topoDeCartao('Anotações do carro', null);
+    var tn = topoDeCartao('Anotações do carro', null, null, null, { chave: 'uber.notas', titulo: 'Anotações do carro', itens: [
+      'Barulho, desgaste ou algo para olhar na próxima revisão. Fica pendente até você marcar como resolvida.',
+      'Orçamento (opcional): quanto a oficina pediu para resolver. Aparece no lugar de "pendente".',
+      'No fim do cartão, a estimativa de conserto: a soma dos orçamentos das anotações pendentes, o quanto sairia fazer tudo. As que ainda não têm orçamento ficam fora da soma, e o cartão avisa quantas são.',
+      'A estimativa não entra nos gastos nem no lucro: quando fizer o conserto, lance em Gastos › + Outra despesa.'
+    ] });
     tn.style.padding = '16px 16px 0'; tn.style.marginBottom = '8px';
     cn.appendChild(tn);
     if (!pend.length) cn.appendChild(estadoVazio('Nada pendente', 'Barulho, desgaste ou algo para olhar na próxima revisão: anote aqui ou no "Novo registro".'));
     pend.forEach(function (n) { cn.appendChild(linhaDaNota(n)); });
+    // Estimativa de conserto se fosse fazer tudo (pedido de 01/12/2026):
+    // a soma dos orçamentos das pendentes.
+    var comOrc = pend.filter(function (n) { return n.orcamento > 0; });
+    if (comOrc.length) {
+      var somaOrc = comOrc.reduce(function (s, n) { return s + n.orcamento; }, 0);
+      var est = juntar(no('div', 'parcela-linha total estimativa-conserto'),
+        no('span', 'q', 'Estimativa para fazer tudo'), no('span', 'v num ouro', emReais(somaOrc)));
+      cn.appendChild(est);
+      var semOrc = pend.length - comOrc.length;
+      if (semOrc) cn.appendChild(no('div', 'linha-nota estimativa-conserto-nota',
+        semOrc === 1 ? '1 anotação ainda sem orçamento fica fora da soma.' : semOrc + ' anotações ainda sem orçamento ficam fora da soma.'));
+    }
     var resolvidas = estado.uberNotas.filter(function (n) { return n.situacao === 'resolvida'; })
       .sort(function (a, b) { return (b.resolvidaEm || '') < (a.resolvidaEm || '') ? -1 : 1; });
     if (resolvidas.length) {
@@ -16752,7 +16895,8 @@
     return linhaSimples({
       titulo: n.texto,
       sub: dataBr(n.data) + (n.km ? ' · ' + milharBr(n.km) + ' km' : '') + (n.situacao === 'resolvida' ? ' · resolvida' : ''),
-      valor: n.situacao === 'resolvida' ? '✓' : 'pendente', cor: n.situacao === 'resolvida' ? 'verde' : 'ouro',
+      valor: n.situacao === 'resolvida' ? '✓' : n.orcamento ? emReais(n.orcamento) : 'pendente', cor: n.situacao === 'resolvida' ? 'verde' : 'ouro',
+      nota: n.orcamento ? (n.situacao === 'resolvida' ? 'orçamento ' + emReais(n.orcamento) : 'orçamento · pendente') : '',
       selo: seloIcone('alerta', n.situacao === 'resolvida' ? '#34D399' : '#E9B44C'),
       aoTocar: function () {
         if (reabrir) porCima(reabrir, function () { abrirNotaCarro(n.id, true); });
@@ -16897,6 +17041,7 @@
             reg.despesaId = desp.id;
           }
           desp.valor = v; desp.data = reg.data; desp.categoria = 'Manutenção'; desp.descricao = item.nome.slice(0, 80);
+          desp.manutencao = 'preventiva';
         } else if (desp) {
           marcarExcluido('empreendedor_registros', desp.id);
           estado.uberRegistros = estado.uberRegistros.filter(function (r) { return r.id !== desp.id; });
@@ -16938,12 +17083,17 @@
       var km = entradaTexto(n && n.km ? milharBr(n.km) : (!n && atual ? milharBr(atual.km) : ''), 'Ex.: 45.230', 9);
       mascaraMilhar(km);
       forma.appendChild(campo('Km do carro (opcional)', km));
+      var orc = entradaValor(n ? n.orcamento || 0 : 0, false);
+      orc.classList.add('entrada-orcamento');
+      forma.appendChild(campo('Orçamento (opcional)', orc));
+      forma.appendChild(no('p', 'ajuda ajuda-campo', 'Quanto a oficina pediu para resolver. Entra na estimativa de fazer tudo.'));
       var acoes = no('div', 'acoes');
       acoes.appendChild(botao('btn btn-ouro', 'Salvar anotação', function () {
         var txt = texto.value.trim();
         if (!txt) { mostrarErro(forma, 'Escreva o que você notou.'); return; }
         var reg = n || { id: novoId(), situacao: 'pendente', resolvidaEm: '', criadoEm: Date.now() };
         reg.texto = txt.slice(0, 200); reg.data = ehData(data.value) ? data.value : hojeTexto(); reg.km = lerMilhar(km);
+        reg.orcamento = digitosParaCentavos(orc.value);
         if (!n) estado.uberNotas.push(reg);
         salvar();
         fecharOuVoltar(deCima);
@@ -16992,7 +17142,9 @@
     var painel = fim.odometro - inicio.odometro;
     var uber = 0, litros = 0, gastoComb = 0;
     estado.uberRegistros.forEach(function (x) {
-      if ((x.tipo === 'dia' || x.tipo === 'corrida') && x.data > inicio.data && x.data <= fim.data) uber += x.km || 0;
+      // O dia da primeira leitura conta (01/12/2026): o registro do Uber não
+      // tem hora, e quem abastece antes de rodar via o dia inteiro de fora.
+      if ((x.tipo === 'dia' || x.tipo === 'corrida') && x.data >= inicio.data && x.data <= fim.data) uber += x.km || 0;
       if (x.tipo === 'abastecimento' && x.id !== inicio.id && depoisDoInicio(x) && ateOFim(x)) { litros += x.litros || 0; gastoComb += x.valor; }
     });
     uber = Math.round(uber * 10) / 10;
@@ -17014,7 +17166,13 @@
   function cartaoKmForaDoUber(de, ate, titulo) {
     var k = kmForaDoUber(de, ate);
     var c = cartao('km-fora');
-    c.appendChild(topoDeCartao('Km fora do Uber · ' + titulo, null));
+    // "Km rodados" (pedido de 01/12/2026): o cartão mostra o painel, o
+    // Uber e o que sobra, não só o de fora.
+    c.appendChild(topoDeCartao('Km rodados · ' + titulo, null, null, null, { chave: 'uber.km', titulo: 'Km rodados', itens: [
+      'Rodados no painel: a diferença entre duas leituras do painel lançadas nos abastecimentos (a primeira e a última do período, ou a última de antes do período).',
+      'No Uber: os km dos seus registros do Uber entre essas duas leituras, contando o dia da primeira leitura e o da última.',
+      'Fora do Uber: o que o painel rodou além do Uber (mercado, farmácia, passeio), e a gasolina estimada desse uso, que já está dentro dos abastecimentos lançados.',
+      'Dias do Uber antes da primeira leitura do painel não entram: para contar, lance os km do painel num abastecimento de antes deles.'] }));
     if (!k.painel) {
       c.appendChild(no('div', 'linha-nota', k.leituras
         ? 'Lance os km do painel em mais um abastecimento para o app calcular quanto o carro rodou fora do Uber.'
@@ -17032,7 +17190,7 @@
       c.appendChild(lg);
     }
     c.appendChild(no('div', 'linha-nota',
-      'De ' + dataBr(k.inicio.data) + ' (' + milharBr(k.inicio.odometro) + ' km) a ' + dataBr(k.fim.data) + ' (' + milharBr(k.fim.odometro) + ' km). ' +
+      'De ' + dataBr(k.inicio.data) + ' (' + milharBr(k.inicio.odometro) + ' km) a ' + dataBr(k.fim.data) + ' (' + milharBr(k.fim.odometro) + ' km), contando o Uber desses dois dias. ' +
       (k.gasto
         ? 'Estimativa com média de ' + decimalBr(k.kmL, 1) + ' km/l (' + (k.origem === 'abastecimentos' ? 'pelos litros abastecidos' : 'a última que você digitou') +
           ') e litro a ' + emReais(k.preco) + '. Esse gasto já está dentro dos abastecimentos lançados.'
@@ -17085,7 +17243,10 @@
 
     var fechado = fechamentoDoDia(hoje);
     var n = numerosDoUber(hoje, hoje);
-    corpo.appendChild(no('div', 'secao-rotulo', 'Hoje'));
+    // Com a data (01/12/2026): sem nada lançado hoje, os quadros ficam em
+    // zero, e parecia que o resumo não mostrava nada. O mês está no
+    // histórico, embaixo.
+    corpo.appendChild(no('div', 'secao-rotulo', 'Hoje · ' + dataCurta(hoje)));
     corpo.appendChild(gradeDeTiles([
       tile('Corridas', String(n.corridas), ''),
       tile('Distância', decimalBr(n.km) + ' km', ''),
@@ -17122,7 +17283,12 @@
     topo.style.padding = '16px 16px 0';
     topo.style.marginBottom = '8px';
     cl.appendChild(topo);
-    if (!corridas.length) cl.appendChild(estadoVazio('Nada registrado hoje', 'Toque em "Novo registro" e passe o que o app da Uber mostrou. Para um dia anterior, é só mudar a data.'));
+    if (!corridas.length) {
+      var ultimo = estado.uberRegistros.filter(function (x) { return (x.tipo === 'corrida' || x.tipo === 'dia') && x.data < hoje; })
+        .sort(ordemUber)[0];
+      cl.appendChild(estadoVazio('Nada registrado hoje', 'Toque em "Novo registro" e passe o que o app da Uber mostrou. Para um dia anterior, é só mudar a data.' +
+        (ultimo ? ' O último registro foi em ' + dataBr(ultimo.data) + ': ele e o mês inteiro estão no histórico, logo abaixo.' : '')));
+    }
     corridas.slice(0, 10).forEach(function (x) { cl.appendChild(linhaUber(x)); });
     corpo.appendChild(cl);
 
@@ -17136,7 +17302,9 @@
   }
 
   // `reabrir`: a folha de onde a linha foi tocada, para voltar a ela.
-  function linhaUber(x, reabrir) {
+  // `dataEmCima`: a data sai do nome e do texto de baixo e vai pequena em
+  // cima do valor (no detalhamento das despesas, pedido de 01/12/2026).
+  function linhaUber(x, reabrir, dataEmCima) {
     function abrir(f) {
       return function () {
         if (reabrir) porCima(reabrir, function () { f(x.id, true); });
@@ -17173,7 +17341,8 @@
       var antOdo = x.odometro ? odometroAnterior(x.data, x.id, x.criadoEm) : null;
       return linhaSimples({
         titulo: (x.combustivel || 'Combustível') + ' · ' + decimalBr(x.litros, 2) + ' L',
-        sub: dataBr(x.data) + ' · ' + emReais(x.precoLitro) + ' por litro',
+        sub: (dataEmCima ? '' : dataBr(x.data) + ' · ') + emReais(x.precoLitro) + ' por litro',
+        acima: dataEmCima ? dataCurta(x.data) : '',
         valor: '− ' + emReais(x.valor), cor: 'vermelho',
         // Os km do painel, e quanto rodou desde o abastecimento anterior.
         nota: x.odometro ? milharBr(x.odometro) + ' km' +
@@ -17184,7 +17353,9 @@
     }
     return linhaSimples({
       titulo: x.categoria || 'Despesa',
-      sub: dataBr(x.data) + (x.descricao ? ' · ' + x.descricao : ''),
+      sub: [dataEmCima ? '' : dataBr(x.data), { preventiva: 'Preventiva', corretiva: 'Corretiva' }[tipoDeManutencao(x)] || '', x.descricao || '']
+        .filter(Boolean).join(' · '),
+      acima: dataEmCima ? dataCurta(x.data) : '',
       valor: '− ' + emReais(x.valor), cor: 'vermelho',
       selo: seloIcone('ferramenta', '#FF6B6B'),
       aoTocar: abrir(abrirFolhaGastoUber)
@@ -17808,9 +17979,22 @@
       var forma = no('div', 'forma');
       var valor = entradaValor(existente ? existente.valor : 0, true);
       forma.appendChild(campo('Valor', valor));
-      forma.appendChild(campo('Tipo de despesa', grupoChips(GASTOS_UBER, categoria, function (c) { categoria = c; })));
+      var manutencao = existente ? tipoDeManutencao(existente) : '';
+      var campoManut;
+      forma.appendChild(campo('Tipo de despesa', grupoChips(GASTOS_UBER, categoria, function (c) {
+        categoria = c;
+        campoManut.hidden = c !== 'Manutenção';
+      })));
+      // Na manutenção: preventiva ou corretiva (pedido de 01/12/2026).
+      campoManut = campo('Manutenção', grupoChips([
+        { valor: 'preventiva', rotulo: 'Preventiva' }, { valor: 'corretiva', rotulo: 'Corretiva' }
+      ], manutencao, function (v) { manutencao = v; }));
+      campoManut.classList.add('campo-manutencao');
+      campoManut.appendChild(no('p', 'ajuda ajuda-campo', 'Preventiva: troca programada, revisão. Corretiva: conserto do que quebrou.'));
+      campoManut.hidden = categoria !== 'Manutenção';
+      forma.appendChild(campoManut);
       var desc = entradaTexto(existente ? existente.descricao : '', 'Ex.: troca de óleo', 80);
-      forma.appendChild(campo('Descrição (opcional)', desc));
+      forma.appendChild(campo('O que foi feito (opcional)', desc));
       var data = entradaData(existente ? existente.data : hojeTexto());
       forma.appendChild(campo('Data', data));
       var acoes = no('div', 'acoes');
@@ -17822,6 +18006,7 @@
         var reg = existente || { id: novoId(), tipo: 'despesa', criadoEm: Date.now(), jornadaId: j && data.value === hojeTexto() ? j.id : '' };
         reg.valor = v;
         reg.categoria = categoria;
+        reg.manutencao = categoria === 'Manutenção' ? manutencao : '';
         reg.descricao = desc.value.trim();
         reg.data = data.value;
         reg.hora = reg.hora || '';
@@ -17886,10 +18071,11 @@
     c.appendChild(topoDeCartao(escalaUber === 'dia' ? 'Dia a dia ' + emPeriodoEmp()
       : escalaUber === 'semana' ? 'Últimas 8 semanas' : 'Últimos 6 meses', null));
     c.appendChild(graficoBarras(pedacos.map(function (p) {
-      return { rotulo: p.rotulo, titulo: p.titulo, valor: p.n.faturamento, valor2: p.n.lucro };
-    }), { titulo: 'No total', valor: t.faturamento, valor2: t.lucro }));
+      return { rotulo: p.rotulo, titulo: p.titulo, valor: p.n.faturamento, valor2: p.n.lucro, valor3: p.n.despesas };
+    }), { titulo: 'No total', valor: t.faturamento, valor2: t.lucro, valor3: t.despesas }));
     var leg = no('div', 'barras-chave');
     juntar(leg, juntar(no('span'), no('i', 'chave-fat'), document.createTextNode('Faturamento')),
+                juntar(no('span'), no('i', 'chave-despesa'), document.createTextNode('Despesas')),
                 juntar(no('span'), no('i', 'chave-lucro'), document.createTextNode('Lucro')));
     c.appendChild(leg);
     corpo.appendChild(c);
@@ -17911,11 +18097,16 @@
     var com = pedacos.filter(function (p) { return p.n.faturamento || p.n.despesas || p.n.ms; }).reverse();
     if (!com.length) lista.appendChild(estadoVazio('Nada registrado neste período', 'As corridas, os abastecimentos e as despesas aparecem aqui.'));
     com.forEach(function (p) {
+      // Dia só com gasto (abastecimento, manutenção): antes saía "0
+      // corrida(s) · 0,0 km R$ 0,00", parecendo vazio (01/12/2026). Agora
+      // diz o que teve: o gasto do dia.
+      var soGasto = !p.n.faturamento && !p.n.corridas && !p.n.km && !p.n.ms;
       lista.appendChild(linhaSimples({
         titulo: p.titulo,
-        sub: p.n.corridas + ' corrida(s) · ' + decimalBr(p.n.km) + ' km' + (p.n.ms ? ' · ' + formatarHoras(p.n.ms) : ''),
-        valor: emReais(p.n.faturamento), cor: 'ouro',
-        nota: 'lucro ' + emReais(p.n.lucro), corNota: p.n.lucro < 0 ? 'vermelho' : 'verde',
+        sub: soGasto ? 'sem corridas · só gastos'
+          : p.n.corridas + ' corrida(s) · ' + decimalBr(p.n.km) + ' km' + (p.n.ms ? ' · ' + formatarHoras(p.n.ms) : ''),
+        valor: soGasto ? '− ' + emReais(p.n.despesas) : emReais(p.n.faturamento), cor: soGasto ? 'vermelho' : 'ouro',
+        nota: soGasto ? '' : 'lucro ' + emReais(p.n.lucro), corNota: p.n.lucro < 0 ? 'vermelho' : 'verde',
         selo: seloIcone('relogio', '#E9B44C'),
         aoTocar: function () { abrirRegistrosUber(p); }
       }));
@@ -17998,6 +18189,11 @@
       var cD = cartao('liso detalhe-uber-despesas');
       cD.appendChild(topoDeCartao('Despesas · ' + emReais(n.despesas), null));
       var linhasD = 0;
+      // Tudo numa lista só, do mais novo para o mais velho (pedido de
+      // 01/12/2026): antes vinham primeiro os dias de combustível e depois
+      // os abastecimentos e as outras despesas, cada grupo com as suas
+      // datas, e ficava um em cima do outro.
+      var itensD = [];
       Object.keys(combDias).sort().reverse().forEach(function (d) {
         var c = combDias[d];
         var fechs = regs.filter(function (x) { return x.tipo === 'dia' && x.data === d; });
@@ -18012,21 +18208,25 @@
         if (c.avulsos) partes.push('abastecimento ' + emReais(c.avulsos));
         if (!partes.length) partes.push('não abasteceu');
         linhasD++;
-        cD.appendChild(linhaSimples({
-          titulo: 'Combustível · ' + dataCurta(d),
+        itensD.push({ data: d, el: linhaSimples({
+          titulo: 'Combustível',
           sub: partes.join(' · '),
+          acima: dataCurta(d),
           valor: c.total ? '− ' + emReais(c.total) : emReais(0), cor: c.total ? 'vermelho' : '',
           nota: !c.total ? 'fora do lucro' : c.abastecido > c.total ? 'abasteceu ' + emReais(c.abastecido) : '',
           selo: seloIcone('bomba', '#FF6B6B'),
           aoTocar: fechs.length ? function () { porCima(reabrir, function () { abrirFechamentoDoDia(d, true, fechs[0].id); }); } : null
-        }));
+        }) });
       });
       regs.forEach(function (x) {
         if (x.tipo === 'despesa' || (x.tipo === 'abastecimento' && !combDias[x.data])) {
           linhasD++;
-          cD.appendChild(linhaUber(x, reabrir));
+          itensD.push({ data: x.data, el: linhaUber(x, reabrir, true) });
         }
       });
+      itensD.map(function (it, i) { it.i = i; return it; })
+        .sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : a.i - b.i; })
+        .forEach(function (it) { cD.appendChild(it.el); });
       if (!linhasD) cD.appendChild(estadoVazio('Nenhuma despesa', 'Combustível e outras despesas do período aparecem aqui.'));
 
       var ordem = foco === 'faturamento' ? [cF, cL, cD] : foco === 'despesas' ? [cD, cL, cF] : [cL, cF, cD];
@@ -18034,67 +18234,138 @@
     });
   }
 
+  // Manutenção preventiva (troca programada, revisão) ou corretiva
+  // (conserto do que quebrou), pedido de 01/12/2026. A despesa criada por
+  // uma troca da aba Manutenção é preventiva mesmo sem ter sido marcada.
+  function tipoDeManutencao(x) {
+    if (x.tipo !== 'despesa' || x.categoria !== 'Manutenção') return '';
+    if (x.manutencao) return x.manutencao;
+    return estado.uberTrocas.some(function (t) { return t.despesaId === x.id; }) ? 'preventiva' : '';
+  }
+
+  // Média de km por litro pelo painel do carro (pedido de 01/12/2026). A
+  // conta antiga dividia os km lançados no Uber pelos litros abastecidos,
+  // e dava 4,4 km/l: os litros rodavam também fora do Uber e em dias sem
+  // registro. Agora: os km que o painel andou entre a primeira e a última
+  // leitura do período ÷ os litros abastecidos depois da primeira leitura
+  // até a última (com ou sem o km do painel, porque foram queimados no
+  // caminho). Os abastecimentos antes da primeira leitura ficam fora, e
+  // os sem o km do painel aparecem num botãozinho para completar.
+  function mediaPeloPainel(de, ate) {
+    var doPeriodo = estado.uberRegistros.filter(function (x) { return x.tipo === 'abastecimento' && x.data >= de && x.data <= ate; })
+      .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.criadoEm || 0) - (b.criadoEm || 0); });
+    var semPainel = doPeriodo.filter(function (x) { return !x.odometro; });
+    var leituras = doPeriodo.filter(function (x) { return x.odometro; });
+    var r = { semPainel: semPainel, leituras: leituras.length, kmL: 0, km: 0, litros: 0 };
+    if (leituras.length < 2) return r;
+    var ini = leituras[0], fim = leituras[leituras.length - 1];
+    if (fim.odometro <= ini.odometro) return r;
+    var iIni = doPeriodo.indexOf(ini), iFim = doPeriodo.indexOf(fim);
+    for (var i = iIni + 1; i <= iFim; i++) r.litros += doPeriodo[i].litros || 0;
+    r.km = fim.odometro - ini.odometro;
+    r.de = ini.data; r.ate = fim.data;
+    if (r.litros > 0) r.kmL = r.km / r.litros;
+    return r;
+  }
+
+  function abrirAbastecimentosSemPainel(lista) {
+    abrirFolha('Sem o km do painel', function (folha) {
+      folha.appendChild(no('p', 'ajuda', 'Estes abastecimentos não têm o km do painel. Toque num deles e preencha "Km do carro no painel" para a média de km por litro ficar mais certa.'));
+      var c = cartao('liso');
+      lista.slice().sort(ordemUber).forEach(function (x) { c.appendChild(linhaUber(x, function () { abrirAbastecimentosSemPainel(lista); }, true)); });
+      folha.appendChild(c);
+    });
+  }
+
+  // Gastos numa tela só (pedido de 01/12/2026): antes eram duas abas,
+  // Combustível e Extras. Agora a rosca junta o combustível e as
+  // categorias das outras despesas, e embaixo vem cada categoria com o que
+  // foi gasto nela, da mais cara para a mais barata.
   function desenharGastosUber(corpo) {
-    corpo.appendChild(abasDeModulo([
-      { valor: 'combustivel', rotulo: 'Combustível' }, { valor: 'extras', rotulo: 'Extras' }
-    ], abaGastosUber, function (v) { abaGastosUber = v; }));
     var f = faixaDoMesAtivo();
     var n = numerosDoUber(f.de, f.ate);
     var doMes = estado.uberRegistros.filter(function (x) { return x.data >= f.de && x.data <= f.ate; });
+    var abast = doMes.filter(function (x) { return x.tipo === 'abastecimento'; }).sort(ordemUber);
+    var extras = doMes.filter(function (x) { return x.tipo === 'despesa'; }).sort(ordemUber);
+    var total = n.combustivel + n.extras;
 
-    if (abaGastosUber === 'extras') {
-      var extras = doMes.filter(function (x) { return x.tipo === 'despesa'; }).sort(ordemUber);
-      var c = cartao('cartao-destaque');
-      c.appendChild(no('div', 'rotulo', 'Despesas extras ' + emPeriodoEmp()));
-      c.appendChild(no('div', 'valorao num vermelho', emReais(n.extras)));
-      var porCat = {};
-      extras.forEach(function (x) { porCat[x.categoria || 'Outros'] = (porCat[x.categoria || 'Outros'] || 0) + x.valor; });
-      var seg = comCores(Object.keys(porCat).map(function (k) { return { nome: k, valor: porCat[k] }; })
-        .sort(function (a, b) { return b.valor - a.valor; }));
-      if (n.extras > 0) { c.appendChild(rosca(seg, n.extras, 'Extras')); c.appendChild(legenda(seg, n.extras)); }
-      corpo.appendChild(c);
-      var acoesE = no('div', 'acoes');
-      acoesE.appendChild(botao('btn btn-ouro', '+ Outra despesa', function () { abrirFolhaGastoUber(null); }));
-      corpo.appendChild(acoesE);
-      var le = cartao('liso');
-      if (!extras.length) le.appendChild(estadoVazio('Nenhuma despesa extra', 'Manutenção, lavagem, pedágio e o que mais sair do bolso para rodar.'));
-      extras.forEach(function (x) { le.appendChild(linhaUber(x)); });
-      corpo.appendChild(le);
+    var grupos = [];
+    if (n.combustivel > 0 || abast.length) grupos.push({ nome: 'Combustível', valor: n.combustivel, itens: abast });
+    var porCat = {};
+    extras.forEach(function (x) {
+      var k = x.categoria || 'Outros';
+      if (!porCat[k]) { porCat[k] = { nome: k, valor: 0, itens: [] }; grupos.push(porCat[k]); }
+      porCat[k].valor += x.valor;
+      porCat[k].itens.push(x);
+    });
+    grupos.sort(function (a, b) { return b.valor - a.valor; });
+
+    var c = cartao('cartao-destaque');
+    c.appendChild(topoDeCartao('Gastos ' + emPeriodoEmp(), null, null, null, { chave: 'uber.gastos', titulo: 'Gastos', itens: [
+      'Tudo o que saiu do bolso para rodar no período: o combustível e as outras despesas (manutenção, lavagem, pedágio…), numa tela só.',
+      'A rosca mostra quanto cada categoria pesou no total. O combustível é o mesmo do lucro: o gasto de cada dia, que nunca passa do que foi abastecido.',
+      'Embaixo, cada categoria com o que foi gasto nela, da mais cara para a mais barata, e a data pequena em cima do valor.',
+      'Na manutenção, o app separa a preventiva (troca programada, revisão) da corretiva (conserto do que quebrou). As trocas lançadas na aba Manutenção contam como preventiva.',
+      'Km por litro: pelo painel do carro. Os km entre a primeira e a última leitura do mês ÷ os litros abastecidos depois da primeira leitura. Abastecimento sem o km do painel aparece no botãozinho com o ⚠ e o número: toque para completar.'
+    ] }));
+    c.appendChild(no('div', 'valorao num vermelho', emReais(total)));
+    var seg = grupos.filter(function (g) { return g.valor > 0; }).map(function (g) {
+      return { nome: g.nome, valor: g.valor, cor: g.nome === 'Combustível' ? '#E9B44C' : corDeCategoria(g.nome) };
+    });
+    if (total > 0) { c.appendChild(rosca(seg, total, 'Gastos')); c.appendChild(legenda(seg, total)); }
+    corpo.appendChild(c);
+
+    var acoes = no('div', 'acoes acoes-duas');
+    acoes.appendChild(botao('btn btn-ouro', '+ Abastecimento', function () { abrirFolhaAbastecimento(null); }));
+    acoes.appendChild(botao('btn btn-ouro', '+ Outra despesa', function () { abrirFolhaGastoUber(null); }));
+    corpo.appendChild(acoes);
+
+    if (!grupos.length) {
+      var vazio = cartao('liso');
+      vazio.appendChild(estadoVazio('Nenhum gasto ' + emPeriodoEmp(), 'Abastecimentos, manutenção, lavagem, pedágio e o que mais sair do bolso para rodar.'));
+      corpo.appendChild(vazio);
       return;
     }
 
-    var abast = doMes.filter(function (x) { return x.tipo === 'abastecimento'; }).sort(ordemUber);
-    var cc = cartao('cartao-destaque');
-    var topo = no('div', 'destaque-com-icone');
-    var arte = no('div', 'icone-grande');
-    arte.appendChild(icone('bomba'));
-    juntar(topo, arte, juntar(no('div'),
-      no('div', 'rotulo', 'Combustível ' + emPeriodoEmp()),
-      no('div', 'valorao num ouro', emReais(n.combustivel)),
-      no('div', 'linha-nota', decimalBr(n.litros, 2) + ' litros' +
-        (n.litros ? ' · média de ' + emReais(Math.round(n.combustivel / n.litros)) + ' o litro' : '') +
-        (n.litros && n.km ? ' · ' + decimalBr(n.km / n.litros) + ' km por litro' : ''))));
-    cc.appendChild(topo);
-    var dias = pedacosDoHistorico('dia');
-    cc.appendChild(graficoBarras(dias.map(function (p) {
-      var v = 0;
-      abast.forEach(function (x) { if (x.data === p.de) v += x.valor; });
-      return { rotulo: p.rotulo, titulo: p.titulo, valor: v };
-    }), { titulo: 'No mês', valor: n.combustivel }));
-    corpo.appendChild(cc);
-
-    corpo.appendChild(gradeDeTiles([
-      tile('Combustível', emReais(n.combustivel), 'vermelho', 'bomba'),
-      tile('Por km rodado', n.km ? emReais(Math.round(n.combustivel / n.km)) : '—', '')
-    ], 2));
-
-    var acoes = no('div', 'acoes');
-    acoes.appendChild(botao('btn btn-ouro', '+ Abastecimento', function () { abrirFolhaAbastecimento(null); }));
-    corpo.appendChild(acoes);
-    var la = cartao('liso');
-    if (!abast.length) la.appendChild(estadoVazio('Nenhum abastecimento no mês', 'Registre os litros e o preço: o app calcula o total, a média do litro e o consumo.'));
-    abast.forEach(function (x) { la.appendChild(linhaUber(x)); });
-    corpo.appendChild(la);
+    grupos.forEach(function (g) {
+      var cg = cartao('liso gastos-uber-categoria');
+      cg.appendChild(topoDeCartao(g.nome + ' · ' + emReais(g.valor), null));
+      var notas = [];
+      var painel = null;
+      if (g.nome === 'Combustível') {
+        if (n.litros) notas.push(decimalBr(n.litros, 2) + ' litros');
+        if (n.litros) notas.push('média de ' + emReais(Math.round(n.combustivel / n.litros)) + ' o litro');
+        if (n.km) notas.push(emReais(Math.round(n.combustivel / n.km)) + ' por km rodado');
+        painel = mediaPeloPainel(f.de, f.ate);
+      } else if (g.nome === 'Manutenção') {
+        var tipos = { preventiva: 0, corretiva: 0, '': 0 };
+        g.itens.forEach(function (x) { tipos[tipoDeManutencao(x)] += x.valor; });
+        if (tipos.preventiva) notas.push('Preventiva ' + emReais(tipos.preventiva));
+        if (tipos.corretiva) notas.push('Corretiva ' + emReais(tipos.corretiva));
+        if (tipos[''] && (tipos.preventiva || tipos.corretiva)) notas.push('sem tipo ' + emReais(tipos['']));
+      }
+      if (notas.length) cg.appendChild(no('div', 'linha-nota gastos-uber-resumo', notas.join(' · ')));
+      if (painel) {
+        var lp = no('div', 'linha-nota gastos-uber-resumo media-painel');
+        if (painel.kmL) {
+          lp.appendChild(no('strong', 'num', decimalBr(painel.kmL) + ' km/l'));
+          lp.appendChild(document.createTextNode(' pelo painel: ' + milharBr(painel.km) + ' km ÷ ' + decimalBr(painel.litros, 2) + ' L, de ' +
+            dataCurta(painel.de) + ' a ' + dataCurta(painel.ate)));
+        } else {
+          lp.appendChild(document.createTextNode('Km por litro: lance o km do painel em dois abastecimentos.'));
+        }
+        if (painel.semPainel.length) {
+          var bp = botao('botao-sem-painel', null, function () { abrirAbastecimentosSemPainel(painel.semPainel); });
+          bp.appendChild(icone('alerta'));
+          bp.appendChild(document.createTextNode(String(painel.semPainel.length)));
+          bp.setAttribute('aria-label', painel.semPainel.length + ' abastecimento(s) sem o km do painel');
+          lp.appendChild(bp);
+        }
+        cg.appendChild(lp);
+      }
+      g.itens.forEach(function (x) { cg.appendChild(linhaUber(x, null, true)); });
+      corpo.appendChild(cg);
+    });
   }
   // ---------- Distribuição de Doces ----------
   //
@@ -31301,7 +31572,8 @@
         var cart = noCartao ? achar(estado.contas, campoConta.value) : null;
         var onde = function (o) {
           if (cart) {
-            var ch = faturaDaCompra(cart, o.data).chave.split('-');
+            var fc = faturaDaCompra(cart, o.data);
+            var ch = (fc.vence || fc.chave).split('-');
             return MESES[+ch[1] - 1].slice(0, 3) + '/' + ch[0];
           }
           return dataBr(o.data);
@@ -35274,11 +35546,21 @@
       return s.replace(/r\$/g, '').replace(/[^a-z]/g, '').length < 3;
     }
 
-    function ajeitarFatura(itens) {
+    // Fatura do Inter (01/12/2026): "DEB AUT PARCIAL" é o débito automático
+    // que pagou parte da fatura, e "EST DEB AUTOM PARCIAL MAN" é o estorno
+    // dele. Nenhum dos dois é compra no cartão: o primeiro virava gasto de
+    // R$ 500,00 e o estorno, outro. Só no Inter (mexer num banco não mexe
+    // nos outros). "PAGAMENTO ON LINE" é o pagamento da fatura passada pelo
+    // app do Inter (mesmo dia): também não é compra.
+    var PAGAMENTO_NA_FATURA_INTER = /\b(est(orno)? )?deb(ito)? aut(om(atico)?)?\.? parcial\b|\bpagamento on ?-?line\b/;
+
+    function ajeitarFatura(itens, banco) {
+      var ehInter = !!(banco && banco.chave === 'inter');
       itens.forEach(function (it) {
         // Numa fatura não existe coluna "Tipo": o que eu tirei era descrição.
         if (it.descricaoCheia) it.descricao = it.descricaoCheia.slice(0, 80);
         if (PAGAMENTO_NA_FATURA.test(semAcento(it.descricaoCheia || it.descricao))) { it.credito = true; it.pagamentoDeFatura = true; }
+        if (ehInter && PAGAMENTO_NA_FATURA_INTER.test(semAcento(it.descricaoCheia || it.descricao))) { it.credito = true; it.pagamentoDeFatura = true; }
         if (it.credito || !it.negativoNoTexto) {
           it.tipo = it.credito ? 'entrada' : 'saida';
           var d = categoriaDe(it.descricao, it.tipo);
@@ -35507,7 +35789,7 @@
       arrumarVirada(itens);
 
       var vencimento = fatura ? acharVencimento(cheio, nomeArquivo, ano) : '';
-      if (fatura) { ajeitarFatura(itens); anoCertoNaFatura(itens, vencimento); }
+      if (fatura) { ajeitarFatura(itens, bancoDoArquivo); anoCertoNaFatura(itens, vencimento); }
       // O saldo que o próprio banco imprime na última linha é a melhor prova
       // de que a leitura saiu certa: dá para comparar com a conta do app.
       return { itens: itens, fatura: fatura, banco: acharBanco(cheio, nomeArquivo),
@@ -36590,9 +36872,15 @@
         if (pool[i].banco === lido.banco.chave) return pool[i].id;
       }
       var alvo = semAcentoSimples(lido.banco.nome);
+      var curto = alvo.replace(/^banco /, '');
       for (var k = 0; k < pool.length; k++) {
-        if (semAcentoSimples(pool[k].nome).indexOf(alvo) >= 0) return pool[k].id;
+        var nk = semAcentoSimples(pool[k].nome);
+        if (nk.indexOf(alvo) >= 0 || new RegExp('(^|[^a-z0-9])' + curto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(nk)) return pool[k].id;
       }
+      // Banco reconhecido e nenhuma conta dele (01/12/2026): a fatura do
+      // Inter caía no único cartão que existia, o do C6. Agora fica em
+      // "+ Criar conta Banco Inter (cartão)", e importar cria a conta.
+      return '';
     }
     // Nada do tipo certo: melhor criar a conta do que enfiar um extrato de
     // conta dentro de um cartão de crédito.
@@ -36610,7 +36898,15 @@
 
   // Cria a conta do banco que eu reconheci, já com o nome, a cor e a marca.
   function criarContaDoBanco() {
-    var dados = extratoLido;
+    var conta = novaContaDoBanco(extratoLido);
+    salvar();
+    montarFolhaExtrato();
+    avisar('Conta ' + conta.nome + ' criada.');
+  }
+
+  // `soMontar`: devolve a conta sem guardar (a importação só guarda depois
+  // do "É esse mesmo?").
+  function novaContaDoBanco(dados, soMontar) {
     var b = dados.banco;
     var nome = b ? b.nome : 'Banco';
     if (dados.fatura) nome += ' (cartão)';
@@ -36622,11 +36918,12 @@
       cor: b ? b.cor : CORES[0],
       banco: b ? b.chave : ''
     };
+    // O dia do vencimento impresso na fatura vira o dia do cartão novo.
+    if (dados.fatura && dados.vencimento && /^\d{4}-\d{2}-\d{2}$/.test(dados.vencimento)) conta.vencimento = +dados.vencimento.slice(8, 10);
+    if (soMontar) return conta;
     estado.contas.push(conta);
     dados.contaId = conta.id;
-    salvar();
-    montarFolhaExtrato();
-    avisar('Conta ' + conta.nome + ' criada.');
+    return conta;
   }
 
   // Tirar um lançamento de dentro da conferência, sem sair dela. Pedido do
@@ -36794,14 +37091,22 @@
     if (!dados) return;
     var itens = dados.itens;
     var contaId = dados.contaId || '__nova__';
+    // Fatura só entra em cartão: uma conta corrente que veio escolhida de
+    // antes (o extrato anterior do lote) não vale aqui.
+    var jaEscolhida = achar(estado.contas, contaId);
+    if (dados.fatura && jaEscolhida && !ehCartao(jaEscolhida)) { dados.contaId = ''; contaId = '__nova__'; }
 
     // Remontar a folha zera a rolagem. Guardo onde a tela estava para
     // devolver no fim: trocar de página não pode mexer o que você olha.
     var folhaEl = $('folha');
     var rolagem = folhaEl.classList.contains('aberta') ? folhaEl.scrollTop : 0;
 
+    // Fatura sem o cartão do banco ainda (01/12/2026): um cartão de mentira,
+    // com o dia do vencimento impresso, só para saber em qual fatura cai.
+    // O de verdade nasce ao importar.
+    var provisoria = dados.fatura && dados.banco && contaId === '__nova__' ? novaContaDoBanco(dados, true) : null;
     // Fatura: tudo entra na fatura do vencimento impresso nela.
-    var carimbo = dados.fatura ? dataNaFatura(achar(estado.contas, contaId), dados.vencimento) : '';
+    var carimbo = dados.fatura ? dataNaFatura(achar(estado.contas, contaId) || provisoria, dados.vencimento) : '';
     itens.forEach(function (it) {
       it.dataFatura = carimbo;
       if (it.repetido === undefined || it.contaConferida !== contaId || it.carimboConferido !== carimbo) {
@@ -36840,12 +37145,15 @@
       }
 
       // ---- para qual conta vai ----
-      var opcoes = estado.contas.map(function (c) {
+      // Fatura só entra em cartão de crédito: a lista mostra só os cartões
+      // (pedido de 01/12/2026). A conta corrente do mesmo banco aparecia ali
+      // e confundia.
+      var opcoes = estado.contas.filter(function (c) { return !dados.fatura || ehCartao(c); }).map(function (c) {
         return { valor: c.id, rotulo: c.nome, detalhe: c.tipo };
       });
       opcoes.push({ valor: '__nova__',
-        rotulo: '+ Criar conta ' + (b ? b.nome : 'nova') + (dados.fatura ? ' (cartão)' : ''),
-        detalhe: dados.fatura ? 'Cartão de crédito' : 'Conta corrente' });
+        rotulo: dados.fatura ? '+ Criar o cartão ' + (b ? b.nome : 'novo') : '+ Criar conta ' + (b ? b.nome : 'nova'),
+        detalhe: dados.fatura ? 'Cartão de crédito, criado ao importar' : 'Conta corrente' });
 
       var seletor = entradaSelecao(opcoes, contaId, 'Entra em qual conta?');
       seletor.aoMudar = function (v) {
@@ -36864,7 +37172,7 @@
           montarFolhaExtrato();
         });
         forma.appendChild(campo('Vencimento da fatura', venc));
-        var cartaoDaFatura = achar(estado.contas, contaId);
+        var cartaoDaFatura = achar(estado.contas, contaId) || provisoria;
         var fDestino = null;
         if (carimbo && cartaoDaFatura) {
           var pc = carimbo.split('-');
@@ -36872,7 +37180,11 @@
         }
         var notaVenc = no('p', 'ajuda');
         notaVenc.style.marginTop = '-6px';
-        notaVenc.textContent = fDestino
+        notaVenc.textContent = provisoria
+          ? 'Você ainda não tem o cartão ' + (b ? b.nome : '') + ' no app: ele é criado ao importar' +
+            (provisoria.vencimento ? ', vencendo todo dia ' + provisoria.vencimento : '') + '.' +
+            (fDestino ? ' Tudo entra na fatura de ' + fDestino.rotulo + (fDestino.vence ? ', que vence em ' + dataBr(fDestino.vence) : '') + '.' : '')
+          : fDestino
           ? 'Tudo entra na fatura de ' + fDestino.rotulo +
             (fDestino.vence ? ', que vence em ' + dataBr(fDestino.vence) : '') + '.'
           : dados.vencimento
@@ -36904,7 +37216,10 @@
         var entra = 0, sai = 0;
         escolhidos.forEach(function (i) { if (i.tipo === 'entrada') entra += i.valor; else sai += i.valor; });
         resumo.textContent = '';
-        var primeira = itens[0].data, ultima = itens[itens.length - 1].data;
+        // A data mais velha e a mais nova (01/12/2026): a fatura do Inter vem
+        // da mais nova para a mais velha, e saía "De 07/08 a 16/07".
+        var datas = itens.map(function (i) { return i.data; }).filter(Boolean).sort();
+        var primeira = datas[0] || itens[0].data, ultima = datas[datas.length - 1] || itens[itens.length - 1].data;
         juntar(resumo,
           no('div', 'resumo-linha-forte', escolhidos.length + ' de ' + itens.length + ' lançamentos'),
           no('div', 'resumo-linha', 'De ' + dataBr(primeira) + ' a ' + dataBr(ultima)),
@@ -37166,6 +37481,13 @@
     if (!escolhidos.length) return;
     var contaId = dados.contaId;
     var conta = achar(estado.contas, contaId);
+    // Banco reconhecido e sem conta escolhida: o seletor mostra "+ Criar
+    // conta …", e importar cria essa conta (pedido de 01/12/2026).
+    var contaNova = null;
+    if (!conta && dados.banco && (!contaId || contaId === '__nova__')) {
+      conta = contaNova = novaContaDoBanco(dados, true);
+      contaId = conta.id;
+    }
     if (!conta) {
       avisarCaixa('Falta escolher a conta',
         'Escolha em qual conta os lançamentos entram, ou crie a conta do banco ali no seletor.', function () {});
@@ -37186,11 +37508,13 @@
       texto: 'Estou lendo uma ' + oQue + ' do ' + deQuem + ' e vou lançar ' +
              escolhidos.length + ' lançamento(s) em "' + (conta ? conta.nome : '') + '"' +
              (conta ? ' (' + conta.tipo + ')' : '') + '.' +
+             (contaNova ? ' Essa conta ainda não existe: eu crio agora.' : '') +
              (trocadas ? ' Você trocou ' + trocadas + ' categoria(s).' : '') +
              (futuras ? ' E mais ' + futuras + ' parcela(s) nas próximas faturas.' : '') +
              ' Se não for isso, cancele e troque o banco ou a conta lá em cima.',
       ok: 'Sim, pode lançar'
     }, function () {
+      if (contaNova) { estado.contas.push(contaNova); dados.contaId = contaNova.id; }
       var agora = Date.now();
       var importacaoId = novoId();
       // Fatura: todos na fatura do vencimento. Sem vencimento nem cartão
