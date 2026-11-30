@@ -2862,6 +2862,8 @@
   .saldo-editavel { display: inline-flex; align-items: baseline; gap: 10px; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
   .saldo-editavel.vermelho { color: var(--vermelho); }
   .saldo-lapis { font-size: 18px; color: var(--ouro); opacity: .75; }
+  .sub-periodo, .sub-quantos { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  .sub-periodo { color: var(--texto); }
 </style>
 </head>
 <body>
@@ -2930,7 +2932,8 @@
       versao: '5.116.0',
       data: '2026-11-30',
       itens: [
-        { r: "Ao conferir um extrato, o resumo agora mostra com quanto o saldo da conta vai ficar depois de importar.", d: "No pintarResumo da folha \"Conferir o extrato\" (só extrato de conta, não fatura): saldo de hoje da conta escolhida (saldoConta) + entradas marcadas − saídas marcadas. Recalcula a cada marcar/desmarcar e ao trocar a conta; conta nova parte de zero. Os que vêm desmarcados por \"já existe\" não entram na soma, porque já estão no saldo. Se o arquivo traz o saldo final do extrato (dados.saldoFinal, como no PDF do Inter), mostra também \"O extrato termina com R$ …\" e \"bate ✓\" quando é igual (diferença menor que 1 centavo). Lançamentos na conta depois do fim do extrato fazem os dois diferirem, e isso é esperado." }
+        { r: "Ao conferir um extrato, o resumo agora mostra com quanto o saldo da conta vai ficar depois de importar.", d: "No pintarResumo da folha \"Conferir o extrato\" (só extrato de conta, não fatura): saldo de hoje da conta escolhida (saldoConta) + entradas marcadas − saídas marcadas. Recalcula a cada marcar/desmarcar e ao trocar a conta; conta nova parte de zero. Os que vêm desmarcados por \"já existe\" não entram na soma, porque já estão no saldo. Se o arquivo traz o saldo final do extrato (dados.saldoFinal, como no PDF do Inter), mostra também \"O extrato termina com R$ …\" e \"bate ✓\" quando é igual (diferença menor que 1 centavo). Lançamentos na conta depois do fim do extrato fazem os dois diferirem, e isso é esperado." },
+        { r: "Em \"Conferir esta conta\", cada extrato importado mostra o período e o dia em que foi importado, sem cortar.", d: "Na lista \"Extratos importados\" da conferência, a linha de baixo era uma só (\"15 lançamento(s) · 20/10/2026 a …\") e cortava com reticências ao lado do nome do arquivo e dos botões. Agora são duas linhas que quebram em vez de cortar: o período do extrato (de i.de a i.ate) e \"N lançamento(s) · importado em dd/mm/aaaa\" (do i.quando, o mesmo dia de onde a etiqueta de dias das Contas conta desde a 5.115.0). O tamanho do arquivo, quando ele está guardado na nuvem, entra no começo da segunda linha." }
       ]
     },
     {
@@ -27164,7 +27167,7 @@
           minhas.forEach(function (i) {
             var caixaB = imp.querySelector('[data-leva="' + i.id + '"]');
             if (!caixaB) return;
-            var subB = caixaB.parentNode && caixaB.parentNode.querySelector('.linha-sub');
+            var subB = caixaB.parentNode && caixaB.parentNode.querySelector('.linha-sub.sub-quantos');
             if (subB && guardados[i.id]) subB.textContent = tamanhoDeArquivo(guardados[i.id].tamanho) + ' · ' + subB.textContent;
             if (guardados[i.id]) {
               Array.prototype.forEach.call(caixaB.querySelectorAll('button'), function (b) {
@@ -27185,8 +27188,11 @@
 
         minhas.forEach(function (i) {
           var linha = no('div', 'linha');
-          var sub = i.quantos + ' lançamento(s)' +
-            (i.de ? ' · ' + dataBr(i.de) + ' a ' + dataBr(i.ate) : '');
+          // Em linhas separadas e sem cortar (pedido de 30/11/2026): o
+          // período do extrato e quando ele foi importado ficavam escondidos
+          // atrás das reticências.
+          var periodo = i.de ? dataBr(i.de) + ' a ' + dataBr(i.ate) : '';
+          var sub = i.quantos + ' lançamento(s)' + (i.quando ? ' · importado em ' + dataBr(deData(new Date(i.quando))) : '');
 
           var doArquivo = no('div', 'acoes-arquivo');
           doArquivo.setAttribute('data-leva', i.id);
@@ -27216,7 +27222,8 @@
           juntar(linha,
             juntar(no('div', 'linha-texto'),
               no('div', 'linha-titulo', i.arquivo || i.banco || 'Extrato'),
-              no('div', 'linha-sub', sub)),
+              periodo ? no('div', 'linha-sub sub-periodo', periodo) : null,
+              no('div', 'linha-sub sub-quantos', sub)),
             doArquivo,
             botao('btn-mini', 'Tirar', function () {
               desfazerImportacao(i.id, function () {

@@ -57,6 +57,23 @@ await page.screenshot({ path: dir + '/z207-inter-csv.png' });
 await page.locator('#folha .btn-ouro:has-text("Importar")').first().click();
 await page.waitForSelector('#dialogoFundo.aberta', { timeout: 30000 }).catch(() => {});
 await page.click('#dialogoAcoes button').catch(() => {}); await page.waitForTimeout(1500);
+// Na conferência da conta, o extrato importado mostra o período e quando
+// foi importado, sem cortar (pedido de 30/11/2026).
+for (let i = 0; i < 4 && await page.locator('#folha.aberta').count(); i++) { await page.goBack(); await page.waitForTimeout(500); }
+await page.click('#navegacao button:has-text("Início")'); await page.waitForTimeout(800);
+await page.click('#telaInicio .cartao:has-text("Contas") .linha:has-text("Banco Inter")'); await page.waitForTimeout(1000);
+await page.click('#folha .botao-saldo-correto'); await page.waitForTimeout(400);
+await page.click('#folha .btn-ouro:has-text("Conferir esta conta")'); await page.waitForTimeout(1500);
+const levaTxt = await page.evaluate(() => {
+  const b = document.querySelector('#folha [data-leva]'); const l = b && b.closest('.linha');
+  if (!l) return null;
+  const subs = [...l.querySelectorAll('.linha-sub')];
+  return { texto: l.textContent.replace(/\s+/g, ' '), cortado: subs.some(x => x.scrollWidth > x.clientWidth + 1) };
+});
+conferir('4b. o extrato importado mostra o período e o dia em que foi importado, sem cortar',
+  !!levaTxt && /17\/11\/2026 a 24\/11\/2026/.test(levaTxt.texto) && /importado em \d{2}\/\d{2}\/\d{4}/.test(levaTxt.texto) && !levaTxt.cortado, levaTxt && levaTxt.texto.slice(0, 120));
+await page.locator('#folha [data-leva]').first().evaluate(n => n.closest('.cartao').scrollIntoView());
+await page.screenshot({ path: dir + '/z207-leva.png' });
 const r2 = await ler('inter-extrato.csv');
 conferir('4. importando de novo, os 5 vêm como "já existe"', r2.itens.filter(t => /já existe/.test(t)).length === 5, r2.itens.filter(t => /já existe/.test(t)).length);
 
