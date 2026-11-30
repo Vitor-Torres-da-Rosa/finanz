@@ -2930,7 +2930,8 @@
       versao: '5.115.0',
       data: '2026-11-30',
       itens: [
-        { r: "Os dias de cada conta agora contam a partir do dia em que você importou o extrato, não da data do último lançamento dele.", d: "extratoImportadoEm(): para cada conta, o dia (no calendário do aparelho) do quando mais recente entre as importações dela (estado.importacoes[].quando, o carimbo de quando a pessoa importou). Conta com lançamento importado mas sem nenhuma leva na lista (importação antiga, já tirada) continua pela data do lançamento mais novo. Usado na etiqueta de dias da lista de Contas e no aviso do sino (5 dias ou mais), que agora diz \"importado em\". A carteira (dinheiro físico) continua contando do último lançamento dela. Antes contava de i.ate (o último dia do período do extrato) ou da data do último lançamento importado: um extrato importado hoje que terminava há uma semana já nascia com 7 dias." }
+        { r: "Os dias de cada conta agora contam a partir do dia em que você importou o extrato, não da data do último lançamento dele.", d: "extratoImportadoEm(): para cada conta, o dia (no calendário do aparelho) do quando mais recente entre as importações dela (estado.importacoes[].quando, o carimbo de quando a pessoa importou). Conta com lançamento importado mas sem nenhuma leva na lista (importação antiga, já tirada) continua pela data do lançamento mais novo. Usado na etiqueta de dias da lista de Contas e no aviso do sino (5 dias ou mais), que agora diz \"importado em\". A carteira (dinheiro físico) continua contando do último lançamento dela. Antes contava de i.ate (o último dia do período do extrato) ou da data do último lançamento importado: um extrato importado hoje que terminava há uma semana já nascia com 7 dias." },
+        { r: "O extrato do Itaú agora é reconhecido mesmo quando o arquivo não tem \"Itaú\" no nome, e as linhas de saldo do dia não viram mais entradas.", d: "O PDF de extrato de conta do Itaú (modelo \"Extrato conta corrente\", do site e do app) não escreve \"Itaú\" no texto, só no logo. Baixado com um nome qualquer (\"extrato.pdf\"), acharBanco não achava o Itaú e ficava com o primeiro nome de banco do texto, que era o \"BANCO INTER SA\" de um boleto pago: o app escolhia a conta do Inter e, sem o tratamento do Itaú, lia cada linha de saldo do dia (só data e saldo) como uma \"Entrada\" (as entradas davam R$ 74 mil em vez de R$ 7 mil). Agora as pistas do Itaú incluem os termos do topo desse extrato: \"Limite da Conta utilizado/disponível/total\" e \"Período de visualização\", que vêm antes de qualquer lançamento. Conferido em todas as amostras de PDF: nenhum outro banco mudou de reconhecimento." }
       ]
     },
     {
@@ -34798,7 +34799,12 @@
         pistas: [/\bnubank\b/, /\bnu pagamentos\b/, /\bnu financeira\b/, /\bnuconta\b/] },
       { chave: 'itau',      nome: 'Itaú',           cor: '#F58220', marca: 'It',
         apelidos: [/\bitau\b/],
-        pistas: [/\bitau\b/, /\bitau unibanco\b/, /\bitaucard\b/] },
+        // O extrato de conta do Itaú (30/11/2026) não escreve "Itaú" no
+        // texto, só no logo: é reconhecido pelos termos que só ele usa no
+        // topo ("Limite da Conta utilizado", "Período de visualização"), que
+        // vêm antes de qualquer outro nome de banco nos lançamentos.
+        pistas: [/\bitau\b/, /\bitau unibanco\b/, /\bitaucard\b/, /\blimite da conta (utilizado|disponivel|total)\b/,
+                 /\bperiodo de visualizacao\b/] },
       { chave: 'bradesco',  nome: 'Bradesco',       cor: '#E8455F', marca: 'Bra',
         apelidos: [/\bbra\b/, /\bbradesco\b/],
         pistas: [/\bbradesco\b/, /\bbradescard\b/, /\bnext\b/] },
