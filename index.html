@@ -2951,6 +2951,7 @@
       versao: '5.122.0',
       data: '2026-12-01',
       itens: [
+        { r: "A fatura do cartão fica no mês do vencimento: as compras que vieram da fatura do banco ficam no dia em que ela vence, não no dia do fechamento.", d: "Os lançamentos do cartão ganharam o campo fatura (a chave da fatura, mês do fechamento), gravado também na nuvem. Com ele, a data pode ser o vencimento: faturaDoLancamento usa a fatura gravada e, sem ela, a data da compra (como antes). A importação de fatura (e as próximas parcelas dela) e o \"Lançar\" das parcelas faltando gravam a data do vencimento e a fatura. As que já estavam guardadas no dia do fechamento e vieram da importação ou do \"Lançar\" passam sozinhas para o vencimento (levarFaturasParaOVencimento, no desenhar); compra lançada à mão fica onde está. No Inter (fecha 28, vence 7), a fatura que vence em 07/12 aparecia em 28/11, em novembro; agora fica em 07/12, em dezembro, junto do pagamento. Na folha de editar o lançamento, as setas da fatura andam de fatura em fatura levando a data para o vencimento; mexer na data à mão volta ao jeito antigo (a fatura da data da compra)." },
         { r: "Compras do cartão contam nas despesas do mês em que a fatura foi paga. No Inter, novembro voltou a ter o valor da fatura paga em 07/11.", d: "visaoDeConsumo: o pagamento ligado sai e as compras da fatura dele entram no mesmo mês do pagamento. Compra com data de outro mês (no Inter, que fecha dia 28 e vence dia 7, as compras ficam no dia 28 do mês de antes) não conta mais no mês dela: é trazida para a lista do mês do pagamento. Antes, com a ligação pelo mês do vencimento (5.120.0), o pagamento de 07/11 saía de novembro e as compras iam para outubro, e novembro perdia R$ 2.787,30. No C6 (fecha 3, vence 10) compras e pagamento já caíam no mesmo mês e nada muda. Nas Transações, a compra no cartão diz quando conta: \"conta quando a fatura for paga\" (fatura sem pagamento ainda) ou \"conta em novembro, com o pagamento\" (paga em outro mês), no lugar do \"não conta como despesa\". Os \"i\" de Cartões, Faturas e Distribuição explicam." }
       ]
     },
@@ -5858,6 +5859,9 @@
           grupo: texto(l.grupo),
           // Sem isto, restaurar um backup desfazia as transferências juntadas.
           parTransferencia: texto(l.parTransferencia),
+          // A fatura do cartão em que a compra entra (a chave, mês do
+          // fechamento), quando a data é a do vencimento (01/12/2026).
+          fatura: /^\d{4}-\d{2}$/.test(texto(l.fatura)) ? texto(l.fatura) : '',
           criadoEm: inteiro(l.criadoEm) || Date.now()
         };
       });
@@ -8164,6 +8168,7 @@
           data_destino: l.dataDestino || null,
           par_transferencia: l.parTransferencia || '',
           grupo: l.grupo || '',
+          fatura: l.fatura || '',
           conta_id: ouNulo(l.contaId), conta_destino_id: ouNulo(l.contaDestinoId)
         });
       }),
@@ -8775,6 +8780,7 @@
         parTransferencia: l.par_transferencia || '',
         grupo: 'grupo' in l ? (l.grupo || '') : ((lancLocal[l.id] || {}).grupo || ''),
         importacaoId: l.importacao_id || '',
+        fatura: l.fatura || '',
         criadoEm: Date.parse(l.criado_em) || Date.now()
       };
     });
@@ -14055,6 +14061,18 @@
   // É com ela que os itens de uma fatura importada entram: todos juntos na
   // mesma fatura, a que o banco imprimiu, e não espalhados pela data de
   // compra de cada parcela.
+  // A fatura deste cartão que vence no mês desse vencimento.
+  function faturaDoVencimento(cart, vencimento) {
+    if (!cart || !vencimento) return null;
+    var p = vencimento.split('-');
+    for (var k = -2; k <= 1; k++) {
+      var d = new Date(+p[0], +p[1] - 1 + k, 1);
+      var f = faturaDoCartao(cart, d.getFullYear(), d.getMonth());
+      if (f.vence && f.vence.slice(0, 7) === vencimento.slice(0, 7)) return f;
+    }
+    return null;
+  }
+
   function dataNaFatura(cart, vencimento) {
     if (!cart || !vencimento) return '';
     var p = vencimento.split('-');
@@ -14086,6 +14104,48 @@
   }
 
   // Todas as faturas com gasto, da mais nova para a mais velha.
+  // A fatura de um lançamento do cartão: a gravada nele (as que vieram da
+  // fatura do banco ficam com a data do vencimento, pedido de 01/12/2026)
+  // ou, sem ela, a da data da compra.
+  function faturaDoLancamento(cart, l) {
+    if (l.fatura && /^\d{4}-\d{2}$/.test(l.fatura)) return faturaDoCartao(cart, +l.fatura.slice(0, 4), +l.fatura.slice(5, 7) - 1);
+    var p = l.data.split('-');
+    var ano = Number(p[0]), mes = Number(p[1]) - 1, dia = Number(p[2]);
+    var fecha = diaValido(inteiro(cart.fechamento));
+    // Comprou depois do fechamento? Entra na fatura do mês seguinte.
+    if (fecha && dia > fecha) {
+      var d = new Date(ano, mes + 1, 1);
+      ano = d.getFullYear(); mes = d.getMonth();
+    }
+    return faturaDoCartao(cart, ano, mes);
+  }
+
+  // Onde cai um lançamento que entra numa fatura escolhida: na data do
+  // vencimento (o mês em que a fatura é paga) e com a fatura gravada.
+  function noVencimentoDaFatura(f) {
+    return { data: f.vence || f.ate, fatura: f.vence ? f.chave : '' };
+  }
+
+  // As compras que já vieram da fatura do banco ficavam no dia do
+  // fechamento (no Inter, dia 28 do mês de antes do vencimento). Passam
+  // para o dia do vencimento, com a fatura gravada (01/12/2026). Só as
+  // que entraram pela importação ou pelo "Lançar" de parcela, e só as que
+  // estão bem no dia do fechamento: compra lançada à mão fica onde está.
+  function levarFaturasParaOVencimento() {
+    var mudou = 0;
+    estado.lancamentos.forEach(function (l) {
+      if (l.fatura || l.tipo !== 'saida') return;
+      var cart = achar(estado.contas, l.contaId);
+      if (!ehCartao(cart) || !diaValido(inteiro(cart.vencimento))) return;
+      if (!l.importacaoId && !REGEX_PARCELA.test(l.descricao || '')) return;
+      var f = faturaDoLancamento(cart, l);
+      if (!f.vence || f.ate !== l.data) return;
+      l.fatura = f.chave; l.data = f.vence;
+      mudou++;
+    });
+    return mudou;
+  }
+
   function faturasDoCartao(id) {
     var cart = achar(estado.contas, id);
     if (!cart) return [];
@@ -14093,15 +14153,7 @@
     var mapa = {};
 
     itens.forEach(function (l) {
-      var p = l.data.split('-');
-      var ano = Number(p[0]), mes = Number(p[1]) - 1, dia = Number(p[2]);
-      var fecha = diaValido(inteiro(cart.fechamento));
-      // Comprou depois do fechamento? Entra na fatura do mês seguinte.
-      if (fecha && dia > fecha) {
-        var d = new Date(ano, mes + 1, 1);
-        ano = d.getFullYear(); mes = d.getMonth();
-      }
-      var f = faturaDoCartao(cart, ano, mes);
+      var f = faturaDoLancamento(cart, l);
       if (!mapa[f.chave]) { f.itens = []; f.total = 0; f.pago = 0; mapa[f.chave] = f; }
       mapa[f.chave].itens.push(l);
       if (l.tipo === 'entrada') mapa[f.chave].pago += l.valor;
@@ -14360,6 +14412,7 @@
     var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 5, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
       'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
+      'As compras que vêm da fatura do banco (importada ou pelo "Lançar" das parcelas) ficam no dia do vencimento, no mês em que a fatura é paga. Compra lançada à mão fica na data dela.',
       'O pontinho do mês diz a situação: verde é paga, dourado é aberta ou futura, vermelho é vencida sem pagamento.',
       'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor, no mês da fatura. Aí as compras contam nos gastos do mês do pagamento, no lugar dele, mesmo as que têm data do mês anterior.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
@@ -14531,10 +14584,15 @@
     return lista.sort(function (a, b) { return b.l.valor - a.l.valor; });
   }
 
-  function dataDaFaturaSeguinte(cart, chave, k) {
+  function faturaSeguinte(cart, chave, k) {
     var p = chave.split('-');
     var d = new Date(+p[0], +p[1] - 1 + k, 1);
-    return faturaDoCartao(cart, d.getFullYear(), d.getMonth()).ate;
+    return faturaDoCartao(cart, d.getFullYear(), d.getMonth());
+  }
+  // A data em que entra a parcela k faturas depois: o vencimento (ou o
+  // fechamento, sem dia de vencimento), como a fatura do banco.
+  function dataDaFaturaSeguinte(cart, chave, k) {
+    return noVencimentoDaFatura(faturaSeguinte(cart, chave, k)).data;
   }
 
   function nomeDaCompra(l) {
@@ -14580,6 +14638,7 @@
           descricao: String(l.descricao).replace(x.pc.trecho, 'Parcela ' + n + '/' + x.pc.total).slice(0, 80),
           categoria: l.categoria, subcategoria: l.subcategoria || '',
           data: dataDaFaturaSeguinte(cart, x.chave, n - x.numero) || somaMeses(l.data, n - x.pc.atual),
+          fatura: faturaSeguinte(cart, x.chave, n - x.numero).vence ? faturaSeguinte(cart, x.chave, n - x.numero).chave : '',
           contaId: id, contaDestinoId: '', importacaoId: l.importacaoId || undefined, grupo: l.grupo,
           criadoEm: agora + i
         });
@@ -30615,6 +30674,7 @@
     // Transferência com um lado apagado volta a ser receita/despesa (pedido
     // de 30/11/2026). Achou alguma? Guarda, para não depender de outra mexida.
     if (soltarPernasOrfas()) { comMotivo('transferência sem o outro lado voltou a ser receita ou despesa'); salvar(); }
+    if (levarFaturasParaOVencimento()) { cacheLigacoes = null; comMotivo('compras da fatura do cartão passaram para o dia do vencimento'); salvar(); }
     tirarSaldosDaExportacao();
     limparCacheDeFatura();
     cacheRadar = {};
@@ -31429,6 +31489,9 @@
 
       // ---- cartão e fatura ----
       var campoConta, campoDestino = null, campoData, notaFatura = null, rotuloFatura = null;
+      // A fatura gravada no lançamento (a que veio da fatura do banco fica
+      // com a data do vencimento): é ela que vale, não a da data.
+      var faturaFixa = existente && existente.fatura ? existente.fatura : '';
       if (noCartao) {
         var cartoes = estado.contas.filter(ehCartao).map(function (c) { return { valor: c.id, rotulo: c.nome }; });
         campoConta = entradaSelecao(cartoes, dados.contaId, 'Qual cartão?');
@@ -31436,7 +31499,8 @@
         forma.appendChild(campo('Cartão de crédito', campoConta));
 
         campoData = entradaData(dados.data);
-        campoData.addEventListener('change', function () { pintarFatura(); pintarPrevia(); });
+        // Data mexida à mão: a fatura volta a ser a da data da compra.
+        campoData.addEventListener('change', function () { faturaFixa = ''; pintarFatura(); pintarPrevia(); });
 
         // A fatura anda de mês em mês levando a data da compra junto: é a
         // data que decide a fatura, então as duas nunca se desencontram.
@@ -31456,6 +31520,14 @@
 
       function andarFatura(passo) {
         if (!ehData(campoData.value)) campoData.value = hojeTexto();
+        if (faturaFixa) {
+          var cartF = achar(estado.contas, campoConta.value);
+          var fN = faturaSeguinte(cartF, faturaFixa, passo);
+          faturaFixa = fN.chave;
+          campoData.value = noVencimentoDaFatura(fN).data;
+          pintarFatura(); pintarPrevia();
+          return;
+        }
         campoData.value = somarPeriodo(campoData.value, 'mensal', passo);
         pintarFatura();
         pintarPrevia();
@@ -31465,7 +31537,7 @@
         if (!noCartao) return;
         var cart = achar(estado.contas, campoConta.value);
         if (!cart || !ehData(campoData.value)) { rotuloFatura.textContent = '—'; notaFatura.textContent = ''; return; }
-        var f = faturaDaCompra(cart, campoData.value);
+        var f = faturaFixa ? faturaSeguinte(cart, faturaFixa, 0) : faturaDaCompra(cart, campoData.value);
         rotuloFatura.textContent = f.rotulo.charAt(0).toUpperCase() + f.rotulo.slice(1);
         notaFatura.textContent = !diaValido(inteiro(cart.fechamento))
           ? 'Este cartão ainda não tem dia de fechamento: a fatura segue o mês da compra. Dá para acertar em Editar cartão.'
@@ -31701,6 +31773,7 @@
           if (existente && existente.parTransferencia) r.parTransferencia = existente.parTransferencia;
           if (existente && existente.dataDestino) r.dataDestino = existente.dataDestino;
           if (existente && existente.importacaoId) r.importacaoId = existente.importacaoId;
+          if (noCartao && faturaFixa && lista.length === 1) r.fatura = faturaFixa;
           return r;
         });
 
@@ -37142,7 +37215,12 @@
     // O de verdade nasce ao importar.
     var provisoria = dados.fatura && dados.banco && contaId === '__nova__' ? novaContaDoBanco(dados, true) : null;
     // Fatura: tudo entra na fatura do vencimento impresso nela.
-    var carimbo = dados.fatura ? dataNaFatura(achar(estado.contas, contaId) || provisoria, dados.vencimento) : '';
+    var cartaoDoCarimbo = achar(estado.contas, contaId) || provisoria;
+    var faturaDoCarimbo = dados.fatura ? faturaDoVencimento(cartaoDoCarimbo, dados.vencimento) : null;
+    // A data em que os itens entram: o vencimento da fatura (01/12/2026);
+    // sem ele, o fechamento, como antes.
+    var carimbo = !dados.fatura ? '' : faturaDoCarimbo ? noVencimentoDaFatura(faturaDoCarimbo).data
+      : dataNaFatura(cartaoDoCarimbo, dados.vencimento);
     itens.forEach(function (it) {
       it.dataFatura = carimbo;
       if (it.repetido === undefined || it.contaConferida !== contaId || it.carimboConferido !== carimbo) {
@@ -37209,11 +37287,8 @@
         });
         forma.appendChild(campo('Vencimento da fatura', venc));
         var cartaoDaFatura = achar(estado.contas, contaId) || provisoria;
-        var fDestino = null;
-        if (carimbo && cartaoDaFatura) {
-          var pc = carimbo.split('-');
-          fDestino = faturaDoCartao(cartaoDaFatura, +pc[0], +pc[1] - 1);
-        }
+        var fDestino = faturaDoCarimbo;
+        if (!fDestino && carimbo && cartaoDaFatura) fDestino = faturaDaCompra(cartaoDaFatura, carimbo);
         var notaVenc = no('p', 'ajuda');
         notaVenc.style.marginTop = '-6px';
         notaVenc.textContent = provisoria
@@ -37555,12 +37630,17 @@
       var importacaoId = novoId();
       // Fatura: todos na fatura do vencimento. Sem vencimento nem cartão
       // configurado, o mais recente ainda junta tudo num mês só.
-      var dataFatura = '';
-      if (dados.fatura) {
-        dataFatura = dataNaFatura(achar(estado.contas, contaId), dados.vencimento);
+      var dataFatura = '', faturaGravada = '';
+      var cartaoDaFatura = dados.fatura ? achar(estado.contas, contaId) : null;
+      // A fatura do banco entra no dia do vencimento, com a fatura gravada
+      // (01/12/2026): a fatura que vence em dezembro aparece em dezembro, e
+      // é em dezembro que o pagamento dela vai estar.
+      var faturaDestino = dados.fatura && cartaoDaFatura ? faturaDoVencimento(cartaoDaFatura, dados.vencimento) : null;
+      if (faturaDestino) { var nv = noVencimentoDaFatura(faturaDestino); dataFatura = nv.data; faturaGravada = nv.fatura; }
+      else if (dados.fatura) {
+        dataFatura = dataNaFatura(cartaoDaFatura, dados.vencimento);
         if (!dataFatura) escolhidos.forEach(function (it) { if (it.data > dataFatura) dataFatura = it.data; });
       }
-      var cartaoDaFatura = dados.fatura ? achar(estado.contas, contaId) : null;
       escolhidos.forEach(function (it, i) {
         var reg = {
           id: novoId(), tipo: it.tipo, valor: it.valor,
@@ -37570,6 +37650,7 @@
           importacaoId: importacaoId,
           criadoEm: agora + i
         };
+        if (faturaGravada) reg.fatura = faturaGravada;
         estado.lancamentos.push(reg);
         // As próximas parcelas, cada uma na fatura do mês dela. Com a data
         // da fatura certa, quando aquela fatura for importada a parcela
@@ -37578,17 +37659,21 @@
         if (!pc) return;
         reg.grupo = novoId();
         for (var k = 1; k <= pc.total - pc.atual; k++) {
-          var dataK = dados.vencimento && cartaoDaFatura
+          var faturaK = faturaDestino ? faturaSeguinte(cartaoDaFatura, faturaDestino.chave, k) : null;
+          var nvK = faturaK ? noVencimentoDaFatura(faturaK) : null;
+          var dataK = nvK ? nvK.data : dados.vencimento && cartaoDaFatura
             ? dataNaFatura(cartaoDaFatura, somaMeses(dados.vencimento, k)) : '';
           if (!dataK) dataK = somaMeses(reg.data, k);
-          estado.lancamentos.push({
+          var parcK = {
             id: novoId(), tipo: it.tipo, valor: it.valor,
             descricao: it.descricao.replace(pc.trecho, 'Parcela ' + (pc.atual + k) + '/' + pc.total).slice(0, 80),
             categoria: it.categoria, subcategoria: it.subcategoria || '',
             data: dataK, contaId: contaId, contaDestinoId: '',
             importacaoId: importacaoId, grupo: reg.grupo,
             criadoEm: agora + escolhidos.length + i * 80 + k
-          });
+          };
+          if (nvK && nvK.fatura) parcK.fatura = nvK.fatura;
+          estado.lancamentos.push(parcK);
         }
       });
 

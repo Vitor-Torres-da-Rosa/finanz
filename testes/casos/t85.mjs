@@ -85,7 +85,7 @@ const tTxt = await page.textContent('#telaTransacoes');
 conferir('6. Saídas do período = R$ 1.700,00', /Saídas\s*R\$ 1\.700,00/.test(limpo(tTxt)));
 conferir('7. nada ficou fora das Saídas', !/Fora de "Saídas"/.test(limpo(tTxt)));
 const linhaFat = await page.$$eval('#telaTransacoes .linha', ns => ns
-  .filter(n => /FATURA/i.test(n.textContent))
+  .filter(n => /PAGAMENTO DE FATURA/i.test(n.textContent))
   .map(n => n.textContent.replace(/\s+/g,' ').trim()));
 conferir('8. o pagamento continua listado e conta como despesa (não há fatura ligada)',
   linhaFat.length === 1 && !/não conta como despesa/.test(linhaFat[0]) && /500,00/.test(linhaFat[0]),
