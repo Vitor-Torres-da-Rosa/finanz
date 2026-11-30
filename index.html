@@ -2917,7 +2917,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.114.0';
+  var VERSAO = '5.115.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2926,6 +2926,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.115.0',
+      data: '2026-11-30',
+      itens: [
+        { r: "Os dias de cada conta agora contam a partir do dia em que você importou o extrato, não da data do último lançamento dele.", d: "extratoImportadoEm(): para cada conta, o dia (no calendário do aparelho) do quando mais recente entre as importações dela (estado.importacoes[].quando, o carimbo de quando a pessoa importou). Conta com lançamento importado mas sem nenhuma leva na lista (importação antiga, já tirada) continua pela data do lançamento mais novo. Usado na etiqueta de dias da lista de Contas e no aviso do sino (5 dias ou mais), que agora diz \"importado em\". A carteira (dinheiro físico) continua contando do último lançamento dela. Antes contava de i.ate (o último dia do período do extrato) ou da data do último lançamento importado: um extrato importado hoje que terminava há uma semana já nascia com 7 dias." }
+      ]
+    },
     {
       versao: '5.114.0',
       data: '2026-11-28',
@@ -13093,12 +13100,12 @@
 
     // Contas
     var cContas = cartao('liso');
-    var topoContas = topoDeCartao('Contas', '+ Nova', function () { abrirFolhaConta(null); }, 'carteira', { chave: 'inicio.contas', versao: 2, itens: [
+    var topoContas = topoDeCartao('Contas', '+ Nova', function () { abrirFolhaConta(null); }, 'carteira', { chave: 'inicio.contas', versao: 3, itens: [
         'Cada conta mostra o saldo de hoje: o saldo inicial dela mais tudo o que entrou e saiu.',
-        'A etiqueta embaixo do saldo diz há quantos dias vai o último extrato importado: verde até 7 dias, dourado até 20 e vermelho depois. Dourado ou vermelho, vale importar um novo.',
+        'A etiqueta embaixo do saldo diz há quantos dias você importou o último extrato daquela conta (conta do dia em que importou, não da data do último lançamento): verde até 7 dias, dourado até 20 e vermelho depois. Dourado ou vermelho, vale importar um novo.',
         'Na carteira (dinheiro físico), que não tem extrato, a etiqueta conta desde o último lançamento dela.',
         'Os dias contam pela data do calendário, não por 24 horas: atualizado hoje, amanhã já é "1 dia".',
-        'Toque na conta para ver os lançamentos dela, importar o extrato do banco ou ajustar o saldo. O lápis troca nome, tipo e saldo inicial.',
+        'Toque na conta para ver os lançamentos dela, importar o extrato do banco ou corrigir o saldo (tocando nele). O lápis troca nome, tipo e saldo inicial.',
         '"Total em contas" soma só as contas. O que você deve no cartão aparece no cartão de Cartões.',
         '"+ Nova" cadastra outra conta, poupança, corretora ou a carteira de dinheiro.'] });
     topoContas.style.padding = '16px 16px 0';
@@ -13108,15 +13115,7 @@
     var soContas = estado.contas.filter(function (c) { return !ehCartao(c); });
     // Até que dia vai o último extrato de cada conta: o fim da leva mais
     // recente, ou o lançamento importado mais novo se a leva sumiu da lista.
-    var extratoAte = {};
-    (estado.importacoes || []).forEach(function (i) {
-      var d = i.ate || (i.quando ? deData(new Date(i.quando)) : '');
-      if (i.contaId && d && (!extratoAte[i.contaId] || d > extratoAte[i.contaId])) extratoAte[i.contaId] = d;
-    });
-    estado.lancamentos.forEach(function (l) {
-      if (!l.importacaoId || !l.contaId || !l.data) return;
-      if (!extratoAte[l.contaId] || l.data > extratoAte[l.contaId]) extratoAte[l.contaId] = l.data;
-    });
+    var extratoAte = extratoImportadoEm();
     // Dinheiro físico não tem extrato: conta desde o último lançamento dele
     // (pedido de 25/11/2026), pela data do lançamento. A hora em que foi
     // criado não serve: o servidor carimba a hora da sincronização, e
@@ -13151,9 +13150,9 @@
       var dias = Math.max(0, diasEntre(ate, hojeTexto()));
       var el = no('span', 'idade-extrato ' + (dias <= 7 ? 'em-dia' : dias <= 20 ? 'atencao' : 'velho'),
         dias === 0 ? 'hoje' : dias === 1 ? '1 dia' : dias + ' dias');
-      el.title = 'Extrato até ' + dataCurta(ate) +
+      el.title = 'Extrato importado em ' + dataCurta(ate) +
         (dias > 7 ? ': vale importar um novo.' : ': está em dia.');
-      el.setAttribute('aria-label', 'Extrato até ' + dataCurta(ate) + ', há ' + dias + ' dia(s)');
+      el.setAttribute('aria-label', 'Extrato importado em ' + dataCurta(ate) + ', há ' + dias + ' dia(s)');
       return el;
     };
     if (!soContas.length) {
@@ -29022,14 +29021,28 @@
   // Conta por conta (pedido de 16/11/2026): quantos dias desde o último
   // lançamento que veio do extrato daquele banco. Conta que nunca teve
   // extrato importado fica de fora; cartão de crédito também (é fatura).
-  function diasSemExtratoPorConta() {
-    var ultimo = {};
+  // O dia em que o extrato de cada conta foi importado por último (pedido
+  // de 30/11/2026): os dias contam daí, e não da data do último lançamento
+  // do extrato. Conta com lançamento importado mas sem a leva na lista
+  // (importação antiga, já tirada da lista) fica com a data do lançamento.
+  function extratoImportadoEm() {
+    var em = {};
     (estado.importacoes || []).forEach(function (i) {
-      if (i.contaId && i.ate && (!ultimo[i.contaId] || i.ate > ultimo[i.contaId])) ultimo[i.contaId] = i.ate;
+      if (!i.contaId || !i.quando) return;
+      var d = deData(new Date(i.quando));
+      if (!em[i.contaId] || d > em[i.contaId]) em[i.contaId] = d;
     });
+    var temLeva = {};
+    (estado.importacoes || []).forEach(function (i) { if (i.contaId) temLeva[i.contaId] = true; });
     estado.lancamentos.forEach(function (l) {
-      if (l.importacaoId && l.contaId && (!ultimo[l.contaId] || l.data > ultimo[l.contaId])) ultimo[l.contaId] = l.data;
+      if (!l.importacaoId || !l.contaId || temLeva[l.contaId]) return;
+      if (!em[l.contaId] || l.data > em[l.contaId]) em[l.contaId] = l.data;
     });
+    return em;
+  }
+
+  function diasSemExtratoPorConta() {
+    var ultimo = extratoImportadoEm();
     var hoje = hojeTexto();
     return estado.contas.filter(function (c) { return !ehCartao(c) && ultimo[c.id]; }).map(function (c) {
       var u = ultimo[c.id];
@@ -29068,10 +29081,10 @@
         titulo: um ? um.conta.nome + ': ' + um.dias + ' dias sem extrato' : parados.length + ' bancos sem extrato atualizado',
         valor: um ? um.dias + ' dias' : 'até ' + parados[0].dias + ' dias', valorCor: 'var(--vermelho)',
         explicacao: um
-          ? 'O último lançamento do extrato do ' + um.conta.nome + ' é de ' + dataBr(um.ultimo) +
+          ? 'O último extrato do ' + um.conta.nome + ' foi importado em ' + dataBr(um.ultimo) +
             '. Importe o extrato desse banco para o app continuar mostrando o que entrou e saiu.'
           : 'Importe o extrato de cada um para o app continuar mostrando o que entrou e saiu.',
-        rotuloDetalhes: um ? '' : 'Último lançamento do extrato',
+        rotuloDetalhes: um ? '' : 'Extrato importado em',
         detalhes: um ? [] : parados.map(function (x) {
           return { rotulo: x.conta.nome + ' · ' + dataBr(x.ultimo), valor: x.dias + ' dias' };
         }),
