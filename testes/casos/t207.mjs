@@ -48,6 +48,11 @@ conferir('1. os 5 lançamentos, com o valor da coluna Valor e não o saldo',
 conferir('2. a descrição junta o histórico e o nome, como no PDF',
   r.itens.some(t => /Pix enviado: Posto Exemplo/i.test(t)) && r.itens.some(t => /Pix recebido: Fulano De Tal/i.test(t)) && r.itens.filter(t => /Pix (enviado|recebido):/i.test(t)).length === 5);
 conferir('3. em ordem de data, do mais velho para o mais novo', /De 17\/11\/2026 a 24\/11\/2026/.test(r.tela) && /17\/11\/2026/.test(r.itens[0]) && /24\/11\/2026/.test(r.itens[4]));
+conferir('3b. o resumo mostra o saldo que a conta vai ficar', /Saldo de Banco Inter depois de importar:\s*R\$ 159,38/.test(r.tela),
+  (r.tela.match(/Saldo de .{0,60}/) || [''])[0]);
+await page.click('#folha button:has-text("Desmarcar todos")'); await page.waitForTimeout(500);
+conferir('3c. e muda ao desmarcar', /Saldo de Banco Inter depois de importar:\s*R\$ 0,00/.test(limpo(await page.textContent('#folha'))));
+await page.click('#folha button:has-text("Marcar todos")'); await page.waitForTimeout(500);
 await page.screenshot({ path: dir + '/z207-inter-csv.png' });
 await page.locator('#folha .btn-ouro:has-text("Importar")').first().click();
 await page.waitForSelector('#dialogoFundo.aberta', { timeout: 30000 }).catch(() => {});
