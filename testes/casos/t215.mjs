@@ -21,7 +21,8 @@ await page.click('.btn-dourado:has-text("Continuar")'); await page.waitForTimeou
 await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(3000);
 await page.evaluate(() => new Promise(res => {
   const m = Math.random().toString(36).slice(2, 8);
-  const dados = { contas:[{ id: m + '-cartao', nome:'C6 Bank', tipo:'Cartão de crédito', saldoInicial:0,
+  const dados = { contas:[{ id: m + '-inter', nome:'Banco Inter', tipo:'Conta corrente', saldoInicial:0 },
+                          { id: m + '-cartao', nome:'C6 Bank', tipo:'Cartão de crédito', saldoInicial:0,
                             banco:'c6', fechamento:3, vencimento:10, limite:1000000 }], lancamentos:[] };
   const f = new File([JSON.stringify({app:'finanz', dados})], 'b.json', {type:'application/json'});
   const inp = document.getElementById('arquivoRestaurar'); const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files;
@@ -34,7 +35,16 @@ await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeou
 await page.click('#telaMais .linha:has-text("Importar extrato")');
 await page.waitForSelector('#folha .item-extrato', { timeout: 60000 }); await page.waitForTimeout(800);
 const sel = await page.evaluate(() => { const s = document.querySelector('#folha .selecao .rotulo-valor'); return s ? s.textContent : ''; });
-conferir('1. o cartão escolhido não é o do C6: é criar o do Inter', /Criar conta Banco Inter \(cartão\)/.test(sel), sel);
+conferir('1. o cartão escolhido não é o do C6 nem a conta corrente do Inter: é criar o cartão do Inter', /^\+ Criar o cartão Banco Inter$/.test(sel), sel);
+const nota = limpo(await page.textContent('#folha'));
+conferir('1b. a folha explica que o cartão nasce ao importar, vencendo no dia impresso',
+  /Você ainda não tem o cartão Banco Inter no app: ele é criado ao importar, vencendo todo dia 10\. Tudo entra na fatura de \S+ de 2026, que vence em 10\/09\/2026\./.test(nota),
+  (nota.match(/Você ainda.{0,260}/) || [''])[0]);
+await page.click('#folha .selecao'); await page.waitForTimeout(600);
+const ops = await page.evaluate(() => [...document.querySelectorAll('#escolhaLista .escolha-item')].map(o => o.textContent.replace(/\s+/g, ' ').trim()).filter(t => t && t !== 'Cancelar'));
+conferir('1c. na lista da fatura só aparecem cartões de crédito (e criar o do Inter)', ops.length >= 2 && ops.every(o => /Cartão de crédito/.test(o)), ops.join(' | '));
+await page.screenshot({ path: dir + '/z215-escolha.png' });
+await page.goBack(); await page.waitForTimeout(600);
 await page.click('#folha button:has-text("Importar")'); await page.waitForTimeout(700);
 const pergunta = limpo(await page.textContent('#dialogoTexto'));
 conferir('2. a pergunta avisa que cria a conta', /"Banco Inter \(cartão\)" \(Cartão de crédito\)\. Essa conta ainda não existe: eu crio agora\./.test(pergunta), pergunta.slice(0, 200));

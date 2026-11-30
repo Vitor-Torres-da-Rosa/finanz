@@ -2938,7 +2938,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.118.0';
+  var VERSAO = '5.119.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2947,6 +2947,14 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.119.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Fatura do Inter: o \"PAGAMENTO ON LINE\" (pagamento da fatura passada) não entra mais como gasto.", d: "Entrou em PAGAMENTO_NA_FATURA_INTER (/\\bpagamento on ?-?line\\b/), junto do débito automático parcial e do estorno dele: marcado como pagamento de fatura e tirado da conferência, como o \"PAGAMENTO DE FATURA\". Só no Inter. Antes somava R$ 2.013,37 a mais nos gastos (R$ 4.026,74 em vez de R$ 2.013,37)." },
+        { r: "Na conferência de uma fatura, a lista de \"Cartão\" mostra só cartões de crédito.", d: "montarFolhaExtrato: com dados.fatura, as opções do seletor são só as contas de tipo Cartão de crédito, mais \"+ Criar o cartão <banco>\" (criado ao importar, depois do \"É esse mesmo?\"). Conta corrente que vinha escolhida de antes (extrato anterior do lote) é trocada pelo criar. Sem o cartão ainda, a folha usa um cartão provisório com o dia do vencimento impresso para dizer em qual fatura tudo entra, e o cartão criado nasce com esse dia de vencimento." }
+      ]
+    },
     {
       versao: '5.118.0',
       data: '2026-12-01',
@@ -35482,8 +35490,9 @@
     // que pagou parte da fatura, e "EST DEB AUTOM PARCIAL MAN" é o estorno
     // dele. Nenhum dos dois é compra no cartão: o primeiro virava gasto de
     // R$ 500,00 e o estorno, outro. Só no Inter (mexer num banco não mexe
-    // nos outros).
-    var PAGAMENTO_NA_FATURA_INTER = /\b(est(orno)? )?deb(ito)? aut(om(atico)?)?\.? parcial\b/;
+    // nos outros). "PAGAMENTO ON LINE" é o pagamento da fatura passada pelo
+    // app do Inter (mesmo dia): também não é compra.
+    var PAGAMENTO_NA_FATURA_INTER = /\b(est(orno)? )?deb(ito)? aut(om(atico)?)?\.? parcial\b|\bpagamento on ?-?line\b/;
 
     function ajeitarFatura(itens, banco) {
       var ehInter = !!(banco && banco.chave === 'inter');
@@ -36849,6 +36858,8 @@
       cor: b ? b.cor : CORES[0],
       banco: b ? b.chave : ''
     };
+    // O dia do vencimento impresso na fatura vira o dia do cartão novo.
+    if (dados.fatura && dados.vencimento && /^\d{4}-\d{2}-\d{2}$/.test(dados.vencimento)) conta.vencimento = +dados.vencimento.slice(8, 10);
     if (soMontar) return conta;
     estado.contas.push(conta);
     dados.contaId = conta.id;
@@ -37020,14 +37031,22 @@
     if (!dados) return;
     var itens = dados.itens;
     var contaId = dados.contaId || '__nova__';
+    // Fatura só entra em cartão: uma conta corrente que veio escolhida de
+    // antes (o extrato anterior do lote) não vale aqui.
+    var jaEscolhida = achar(estado.contas, contaId);
+    if (dados.fatura && jaEscolhida && !ehCartao(jaEscolhida)) { dados.contaId = ''; contaId = '__nova__'; }
 
     // Remontar a folha zera a rolagem. Guardo onde a tela estava para
     // devolver no fim: trocar de página não pode mexer o que você olha.
     var folhaEl = $('folha');
     var rolagem = folhaEl.classList.contains('aberta') ? folhaEl.scrollTop : 0;
 
+    // Fatura sem o cartão do banco ainda (01/12/2026): um cartão de mentira,
+    // com o dia do vencimento impresso, só para saber em qual fatura cai.
+    // O de verdade nasce ao importar.
+    var provisoria = dados.fatura && dados.banco && contaId === '__nova__' ? novaContaDoBanco(dados, true) : null;
     // Fatura: tudo entra na fatura do vencimento impresso nela.
-    var carimbo = dados.fatura ? dataNaFatura(achar(estado.contas, contaId), dados.vencimento) : '';
+    var carimbo = dados.fatura ? dataNaFatura(achar(estado.contas, contaId) || provisoria, dados.vencimento) : '';
     itens.forEach(function (it) {
       it.dataFatura = carimbo;
       if (it.repetido === undefined || it.contaConferida !== contaId || it.carimboConferido !== carimbo) {
@@ -37066,12 +37085,15 @@
       }
 
       // ---- para qual conta vai ----
-      var opcoes = estado.contas.map(function (c) {
+      // Fatura só entra em cartão de crédito: a lista mostra só os cartões
+      // (pedido de 01/12/2026). A conta corrente do mesmo banco aparecia ali
+      // e confundia.
+      var opcoes = estado.contas.filter(function (c) { return !dados.fatura || ehCartao(c); }).map(function (c) {
         return { valor: c.id, rotulo: c.nome, detalhe: c.tipo };
       });
       opcoes.push({ valor: '__nova__',
-        rotulo: '+ Criar conta ' + (b ? b.nome : 'nova') + (dados.fatura ? ' (cartão)' : ''),
-        detalhe: dados.fatura ? 'Cartão de crédito' : 'Conta corrente' });
+        rotulo: dados.fatura ? '+ Criar o cartão ' + (b ? b.nome : 'novo') : '+ Criar conta ' + (b ? b.nome : 'nova'),
+        detalhe: dados.fatura ? 'Cartão de crédito, criado ao importar' : 'Conta corrente' });
 
       var seletor = entradaSelecao(opcoes, contaId, 'Entra em qual conta?');
       seletor.aoMudar = function (v) {
@@ -37090,7 +37112,7 @@
           montarFolhaExtrato();
         });
         forma.appendChild(campo('Vencimento da fatura', venc));
-        var cartaoDaFatura = achar(estado.contas, contaId);
+        var cartaoDaFatura = achar(estado.contas, contaId) || provisoria;
         var fDestino = null;
         if (carimbo && cartaoDaFatura) {
           var pc = carimbo.split('-');
@@ -37098,7 +37120,11 @@
         }
         var notaVenc = no('p', 'ajuda');
         notaVenc.style.marginTop = '-6px';
-        notaVenc.textContent = fDestino
+        notaVenc.textContent = provisoria
+          ? 'Você ainda não tem o cartão ' + (b ? b.nome : '') + ' no app: ele é criado ao importar' +
+            (provisoria.vencimento ? ', vencendo todo dia ' + provisoria.vencimento : '') + '.' +
+            (fDestino ? ' Tudo entra na fatura de ' + fDestino.rotulo + (fDestino.vence ? ', que vence em ' + dataBr(fDestino.vence) : '') + '.' : '')
+          : fDestino
           ? 'Tudo entra na fatura de ' + fDestino.rotulo +
             (fDestino.vence ? ', que vence em ' + dataBr(fDestino.vence) : '') + '.'
           : dados.vencimento
