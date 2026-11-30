@@ -1,5 +1,6 @@
 // A porcentagem de Receitas e Despesas no Início diz contra o quê compara
-// (pedido do Vitor em 30/11/2026): "vs out", bem pequeno, sem ocupar espaço.
+// e quanto foi (pedidos do Vitor em 30/11/2026): "vs out: R$ …", bem
+// pequeno, embaixo da porcentagem.
 import { chromium, dir, ENDERECO } from '../comum.mjs';
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2 })).newPage();
@@ -33,11 +34,11 @@ await page.evaluate(() => new Promise(res => {
 await page.click('#dialogoAcoes button:has-text("Restaurar")'); await page.waitForTimeout(3000);
 await page.click('#dialogoAcoes button').catch(() => {}); await page.waitForTimeout(800);
 const kpi = await page.evaluate(() => [...document.querySelectorAll('#telaInicio .kpi-tile')].slice(0, 2).map(k => {
-  const v = k.querySelector('.variacao'); const c = v && v.querySelector('.variacao-contra');
-  return { texto: v ? v.textContent.replace(/\s+/g, ' ').trim() : '', fonte: c ? parseFloat(getComputedStyle(c).fontSize) : 0 };
+  const v = k.querySelector('.variacao'); const c = k.querySelector('.variacao-contra');
+  return { texto: (v ? v.textContent : '') + ' | ' + (c ? c.textContent : ''), fonte: c ? parseFloat(getComputedStyle(c).fontSize) : 0 };
 }));
-conferir('1. receitas: "↑ 18,6% vs out"', kpi[0] && /↑ 18,6%\s*vs out/.test(kpi[0].texto), kpi[0] && kpi[0].texto);
-conferir('2. despesas: "↓ 14,6% vs out"', kpi[1] && /↓ 14,6%\s*vs out/.test(kpi[1].texto), kpi[1] && kpi[1].texto);
+conferir('1. receitas: "↑ 18,6%" e embaixo "vs out: R$ 1.000,00"', kpi[0] && /↑\s*18,6%\s*\|\s*vs out:\s*R\$\s*1\.000,00/.test(kpi[0].texto), kpi[0] && kpi[0].texto);
+conferir('2. despesas: "↓ 14,6%" e embaixo "vs out: R$ 500,00"', kpi[1] && /↓\s*14,6%\s*\|\s*vs out:\s*R\$\s*500,00/.test(kpi[1].texto), kpi[1] && kpi[1].texto);
 conferir('3. o "vs out" é pequeno', kpi[0] && kpi[0].fonte > 0 && kpi[0].fonte <= 11, kpi[0] && kpi[0].fonte);
 await page.locator('#telaInicio .kpis').screenshot({ path: dir + '/z210-vs-mes.png' });
 
