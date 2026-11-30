@@ -57,7 +57,7 @@ for (let i = 0; i < 12 && titulo2 !== 'Contas'; i++) {
 }
 const textoPop = limpo(await page.locator('.dica-pop.visivel').textContent({ timeout: 300 }).catch(() => ''));
 conferir('3. a dica abre sozinha quando o "i" aparece na tela, com o fundo fosco', primeiraFosca);
-conferir('4. chegando em Contas, a dica dela abre sozinha e explica a etiqueta dos dias', titulo2 === 'Contas' && /há quantos dias vai o último extrato/.test(textoPop) && await page.locator('.dica-pop.visivel').evaluate(n => { const r = n.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), textoPop.slice(0, 140));
+conferir('4. chegando em Contas, a dica dela abre sozinha e explica a etiqueta dos dias', titulo2 === 'Contas' && /há quantos dias você importou o último extrato/.test(textoPop) && await page.locator('.dica-pop.visivel').evaluate(n => { const r = n.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), textoPop.slice(0, 140));
 await page.waitForTimeout(700); await page.screenshot({ path: dir + '/z112-dica-contas.png' });
 await page.mouse.click(20, 820); await page.waitForTimeout(1200);
 const depoisDeFechar = limpo(await page.locator('.dica-pop.visivel strong').textContent({ timeout: 300 }).catch(() => ''));
