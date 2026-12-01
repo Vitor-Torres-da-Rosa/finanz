@@ -275,7 +275,7 @@
   p.linha-sub { white-space: normal; overflow: visible; }
   .linha-fim { flex: 0 0 auto; text-align: right; }
   .linha-valor { font-size: 15px; font-weight: 700; }
-  .vence-cartao { color: var(--ouro); font-weight: 600; }
+  .vence-cartao { color: var(--ouro); font-weight: 600; white-space: normal; overflow: visible; }
   .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
 
@@ -2938,7 +2938,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.122.0';
+  var VERSAO = '5.123.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2947,6 +2947,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.123.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Na tela do cartão, o botão \"+ Gasto no cartão\" lança uma compra à mão, já na fatura que está na tela.", d: "novoGastoNoCartao(id): abre a folha de despesa no cartão (novoRascunho com modo cartao) com o cartão escolhido e a data da compra dentro da fatura que está na tela (mesDaFaturaNaTela; hoje, se cair nela, senão a ponta mais perto). Abre por cima da tela do cartão (porCima) e, salvando, volta para ela (rascunho.depois). O \"i\" de Faturas explica (versão 6). Também: na lista de cartões do Início, o \"Vence em …\" quebra a linha em vez de cortar com \"…\"." }
+      ]
+    },
     {
       versao: '5.122.0',
       data: '2026-12-01',
@@ -14146,6 +14153,19 @@
     return mudou;
   }
 
+  function novoGastoNoCartao(id) {
+    var cart = achar(estado.contas, id);
+    if (!cart) return;
+    var chave = mesDaFaturaNaTela[id] || faturaAberta(id).chave;
+    var f = faturaSeguinte(cart, chave, 0);
+    var hoje = hojeTexto();
+    var rasc = novoRascunho('saida', id, 'cartao');
+    // A data da compra cai dentro da fatura escolhida: hoje, se der.
+    rasc.data = hoje < f.de ? f.de : hoje > f.ate ? f.ate : hoje;
+    rasc.depois = function () { if (topoEh('aba')) voltarNavegacao(); };
+    porCima(function () { abrirTelaCartao(id); }, function () { abrirFolhaLancamento(null, rasc); });
+  }
+
   function faturasDoCartao(id) {
     var cart = achar(estado.contas, id);
     if (!cart) return [];
@@ -14318,6 +14338,11 @@
         setTimeout(function () { abrirFolhaConta(id); }, 240);
       }));
       topo.appendChild(acoesTopo);
+      // Gasto à mão neste cartão (pedido de 01/12/2026), já na fatura que
+      // está na tela. Salvando, volta para o cartão.
+      var gastoManual = botao('btn btn-ouro', '+ Gasto no cartão', function () { novoGastoNoCartao(id); });
+      gastoManual.style.marginTop = '10px';
+      topo.appendChild(gastoManual);
       folha.appendChild(topo);
 
       var todas = faturasDoCartao(id);
@@ -14409,7 +14434,7 @@
     if (chaves.indexOf(escolhida) < 0) escolhida = aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 5, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 6, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
       'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
       'As compras que vêm da fatura do banco (importada ou pelo "Lançar" das parcelas) ficam no dia do vencimento, no mês em que a fatura é paga. Compra lançada à mão fica na data dela.',
@@ -14418,7 +14443,8 @@
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
       'Paga é a que tem um pagamento do mesmo valor numa conta sua. Enquanto não está paga, ela ocupa o limite.',
       'Embaixo dos lançamentos de cada mês aparecem as parcelas que deviam cair naquela fatura e ainda não estão lançadas (a 8/9 de uma compra que estava na 7/9 no mês anterior). Toque em "Lançar" e escolha: só a desta fatura, ou esta e as próximas.',
-      'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.'] });
+      'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.',
+      'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).'] });
     topo.style.padding = '16px 16px 0';
     c.appendChild(topo);
     var faixa = no('div', 'meses-fatura');
@@ -31794,6 +31820,9 @@
           mesAtivo = { ano: p.ano, mes: p.mes };
           fecharFolha();
           desenhar();
+          // Quem abriu a despesa pode querer voltar para onde estava (o
+          // "+ Gasto no cartão" volta para a tela do cartão).
+          if (dados.depois) setTimeout(dados.depois, 260);
           avisar(outros && outros.length ? (outros.length + 1) + ' lançamentos atualizados.'
             : existente ? 'Lançamento atualizado.'
             : registros.length > 1 ? registros.length + ' lançamentos salvos.' : 'Lançamento salvo.');
