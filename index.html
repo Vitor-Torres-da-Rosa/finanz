@@ -2939,7 +2939,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.124.0';
+  var VERSAO = '5.125.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2948,6 +2948,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.125.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Fatura do Inter: o estorno (valor com \"+\") entra como crédito, as parcelas que já vêm todas na fatura não oferecem \"lançar as próximas\", e a parcela já lançada com centavos de diferença aparece como \"já existe\".", d: "acharValores marca o \"+\" na frente do valor (positivo) e o item guarda maisNoTexto; em ajeitarFatura, só no Inter, isso vira crédito: o \"MERCADOLIVRE (Parcela 01 de 06) + R$ 299,91\" (estorno de uma compra cujas 6 parcelas foram antecipadas) entrava como gasto e a fatura somava R$ 599,82 a mais. A etiqueta \"lançar x/y nas próximas faturas?\" não aparece em crédito nem quando a própria fatura já traz parcelas depois dessa da mesma compra. motivoDeJaTer: a mesma parcela (mesmo nome, número e total) já lançada no mesmo dia da fatura, com até R$ 1,00 de diferença, é \"já existe · parcela já lançada\" (a 2/6 lançada pelo \"Lançar\" com o valor da 1/6, R$ 460,72, e a fatura trouxe R$ 460,69). E o \"-\" do beneficiário vazio saiu do fim da descrição." }
+      ]
+    },
     {
       versao: '5.124.0',
       data: '2026-12-01',
@@ -35525,7 +35532,7 @@
         var centavos = parseInt(inteiro, 10) * 100 + parseInt(m[4], 10);
         if (!isFinite(centavos)) continue;
         var negativo = m[1] === '-' || m[2] === '-';
-        achados.push({ valor: centavos, negativo: negativo, ini: m.index, fim: m.index + m[0].length });
+        achados.push({ valor: centavos, negativo: negativo, positivo: m[1] === '+' && !negativo, ini: m.index, fim: m.index + m[0].length });
       }
       return achados;
     }
@@ -35735,6 +35742,12 @@
         if (it.descricaoCheia) it.descricao = it.descricaoCheia.slice(0, 80);
         if (PAGAMENTO_NA_FATURA.test(semAcento(it.descricaoCheia || it.descricao))) { it.credito = true; it.pagamentoDeFatura = true; }
         if (ehInter && PAGAMENTO_NA_FATURA_INTER.test(semAcento(it.descricaoCheia || it.descricao))) { it.credito = true; it.pagamentoDeFatura = true; }
+        // Fatura do Inter (01/12/2026): o crédito vem com "+" na frente do
+        // valor ("+ R$ 299,91", o estorno de uma compra). Era lido como
+        // gasto e somava duas vezes. Só no Inter.
+        if (ehInter && it.maisNoTexto) it.credito = true;
+        // O "-" do beneficiário vazio grudava no fim da descrição.
+        if (ehInter) it.descricao = it.descricao.replace(/\s*-\s*$/, '');
         if (it.credito || !it.negativoNoTexto) {
           it.tipo = it.credito ? 'entrada' : 'saida';
           var d = categoriaDe(it.descricao, it.tipo);
@@ -35910,6 +35923,7 @@
           categoria: achada.categoria, subcategoria: achada.subcategoria,
           descricaoCheia: textoCheio,
           negativoNoTexto: v.negativo || (marca && marca[1] === 'D'),
+          maisNoTexto: !!v.positivo,
           credito: CREDITO_NA_FATURA.test(semAcento(textoCheio))
         };
         itens.push(novoItem);
@@ -36975,8 +36989,18 @@
     // foi importado está guardado com ela.
     var naFatura = item.dataFatura && item.dataFatura !== item.data
       ? { valor: item.valor, tipo: item.tipo, data: item.dataFatura } : null;
+    // A mesma parcela já lançada nesta fatura (pelo "Lançar" das parcelas
+    // ou à mão), com centavos de diferença (01/12/2026: a 2/6 lançada com
+    // R$ 460,72, o valor da 1/6, e a fatura trouxe R$ 460,69).
+    var mp = REGEX_PARCELA.exec(item.descricao || '');
+    var baseItem = mp ? nomeSemParcela(item.descricao) : '';
     estado.lancamentos.some(function (l) {
       var m = porQueJaTem(l, item, contaId) || (naFatura && porQueJaTem(l, naFatura, contaId));
+      if (!m && mp && naFatura && l.contaId === contaId && l.tipo === item.tipo && Math.abs(l.valor - item.valor) <= 100 &&
+          l.data === naFatura.data) {
+        var ml = REGEX_PARCELA.exec(l.descricao || '');
+        if (ml && +ml[1] === +mp[1] && +ml[2] === +mp[2] && nomeSemParcela(l.descricao) === baseItem) m = 'parcela já lançada';
+      }
       if (m) { motivo = m; return true; }
       return false;
     });
@@ -37531,7 +37555,18 @@
         // Compra parcelada na fatura (pedido de 19/11/2026): "Parcela 4/6"
         // quer dizer que faltam a 5/6 e a 6/6. Pergunto em cada uma; só
         // lança as próximas quem tocar aqui.
-        var pc = dados.fatura && !it.repetido ? parcelaDoTexto(it.descricao) : null;
+        var pc = dados.fatura && !it.repetido && it.tipo !== 'entrada' ? parcelaDoTexto(it.descricao) : null;
+        // A fatura já traz as próximas parcelas desta compra (o banco
+        // antecipou todas, 01/12/2026): não oferece lançar de novo.
+        if (pc) {
+          var baseIt = nomeSemParcela(it.descricao);
+          var jaVem = itens.some(function (o) {
+            if (o === it || o.tipo !== it.tipo) return false;
+            var mo = REGEX_PARCELA.exec(o.descricao || '');
+            return !!mo && +mo[2] === pc.total && +mo[1] > pc.atual && nomeSemParcela(o.descricao) === baseIt;
+          });
+          if (jaVem) pc = null;
+        }
         if (pc) {
           var faixaPc = pc.atual + 1 === pc.total ? pc.total + '/' + pc.total
             : (pc.atual + 1) + '/' + pc.total + ' a ' + pc.total + '/' + pc.total;
