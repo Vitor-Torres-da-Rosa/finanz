@@ -47,7 +47,8 @@ await p1.evaluate(() => new Promise(res => {
   const m = 'x' + Math.random().toString(36).slice(2, 7);
   const L = (id, data, desc, v) => ({ id: m + id, tipo: 'saida', valor: v, descricao: desc, categoria: 'Alimentação', data, contaId: m + 'in' });
   const dados = { contas: [{ id: m + 'in', nome: 'Banco Inter', tipo: 'Conta corrente', saldoInicial: 500000 }],
-    lancamentos: [L('a', '2026-11-10', 'Mercado Segredo', 12345), L('b', '2026-11-11', 'Padaria Secreta', 2300), L('c', '2026-11-12', 'Farmácia Oculta', 4500)],
+    lancamentos: (() => { const h = new Date(); const d = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-01';
+      return [L('a', d, 'Mercado Segredo', 12345), L('b', d, 'Padaria Secreta', 2300), L('c', d, 'Farmácia Oculta', 4500)]; })(),
     metas: [{ id: m + 'mt', nome: 'Viagem Confidencial', alvo: 900000, guardado: 100000, prazo: '2027-06-01' }],
     orcamentos: { geral: 300000, categorias: { 'Alimentação': 100000 } } };
   const f = new File([JSON.stringify({ app: 'finanz', dados })], 'b.json', { type: 'application/json' });

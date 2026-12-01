@@ -275,6 +275,7 @@
   p.linha-sub { white-space: normal; overflow: visible; }
   .linha-fim { flex: 0 0 auto; text-align: right; }
   .linha-valor { font-size: 15px; font-weight: 700; }
+  .aviso-km-fora { color: var(--ouro); margin-top: 6px; }
   .vence-cartao { color: var(--ouro); font-weight: 600; white-space: normal; overflow: visible; }
   .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
@@ -2938,7 +2939,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.123.0';
+  var VERSAO = '5.124.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2948,9 +2949,11 @@
 
   var NOVIDADES = [
     {
-      versao: '5.123.0',
+      versao: '5.124.0',
       data: '2026-12-01',
       itens: [
+        { r: "Uber › Km rodados: mostra o Uber do mês inteiro e diz quais dias ficaram fora da conta do painel.", d: "cartaoKmForaDoUber: nova linha \"No Uber no mês\" (todos os km dos registros do período) e \"No Uber\" virou \"No Uber entre as leituras\" (só os dias entre a primeira e a última leitura do painel, que é o que entra na conta do fora). Quando há dias do Uber fora dessa janela, uma nota em dourado diz quantos km e quais dias ficaram de fora e em qual abastecimento lançar o km do painel (o primeiro sem painel antes da primeira leitura) para a conta pegar esses dias. No caso do Vitor: 425,6 km no mês, mas só 84,6 entre 05/11 e 28/11. O \"i\" (uber.km) foi para a versão 2." },
+        { r: "Uber › Resumo: sem nada lançado hoje, o topo mostra os números do mês escolhido em vez de zeros.", d: "desenharHojeUber: se hoje não tem registro (nem faturamento, gasto, km ou tempo), os quadros do topo usam numerosDoUber do mês ativo, com o rótulo \"Resumo em novembro · nada lançado hoje (01 dez)\", e o cartão \"Registros de hoje\" (que só dizia que estava vazio) sai. Com algo lançado hoje, continua o \"Hoje · 01 dez\"." },
         { r: "Na tela do cartão, o botão \"+ Gasto no cartão\" lança uma compra à mão, já na fatura que está na tela.", d: "novoGastoNoCartao(id): abre a folha de despesa no cartão (novoRascunho com modo cartao) com o cartão escolhido e a data da compra dentro da fatura que está na tela (mesDaFaturaNaTela; hoje, se cair nela, senão a ponta mais perto). Abre por cima da tela do cartão (porCima) e, salvando, volta para ela (rascunho.depois). O \"i\" de Faturas explica (versão 6). Também: na lista de cartões do Início, o \"Vence em …\" quebra a linha em vez de cortar com \"…\"." }
       ]
     },
@@ -17276,19 +17279,31 @@
     var c = cartao('km-fora');
     // "Km rodados" (pedido de 01/12/2026): o cartão mostra o painel, o
     // Uber e o que sobra, não só o de fora.
-    c.appendChild(topoDeCartao('Km rodados · ' + titulo, null, null, null, { chave: 'uber.km', titulo: 'Km rodados', itens: [
+    c.appendChild(topoDeCartao('Km rodados · ' + titulo, null, null, null, { chave: 'uber.km', versao: 2, titulo: 'Km rodados', itens: [
       'Rodados no painel: a diferença entre duas leituras do painel lançadas nos abastecimentos (a primeira e a última do período, ou a última de antes do período).',
-      'No Uber: os km dos seus registros do Uber entre essas duas leituras, contando o dia da primeira leitura e o da última.',
+      'No Uber no mês: todos os km dos seus registros do Uber no período.',
+      'No Uber entre as leituras: só os do Uber entre as duas leituras do painel, contando o dia da primeira e o da última. É com eles que o app calcula o que ficou fora do Uber.',
       'Fora do Uber: o que o painel rodou além do Uber (mercado, farmácia, passeio), e a gasolina estimada desse uso, que já está dentro dos abastecimentos lançados.',
-      'Dias do Uber antes da primeira leitura do painel não entram: para contar, lance os km do painel num abastecimento de antes deles.'] }));
+      'Dias do Uber antes da primeira leitura do painel não entram na conta: o cartão diz quais ficaram de fora e em qual abastecimento lançar o km do painel para contar.'] }));
     if (!k.painel) {
       c.appendChild(no('div', 'linha-nota', k.leituras
         ? 'Lance os km do painel em mais um abastecimento para o app calcular quanto o carro rodou fora do Uber.'
         : 'Lance os km do painel nos abastecimentos: com duas leituras, o app separa os km do Uber dos km de uso pessoal e estima o gasto de gasolina.'));
       return c;
     }
+    // O Uber do mês inteiro e o que ficou fora da conta do painel (pedido
+    // de 01/12/2026: "os km do Uber somam bem mais"). A conta só pega os
+    // dias entre a primeira e a última leitura do painel.
+    var uberMes = 0, uberFora = 0, diasFora = {};
+    estado.uberRegistros.forEach(function (x) {
+      if ((x.tipo !== 'dia' && x.tipo !== 'corrida') || x.data < de || x.data > ate || !x.km) return;
+      uberMes += x.km;
+      if (x.data < k.inicio.data || x.data > k.fim.data) { uberFora += x.km; diasFora[x.data] = true; }
+    });
+    uberMes = Math.round(uberMes * 10) / 10; uberFora = Math.round(uberFora * 10) / 10;
+    c.appendChild(linhaDeCartaoFixa('No Uber no mês', decimalBr(uberMes) + ' km'));
     c.appendChild(linhaDeCartaoFixa('Rodados no painel', milharBr(k.painel) + ' km'));
-    c.appendChild(linhaDeCartaoFixa('No Uber', decimalBr(k.uber) + ' km'));
+    c.appendChild(linhaDeCartaoFixa('No Uber entre as leituras', decimalBr(k.uber) + ' km'));
     var lf = linhaDeCartaoFixa('Fora do Uber', decimalBr(k.fora) + ' km');
     lf.classList.add('total');
     c.appendChild(lf);
@@ -17303,6 +17318,18 @@
         ? 'Estimativa com média de ' + decimalBr(k.kmL, 1) + ' km/l (' + (k.origem === 'abastecimentos' ? 'pelos litros abastecidos' : 'a última que você digitou') +
           ') e litro a ' + emReais(k.preco) + '. Esse gasto já está dentro dos abastecimentos lançados.'
         : 'Para estimar o gasto, lance os litros nos abastecimentos.')));
+    if (uberFora > 0) {
+      var dias = Object.keys(diasFora).sort();
+      var semPainel = estado.uberRegistros.filter(function (x) {
+        return x.tipo === 'abastecimento' && !x.odometro && x.data >= de && x.data < k.inicio.data;
+      }).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+      c.appendChild(no('div', 'linha-nota aviso-km-fora',
+        decimalBr(uberFora) + ' km do Uber (' + dias.map(function (d) { return dataCurta(d); }).join(', ') +
+        ') ficaram de fora: o painel só foi lançado a partir de ' + dataBr(k.inicio.data) + '. ' +
+        (semPainel.length
+          ? 'Lance o km do painel no abastecimento de ' + dataBr(semPainel[0].data) + ' (em Gastos) para a conta pegar esses dias.'
+          : 'Para contar esses dias, lance o km do painel num abastecimento de antes deles.')));
+    }
     return c;
   }
 
@@ -17351,10 +17378,16 @@
 
     var fechado = fechamentoDoDia(hoje);
     var n = numerosDoUber(hoje, hoje);
-    // Com a data (01/12/2026): sem nada lançado hoje, os quadros ficam em
-    // zero, e parecia que o resumo não mostrava nada. O mês está no
-    // histórico, embaixo.
-    corpo.appendChild(no('div', 'secao-rotulo', 'Hoje · ' + dataCurta(hoje)));
+    // Sem nada lançado hoje, os quadros ficavam em zero e o resumo parecia
+    // vazio (pedido de 01/12/2026). Aí eles mostram o mês escolhido lá em
+    // cima; com algo lançado hoje, mostram o dia.
+    var registrosHoje = estado.uberRegistros.some(function (x) { return x.data === hoje && x.tipo !== 'abastecimento'; });
+    var temHoje = registrosHoje || n.faturamento || n.despesas || n.km || n.ms;
+    if (!temHoje) {
+      var fMes = faixaDoMesAtivo();
+      n = numerosDoUber(fMes.de, fMes.ate);
+      corpo.appendChild(no('div', 'secao-rotulo', 'Resumo ' + emPeriodoEmp() + ' · nada lançado hoje (' + dataCurta(hoje) + ')'));
+    } else corpo.appendChild(no('div', 'secao-rotulo', 'Hoje · ' + dataCurta(hoje)));
     corpo.appendChild(gradeDeTiles([
       tile('Corridas', String(n.corridas), ''),
       tile('Distância', decimalBr(n.km) + ' km', ''),
@@ -17386,6 +17419,9 @@
     var corridas = estado.uberRegistros.filter(function (x) {
       return (x.tipo === 'corrida' || x.tipo === 'dia') && x.data === hoje;
     }).sort(ordemUber);
+    // Sem registro hoje, o cartão "Registros de hoje" só dizia que estava
+    // vazio: sai, e os dias do mês estão no histórico, logo abaixo.
+    if (!corridas.length && !temHoje) { if (j && !j.pausaDesde) ligarRelogio(); return; }
     var cl = cartao('liso');
     var topo = topoDeCartao('Registros de hoje', null);
     topo.style.padding = '16px 16px 0';

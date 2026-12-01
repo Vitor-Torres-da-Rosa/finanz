@@ -81,7 +81,7 @@ conferir('2. no topo do Resumo, os alertas de troca',
   /Filtro de ar do motor: troca se aproximando\s*Faltam 600 km/.test(t) && t.indexOf('Troca de óleo e filtro:') < t.indexOf('Filtro de ar do motor:'), t.slice(0, 500));
 conferir('3. o filtro de combustível, longe, não alerta', !/Filtro de combustível:/.test(t));
 conferir('4. km rodados: 400 no painel − 300 no Uber (contando o dia da primeira leitura) = 100, e a gasolina estimada',
-  /Km rodados · novembro\s*i?\s*Rodados no painel\s*400 km\s*No Uber\s*300,0 km\s*Fora do Uber\s*100,0 km\s*Gasolina estimada fora\s*− R\$ 45,00/.test(t) &&
+  /Km rodados · novembro\s*i?\s*No Uber no mês\s*[\d.,]+ km\s*Rodados no painel\s*400 km\s*No Uber entre as leituras\s*300,0 km\s*Fora do Uber\s*100,0 km\s*Gasolina estimada fora\s*− R\$ 45,00/.test(t) &&
   /média de 13,3 km\/l \(pelos litros abastecidos\) e litro a R\$ 6,00/.test(t), (t.match(/Km rodados.{0,420}/) || [''])[0]);
 await page.screenshot({ path: dir + '/z64-resumo-alertas.png', fullPage: true });
 
