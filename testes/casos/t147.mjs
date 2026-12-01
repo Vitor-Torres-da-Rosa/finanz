@@ -169,6 +169,9 @@ await folha().getByLabel('Data', { exact: true }).fill(ontem);
 await page.click('#folha .btn-ouro:has-text("Salvar registro")'); await page.waitForTimeout(1200);
 conferir('18. um registro de ontem não entra no hoje', /Faturamento\s*R\$ 350,33/.test(await tela()));
 await page.click('#telaInicio .abas-modulo button:has-text("Resumo")'); await page.waitForTimeout(800);
+// No dia 1º, ontem é do mês passado: o histórico por dia (deste mês) não
+// tem ele, mas o por mês (últimos 6 meses) tem.
+if (new Date().getDate() === 1) { await page.click('#telaInicio .abas-modulo button:has-text("Mês")'); await page.waitForTimeout(800); }
 conferir('19. e aparece no histórico', /R\$ 430,33/.test(await tela()), (await tela()).slice(0, 200));
 await page.screenshot({ path: dir + '/z57-dois-fechamentos.png', fullPage: true });
 

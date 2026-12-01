@@ -64,8 +64,15 @@ await page.click('#telaInicio [data-modulo="uber"]'); await page.waitForTimeout(
 
 // ---- Km rodados: o dia da primeira leitura (05/11) conta ----
 let t = await tela();
-conferir('1. o cartão se chama "Km rodados" e o Uber de 05/11 entra', /Km rodados · novembro/.test(t) && /No Uber\s*84,6 km/.test(t) && /Fora do Uber\s*524,4 km/.test(t),
+conferir('1. o cartão se chama "Km rodados" e o Uber de 05/11 entra', /Km rodados · novembro/.test(t) && /No Uber entre as leituras\s*84,6 km/.test(t) && /Fora do Uber\s*524,4 km/.test(t),
   (t.match(/Km rodados.{0,160}/) || [''])[0]);
+conferir('1b. mostra o Uber do mês inteiro e diz quais dias ficaram fora da conta do painel',
+  /No Uber no mês\s*261,5 km/.test(t) && /176,9 km do Uber \(03 nov\) ficaram de fora: o painel só foi lançado a partir de 05\/11\/2026\./.test(t),
+  (t.match(/No Uber no mês.{0,60}/) || [''])[0] + ' | ' + (t.match(/km do Uber \(.{0,160}/) || [''])[0]);
+
+conferir('1c. sem nada lançado hoje, o topo do Resumo mostra o mês, e o cartão vazio de hoje some',
+  /Resumo em novembro · nada lançado hoje \(30 nov\)\s*Corridas\s*29\s*Distância\s*261,5 km\s*Faturamento\s*R\$ 427,30/.test(t) && !/Registros de hoje/.test(t),
+  (t.match(/Resumo em.{0,140}/) || [t.slice(0, 200)])[0]);
 
 // ---- o gráfico do histórico com despesas ----
 const g = await page.evaluate(() => ({
