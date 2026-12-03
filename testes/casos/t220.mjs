@@ -46,6 +46,11 @@ conferir('4. as parcelas do Mercado Livre não oferecem "lançar as próximas": 
 const tela = limpo(await page.textContent('#folha'));
 conferir('5. créditos R$ 299,91 e gastos R$ 334,91 (sem a parcela repetida)', /Créditos R\$ 299,91/.test(tela) && /Gastos R\$ 334,91/.test(tela), (tela.match(/Créditos.{0,40}/) || [''])[0]);
 await page.screenshot({ path: dir + '/z220-fatura-inter.png', fullPage: true });
+await page.click('#folha button:has-text("Importar")'); await page.waitForTimeout(700);
+await page.click('#dialogoAcoes button:has-text("Sim, pode lançar")'); await page.waitForTimeout(2000);
+await page.click('#navegacao button:has-text("Transações")'); await page.waitForTimeout(1200);
+const trans = limpo(await page.textContent('#telaTransacoes'));
+conferir('6. importando, a parcela já lançada fica com o valor da fatura do banco (R$ 460,69)', /FULANA DE TAL \(Parcela 2\/6\).{0,60}R\$ 460,69/.test(trans) && !/460,72/.test(trans), (trans.match(/FULANA.{0,80}/) || [trans.slice(0, 120)])[0]);
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
 await browser.close();
 process.exit(falhas ? 1 : 0);

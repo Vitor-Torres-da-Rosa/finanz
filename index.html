@@ -2939,7 +2939,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.125.0';
+  var VERSAO = '5.126.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2948,6 +2948,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.126.0',
+      data: '2026-12-03',
+      itens: [
+        { r: "Cartão: aparece primeiro a fatura que tem de ser paga (a que fechou e não foi paga), e só depois a aberta.", d: "faturaAPagar(id): a fatura mais antiga com situação fechada ou vencida e mais de R$ 1,00 a pagar. A lista de cartões do Início mostra ela (valor a pagar e \"Vence em 07/12\"); a tela do cartão abre com \"Fatura a pagar · dezembro de 2026\", o valor a pagar e \"Depois dela, a de janeiro (R$ …) ainda está aberta\", e a aba de meses começa nela. Sem fatura pendente, continua a aberta. Antes, com a de dezembro (vence 07/12) fechada e sem pagamento, aparecia a de janeiro. Também: importando a fatura, a parcela já lançada com centavos de diferença passa a ter o valor da fatura do banco (R$ 460,72 → R$ 460,69). O \"i\" de Cartões foi para a versão 3." }
+      ]
+    },
     {
       versao: '5.125.0',
       data: '2026-12-01',
@@ -13978,8 +13985,8 @@
 
   function cartaoDeCartoes() {
     var c = cartao('liso');
-    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 2, itens: [
-        'Cada cartão mostra a fatura em destaque (a aberta ou a próxima a vencer), com o vencimento embaixo do nome e, embaixo do valor, quanto do limite já está usado.',
+    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 3, itens: [
+        'Cada cartão mostra a fatura que tem de ser paga primeiro: a mais antiga que já fechou e não consta paga. Só depois de paga aparece a aberta, sempre por ordem. Embaixo do nome, o vencimento; embaixo do valor, quanto do limite já está usado.',
         'Toque no cartão para ver as faturas, os gastos e importar a fatura do banco em PDF.',
         'A fatura conta como gasto quando o pagamento dela aparece no extrato de uma conta (no mês do vencimento). Aí os dois ficam ligados, em dourado, e as compras da fatura contam no mês do pagamento, no lugar dele. Antes de pagar, a compra mostra "conta quando a fatura for paga".',
         '"Total a pagar nos cartões" é o que falta pagar, e desconta do seu patrimônio.'] });
@@ -14007,7 +14014,8 @@
           // (pedido de 01/12/2026).
           no('div', 'linha-sub vence-cartao', f.rotuloCurto.replace(/(\d{2}\/\d{2})\/\d{4}/, '$1'))),
         juntar(no('div', 'linha-fim'),
-          no('div', 'linha-valor num' + (f.total > 0 ? ' vermelho' : ''), emReais(f.total)),
+          no('div', 'linha-valor num' + ((f.valorDestaque != null ? f.valorDestaque : f.total) > 0 ? ' vermelho' : ''),
+            emReais(f.valorDestaque != null ? f.valorDestaque : f.total)),
           // O limite usado, perto do valor da fatura (pedido de 01/12/2026).
           cart.limite > 0 ? no('div', 'linha-nota num limite-usado', 'usado ' + emReais(situacaoDasFaturas(cart.id).usado) +
             ' · ' + Math.round(pct(situacaoDasFaturas(cart.id).usado, cart.limite)) + '%') : null)
@@ -14272,7 +14280,25 @@
 
   // A fatura que interessa ver na lista: a deste mês, se já tem gasto; senão
   // a última que teve. Mostrar R$ 0,00 tendo fatura fechada em aberto confunde.
+  // A fatura que tem de ser paga primeiro (pedido de 03/12/2026): a mais
+  // velha que já fechou e não consta paga. Enquanto ela existir, é ela que
+  // aparece, não a aberta do mês seguinte: "sempre por ordem".
+  function faturaAPagar(id) {
+    var lista = situacaoDasFaturas(id).faturas.slice().sort(function (a, b) { return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0; });
+    for (var i = 0; i < lista.length; i++) {
+      var f = lista[i];
+      if ((f.situacao === 'vencida' || f.situacao === 'fechada') && f.resta > 100) return f;
+    }
+    return null;
+  }
+
   function faturaEmDestaque(id) {
+    var aPagar = faturaAPagar(id);
+    if (aPagar) {
+      aPagar.rotuloCurto = (aPagar.situacao === 'vencida' ? 'Venceu em ' : 'Vence em ') + dataBr(aPagar.vence || aPagar.ate);
+      aPagar.valorDestaque = aPagar.resta;
+      return aPagar;
+    }
     var aberta = faturaAberta(id);
     if (aberta.total || aberta.pago) {
       aberta.rotuloCurto = aberta.vence ? 'Vence em ' + dataBr(aberta.vence) : 'Fatura em aberto';
@@ -14305,19 +14331,28 @@
       cabeca.appendChild(txt);
       topo.appendChild(cabeca);
 
-      topo.appendChild(no('div', 'rotulo', 'Fatura em aberto'));
-      topo.appendChild(no('div', 'valorao num' + (aberta.total > 0 ? ' vermelho' : ''), emReais(aberta.total)));
+      // Primeiro a que tem de ser paga (fechada ou vencida, sem pagamento);
+      // só depois dela a aberta (pedido de 03/12/2026).
+      var aPagar = faturaAPagar(id);
+      var mostra = aPagar || aberta;
+      topo.appendChild(no('div', 'rotulo', aPagar ? (aPagar.situacao === 'vencida' ? 'Fatura vencida' : 'Fatura a pagar') + ' · ' + aPagar.rotulo : 'Fatura em aberto'));
+      var valorTopo = aPagar ? aPagar.resta : aberta.total;
+      topo.appendChild(no('div', 'valorao num' + (valorTopo > 0 ? ' vermelho' : ''), emReais(valorTopo)));
       var nota = [];
-      if (aberta.de) nota.push('de ' + dataBr(aberta.de) + ' a ' + dataBr(aberta.ate));
-      if (aberta.vence) nota.push('vence em ' + dataBr(aberta.vence));
-      if (aberta.pago) nota.push(emReais(aberta.pago) + ' já pago');
+      if (mostra.de) nota.push((aPagar ? 'compras de ' : 'de ') + dataBr(mostra.de) + ' a ' + dataBr(mostra.ate));
+      if (mostra.vence) nota.push((mostra.vence < hojeTexto() ? 'venceu em ' : 'vence em ') + dataBr(mostra.vence));
+      if (!aPagar && aberta.pago) nota.push(emReais(aberta.pago) + ' já pago');
       if (nota.length) topo.appendChild(no('div', 'linha-nota', nota.join(' · ')));
+      if (aPagar && aberta.chave !== aPagar.chave && aberta.total) {
+        topo.appendChild(no('div', 'linha-nota', 'Depois dela, a de ' + aberta.rotulo + ' (' + emReais(aberta.total) + ') ainda está aberta.'));
+      }
 
       // Quanto do limite está em uso: toda fatura que não consta paga, a
       // aberta, a fechada e a vencida, e as parcelas futuras já lançadas.
       var sit = situacaoDasFaturas(id);
       var vencidas = sit.faturas.filter(function (f) { return f.situacao === 'vencida'; });
       vencidas.forEach(function (f) {
+        if (aPagar && f.chave === aPagar.chave) return;
         topo.appendChild(no('div', 'linha-nota vermelho fatura-vencida',
           'A fatura de ' + f.rotulo + ' (' + emReais(f.resta) + ') venceu em ' + dataBr(f.vence) +
           ' e não consta pagamento. Ela continua ocupando o limite.'));
@@ -14441,7 +14476,10 @@
     faturas.forEach(function (f) { if (f.de && f.de > hoje && f.situacao !== 'paga') f.situacao = 'futura'; });
     var chaves = faturas.map(function (f) { return f.chave; });
     var escolhida = mesDaFaturaNaTela[id];
-    if (chaves.indexOf(escolhida) < 0) escolhida = aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
+    // Abre na fatura que tem de ser paga primeiro; sem nenhuma, na aberta.
+    var primeiraAPagar = faturaAPagar(id);
+    if (chaves.indexOf(escolhida) < 0) escolhida = primeiraAPagar && chaves.indexOf(primeiraAPagar.chave) >= 0 ? primeiraAPagar.chave
+      : aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
     var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 6, itens: [
@@ -36999,7 +37037,7 @@
       if (!m && mp && naFatura && l.contaId === contaId && l.tipo === item.tipo && Math.abs(l.valor - item.valor) <= 100 &&
           l.data === naFatura.data) {
         var ml = REGEX_PARCELA.exec(l.descricao || '');
-        if (ml && +ml[1] === +mp[1] && +ml[2] === +mp[2] && nomeSemParcela(l.descricao) === baseItem) m = 'parcela já lançada';
+        if (ml && +ml[1] === +mp[1] && +ml[2] === +mp[2] && nomeSemParcela(l.descricao) === baseItem) { m = 'parcela já lançada'; item.jaLancadoId = l.id; }
       }
       if (m) { motivo = m; return true; }
       return false;
@@ -37726,6 +37764,14 @@
       ok: 'Sim, pode lançar'
     }, function () {
       if (contaNova) { estado.contas.push(contaNova); dados.contaId = contaNova.id; }
+      // A parcela já lançada com centavos de diferença fica com o valor da
+      // fatura do banco (03/12/2026: R$ 460,72 virou R$ 460,69, e a fatura
+      // bateu com a do banco).
+      dados.itens.forEach(function (it) {
+        if (it.motivoRepetido !== 'parcela já lançada' || !it.jaLancadoId) return;
+        var lj = achar(estado.lancamentos, it.jaLancadoId);
+        if (lj && lj.valor !== it.valor) lj.valor = it.valor;
+      });
       var agora = Date.now();
       var importacaoId = novoId();
       // Fatura: todos na fatura do vencimento. Sem vencimento nem cartão
