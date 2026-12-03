@@ -14174,13 +14174,17 @@
   function novoGastoNoCartao(id) {
     var cart = achar(estado.contas, id);
     if (!cart) return;
+    // Compra nova só cai em fatura que ainda não fechou: a da tela, se
+    // estiver aberta ou for futura; senão, a aberta.
     var chave = mesDaFaturaNaTela[id] || faturaAberta(id).chave;
     var f = faturaSeguinte(cart, chave, 0);
+    if (f.ate < hojeTexto()) { chave = faturaAberta(id).chave; f = faturaSeguinte(cart, chave, 0); }
     var hoje = hojeTexto();
     var rasc = novoRascunho('saida', id, 'cartao');
     // A data da compra cai dentro da fatura escolhida: hoje, se der.
     rasc.data = hoje < f.de ? f.de : hoje > f.ate ? f.ate : hoje;
-    rasc.depois = function () { if (topoEh('aba')) voltarNavegacao(); };
+    // Voltando, a tela do cartão abre na fatura onde a compra entrou.
+    rasc.depois = function () { mesDaFaturaNaTela[id] = chave; if (topoEh('aba')) voltarNavegacao(); };
     porCima(function () { abrirTelaCartao(id); }, function () { abrirFolhaLancamento(null, rasc); });
   }
 
@@ -14352,7 +14356,6 @@
       var sit = situacaoDasFaturas(id);
       var vencidas = sit.faturas.filter(function (f) { return f.situacao === 'vencida'; });
       vencidas.forEach(function (f) {
-        if (aPagar && f.chave === aPagar.chave) return;
         topo.appendChild(no('div', 'linha-nota vermelho fatura-vencida',
           'A fatura de ' + f.rotulo + ' (' + emReais(f.resta) + ') venceu em ' + dataBr(f.vence) +
           ' e não consta pagamento. Ela continua ocupando o limite.'));

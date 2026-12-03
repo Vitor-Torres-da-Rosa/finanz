@@ -49,7 +49,11 @@ const meses = limpo(await page.textContent('#folha .meses-fatura').catch(() => '
 conferir('1. os meses de fatura ficam numa faixa no topo', /outubro.*novembro.*dezembro/.test(meses), meses);
 const vincDez = limpo(await page.textContent('#folha .vinculo-fatura').catch(() => ''));
 conferir('2b. dezembro é só a fatura, numa etiqueta do lado da situação', vincDez === 'Só a fatura' && (await page.locator('#folha .situacao-grande .vinculo-fatura').count()) === 1, vincDez);
-conferir('2. abre na fatura aberta (dezembro)', (await ativa()) === 'dezembro' && /Fatura aberta/.test(await painel()), (await ativa()) + ' · ' + (await painel()).slice(0, 80));
+// Desde 03/12/2026 a tela abre na fatura que tem de ser paga primeiro: a de
+// outubro (R$ 150,00) venceu sem pagamento. Depois, dezembro, a aberta.
+conferir('2. abre na fatura mais antiga sem pagamento (outubro, vencida)', (await ativa()) === 'outubro' && /Fatura vencida/.test(await painel()), (await ativa()) + ' · ' + (await painel()).slice(0, 80));
+await page.click('#folha .mes-fatura:has-text("dezembro")'); await page.waitForTimeout(800);
+conferir('2c. tocando em dezembro, a fatura aberta', (await ativa()) === 'dezembro' && /Fatura aberta/.test(await painel()), (await ativa()) + ' · ' + (await painel()).slice(0, 80));
 await page.locator('#folha .cartao-faturas-mes').scrollIntoViewIfNeeded();
 await page.locator('#folha .cartao-faturas-mes').screenshot({ path: dir + '/z113-fatura-dezembro.png' });
 
