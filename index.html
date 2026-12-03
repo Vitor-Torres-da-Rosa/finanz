@@ -2952,7 +2952,8 @@
       versao: '5.126.0',
       data: '2026-12-03',
       itens: [
-        { r: "Cartão: aparece primeiro a fatura que tem de ser paga (a que fechou e não foi paga), e só depois a aberta.", d: "faturaAPagar(id): a fatura mais antiga com situação fechada ou vencida e mais de R$ 1,00 a pagar. A lista de cartões do Início mostra ela (valor a pagar e \"Vence em 07/12\"); a tela do cartão abre com \"Fatura a pagar · dezembro de 2026\", o valor a pagar e \"Depois dela, a de janeiro (R$ …) ainda está aberta\", e a aba de meses começa nela. Sem fatura pendente, continua a aberta. Antes, com a de dezembro (vence 07/12) fechada e sem pagamento, aparecia a de janeiro. Também: importando a fatura, a parcela já lançada com centavos de diferença passa a ter o valor da fatura do banco (R$ 460,72 → R$ 460,69). O \"i\" de Cartões foi para a versão 3." }
+        { r: "Cartão: aparece primeiro a fatura que tem de ser paga (a que fechou e não foi paga), e só depois a aberta.", d: "faturaAPagar(id): a fatura mais antiga com situação fechada ou vencida e mais de R$ 1,00 a pagar. A lista de cartões do Início mostra ela (valor a pagar e \"Vence em 07/12\"); a tela do cartão abre com \"Fatura a pagar · dezembro de 2026\", o valor a pagar e \"Depois dela, a de janeiro (R$ …) ainda está aberta\", e a aba de meses começa nela. Sem fatura pendente, continua a aberta. Antes, com a de dezembro (vence 07/12) fechada e sem pagamento, aparecia a de janeiro. Também: importando a fatura, a parcela já lançada com centavos de diferença passa a ter o valor da fatura do banco (R$ 460,72 → R$ 460,69). O \"i\" de Cartões foi para a versão 3." },
+        { r: "\"Total a pagar nos cartões\" agora é o que falta pagar nas faturas, e o patrimônio desconta esse valor.", d: "dividaDeCartoes: soma o que falta pagar (f.resta) nas faturas que já começaram e não constam pagas (a aberta, a fechada e a vencida), mais o saldo inicial de dívida do cartão. Parcelas futuras já lançadas não entram. No passado (o gráfico do patrimônio), conta o que já tinha sido comprado até aquele dia nas faturas que ainda não tinham sido pagas. Antes tirava de todas as compras todos os pagamentos de fatura do extrato, e os pagamentos de faturas nunca importadas zeravam a conta: aparecia R$ 0,00 com R$ 5.441,05 a pagar, e o patrimônio ficava alto demais. O \"i\" de Cartões foi para a versão 4." }
       ]
     },
     {
@@ -10010,42 +10011,41 @@
     return s;
   }
 
-  // O que ainda se deve nos cartões, somando tudo o que não foi pago.
-  //
-  // Pagar a fatura tira dinheiro da conta corrente, então o lançamento que
-  // vem do extrato é uma saída de lá — nunca uma entrada no cartão. Sem
-  // contar esse pagamento aqui, a dívida só subia: cada compra somava e
-  // nada nunca abatia. Transferência cujo destino é o cartão abate igual,
-  // que é como fica quando a pessoa lança na mão.
-  //
-  // O abatimento não passa do que foi devido: ninguém paga mais fatura do
-  // que comprou, e sem compra lançada não há fatura para abater.
+  // O que ainda se deve nos cartões: a soma do que falta pagar em cada
+  // fatura que já começou (a aberta, a fechada e a vencida), na data `ate`
+  // (sem ela, hoje). Pedido de 03/12/2026: a conta antiga tirava de todas
+  // as compras todos os pagamentos de fatura do extrato, e os pagamentos
+  // de faturas que nunca foram importadas zeravam o total ("Total a pagar
+  // nos cartões R$ 0,00" com duas faturas abertas). As parcelas futuras já
+  // lançadas não entram: elas ainda não são devidas.
   function dividaDeCartoes(ate) {
-    var cartao = {};
-    var inicial = 0;
-    var temCartao = false;
+    var dia = ate || hojeTexto();
+    var total = 0;
     estado.contas.forEach(function (c) {
       if (!ehCartao(c)) return;
-      cartao[c.id] = true;
-      temCartao = true;
-      inicial -= c.saldoInicial;
+      // Saldo inicial negativo de cartão era a dívida de antes do app.
+      total -= c.saldoInicial || 0;
+      situacaoDoCartaoEmCache(c.id).faturas.forEach(function (f) {
+        if (f.de && f.de > dia) return;
+        if (f.situacao === 'paga' && (!f.pagaEm || f.pagaEm <= dia)) return;
+        if (!ate) { total += Math.max(f.resta || 0, 0); return; }
+        // No passado: o que já tinha sido comprado até aquele dia.
+        var deveu = 0;
+        f.itens.forEach(function (l) {
+          if (l.data > dia) return;
+          if (l.tipo === 'saida') deveu += l.valor;
+          else if (l.tipo === 'entrada') deveu -= l.valor;
+        });
+        total += Math.max(deveu, 0);
+      });
     });
-    if (!temCartao) return 0;
+    return Math.max(total, 0);
+  }
 
-    var compras = 0, creditos = 0, abatido = 0;
-    estado.lancamentos.forEach(function (l) {
-      if (ate && l.data > ate) return;
-      if (cartao[l.contaId]) {
-        if (l.tipo === 'saida') compras += l.valor;
-        else if (l.tipo === 'entrada') creditos += l.valor;
-        return;
-      }
-      if (l.tipo === 'transferencia' && cartao[l.contaDestinoId]) { abatido += l.valor; return; }
-      if (ehPagamentoDeFatura(l)) abatido += l.valor;
-    });
-
-    var deveu = inicial + compras - creditos;
-    return deveu - Math.min(abatido, Math.max(deveu, 0));
+  var cacheSituacao = {};
+  function situacaoDoCartaoEmCache(id) {
+    if (!cacheSituacao[id]) cacheSituacao[id] = situacaoDasFaturas(id);
+    return cacheSituacao[id];
   }
 
   function valorAtivoEm(ativo, ate) {
@@ -10196,7 +10196,7 @@
   // guardada até o próximo desenho ou a próxima gravação.
   var cacheDeCompras = {};
 
-  function limparCacheDeFatura() { cacheDeCompras = {}; cacheLigacoes = null; }
+  function limparCacheDeFatura() { cacheDeCompras = {}; cacheLigacoes = null; cacheSituacao = {}; }
 
   // Fatura do cartão ligada ao pagamento no extrato do banco (pedido de
   // 19/11/2026). O extrato do banco é a verdade: o pagamento é o dinheiro
@@ -13985,11 +13985,11 @@
 
   function cartaoDeCartoes() {
     var c = cartao('liso');
-    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 3, itens: [
+    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 4, itens: [
         'Cada cartão mostra a fatura que tem de ser paga primeiro: a mais antiga que já fechou e não consta paga. Só depois de paga aparece a aberta, sempre por ordem. Embaixo do nome, o vencimento; embaixo do valor, quanto do limite já está usado.',
         'Toque no cartão para ver as faturas, os gastos e importar a fatura do banco em PDF.',
         'A fatura conta como gasto quando o pagamento dela aparece no extrato de uma conta (no mês do vencimento). Aí os dois ficam ligados, em dourado, e as compras da fatura contam no mês do pagamento, no lugar dele. Antes de pagar, a compra mostra "conta quando a fatura for paga".',
-        '"Total a pagar nos cartões" é o que falta pagar, e desconta do seu patrimônio.'] });
+        '"Total a pagar nos cartões" soma o que falta pagar nas faturas que já começaram (a aberta, a fechada e a vencida); as parcelas futuras ainda não entram. Esse valor desconta do seu patrimônio.'] });
     topo.style.padding = '16px 16px 0';
     topo.style.marginBottom = '8px';
     c.appendChild(topo);
