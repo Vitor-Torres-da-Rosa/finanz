@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0a08">
+<title>Seus pagamentos</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!--
+  Link do cliente (pedido do Vitor em 10/12/2026).
+
+  O que o cliente vê sai cifrado do aparelho de quem mandou o link
+  (AES-GCM 256). A chave está no próprio link, depois do "#": o navegador
+  não manda essa parte para servidor nenhum, então o servidor guarda só
+  texto que não consegue ler. Esta página busca o texto pelo id, abre com a
+  chave e mostra. Só leitura: nada daqui escreve em lugar nenhum.
+-->
+<style>
+  :root {
+    --fundo: #0b0a08; --cartao: #15130f; --borda: rgba(198,158,78,.28);
+    --texto: #f3eee3; --suave: #b9b0a0; --fraco: #8a8273;
+    --ouro: #e9b44c; --verde: #34d399; --vermelho: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fundo); color: var(--texto);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { min-height: 100vh; padding: 28px 16px 48px; }
+  main { max-width: 560px; margin: 0 auto; }
+  .marca { color: var(--ouro); letter-spacing: .32em; font-weight: 700; font-size: 13px; text-align: center; }
+  h1 { font-size: 24px; text-align: center; margin: 10px 0 4px; }
+  .sub { text-align: center; color: var(--suave); font-size: 14px; margin: 0 0 22px; }
+  .cartao { background: linear-gradient(165deg, #1a1712 0%, #0e0d0b 70%); border: 1px solid var(--borda);
+    border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+  .cartao h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 0 0 10px; font-weight: 700; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .grade div { background: rgba(255,255,255,.03); border-radius: 12px; padding: 10px 12px; }
+  .grade .r { font-size: 12px; color: var(--suave); }
+  .grade .v { font-size: 19px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 11px 0; border-bottom: 1px solid rgba(198,158,78,.12); }
+  .linha:last-child { border-bottom: 0; }
+  .linha .q { min-width: 0; }
+  .linha .t { font-size: 15px; }
+  .linha .s { font-size: 12.5px; color: var(--fraco); margin-top: 2px; overflow-wrap: anywhere; }
+  .linha .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .verde { color: var(--verde); } .ouro { color: var(--ouro); } .vermelho { color: var(--vermelho); }
+  .vazio { color: var(--fraco); font-size: 14px; padding: 6px 0; }
+  .rodape { color: var(--fraco); font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.5; }
+  .botao { display: block; width: 100%; margin: 18px 0 0; padding: 13px; border-radius: 14px; border: 1px solid var(--borda);
+    background: transparent; color: var(--texto); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .aviso { text-align: center; color: var(--suave); padding: 40px 10px; font-size: 15px; line-height: 1.5; }
+  @media print {
+    :root { --fundo: #fff; --cartao: #fff; --texto: #111; --suave: #555; --fraco: #666; --borda: #ccc; --ouro: #9a6a10; --verde: #11784f; }
+    body { padding: 0; }
+    .cartao { background: #fff; break-inside: avoid; }
+    .botao { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="pagina">
+  <div class="marca">FINANZ</div>
+  <div class="aviso" id="carregando">Carregando…</div>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var pagina = document.getElementById('pagina');
+  var cfg = window.FINANZ_CONFIG || {};
+
+  function no(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+  function emReais(c) {
+    var n = (c || 0) / 100;
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+  function dataBr(d) {
+    var p = String(d || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '';
+  }
+  function deBase64(t) {
+    t = String(t).replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    var s = atob(t), b = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    return b;
+  }
+  function aviso(texto) {
+    var c = document.getElementById('carregando');
+    if (c) c.textContent = texto;
+  }
+
+  var m = /^#([A-Za-z0-9_-]{20,40})\.([A-Za-z0-9_-]{40,})$/.exec(location.hash || '');
+  if (!m) { aviso('Este link está incompleto. Peça um novo a quem mandou.'); return; }
+  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !window.crypto || !crypto.subtle) {
+    aviso('Este navegador não consegue abrir o link. Tente pelo Chrome ou pelo Safari.'); return;
+  }
+  var id = m[1], chaveB64 = m[2];
+
+  fetch(cfg.supabaseUrl + '/rest/v1/rpc/ver_link_cliente', {
+    method: 'POST',
+    headers: { 'apikey': cfg.supabaseAnonKey, 'Authorization': 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_id: id })
+  }).then(function (r) {
+    if (!r.ok) throw new Error('servidor ' + r.status);
+    return r.json();
+  }).then(function (resp) {
+    if (!resp || !resp.dados) { aviso('Este link foi desligado por quem mandou.'); return null; }
+    var bytes = deBase64(String(resp.dados).replace(/^link1:/, ''));
+    return crypto.subtle.importKey('raw', deBase64(chaveB64), { name: 'AES-GCM' }, false, ['decrypt'])
+      .then(function (chave) {
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(id) },
+          chave, bytes.slice(12));
+      })
+      .then(function (claro) { mostrar(JSON.parse(new TextDecoder().decode(claro))); });
+  }).catch(function () {
+    aviso('Não deu para abrir agora. Confira a internet e tente de novo.');
+  });
+
+  function mostrar(d) {
+    pagina.textContent = '';
+    pagina.appendChild(no('div', 'marca', 'FINANZ'));
+    pagina.appendChild(no('h1', null, d.cliente || 'Seus pagamentos'));
+    pagina.appendChild(no('p', 'sub', d.de ? 'Pagamentos com ' + d.de : 'Seus pagamentos'));
+    document.title = 'Pagamentos · ' + (d.cliente || '');
+
+    if (d.resumo) {
+      var c = no('section', 'cartao');
+      c.appendChild(no('h2', null, 'Resumo'));
+      var g = no('div', 'grade');
+      [['total', 'Total combinado', ''], ['pago', 'Já pago', 'verde'], ['falta', 'Falta pagar', 'ouro']].forEach(function (x) {
+        if (d.resumo[x[0]] == null) return;
+        var b = no('div');
+        b.appendChild(no('div', 'r', x[1]));
+        b.appendChild(no('div', 'v ' + x[2], emReais(d.resumo[x[0]])));
+        g.appendChild(b);
+      });
+      c.appendChild(g);
+      pagina.appendChild(c);
+    }
+
+    if (d.pagamentos) {
+      var cp = no('section', 'cartao');
+      cp.appendChild(no('h2', null, 'Pagamentos recebidos'));
+      if (!d.pagamentos.length) cp.appendChild(no('div', 'vazio', 'Nenhum pagamento ainda.'));
+      d.pagamentos.forEach(function (p) {
+        var l = no('div', 'linha');
+        var q = no('div', 'q');
+        q.appendChild(no('div', 't', dataBr(p.data)));
+        if (p.obs) q.appendChild(no('div', 's', p.obs));
+        l.appendChild(q);
+        l.appendChild(no('div', 'v verde', emReais(p.valor)));
+        cp.appendChild(l);
+      });
+      pagina.appendChild(cp);
+    }
+
+    if (d.proximas) {
+      var cx = no('section', 'cartao');
+      cx.appendChild(no('h2', null, 'Próximas parcelas'));
+      if (!d.proximas.length) cx.appendChild(no('div', 'vazio', 'Nenhuma parcela em aberto.'));
+      d.proximas.forEach(function (p) {
+        var l = no('div', 'linha');
+        var q = no('div', 'q');
+        q.appendChild(no('div', 't', dataBr(p.vencimento)));
+        q.appendChild(no('div', 's', 'Parcela ' + p.numero + ' de ' + p.total + (p.atrasada ? ' · em atraso' : '')));
+        l.appendChild(q);
+        l.appendChild(no('div', 'v ' + (p.atrasada ? 'vermelho' : 'ouro'), emReais(p.valor)));
+        cx.appendChild(l);
+      });
+      pagina.appendChild(cx);
+    }
+
+    if (d.registros) {
+      var cr = no('section', 'cartao');
+      cr.appendChild(no('h2', null, 'O que foi contratado'));
+      if (!d.registros.length) cr.appendChild(no('div', 'vazio', 'Nada registrado.'));
+      d.registros.forEach(function (r) {
+        var l = no('div', 'linha');
+        var q = no('div', 'q');
+        q.appendChild(no('div', 't', r.nome));
+        q.appendChild(no('div', 's', dataBr(r.data)));
+        l.appendChild(q);
+        if (r.valor != null) l.appendChild(no('div', 'v', emReais(r.valor)));
+        cr.appendChild(l);
+      });
+      pagina.appendChild(cr);
+    }
+
+    var imprimir = no('button', 'botao', 'Salvar em PDF ou imprimir');
+    imprimir.type = 'button';
+    imprimir.addEventListener('click', function () { window.print(); });
+    pagina.appendChild(imprimir);
+    pagina.appendChild(no('p', 'rodape', 'Atualizado em ' + dataBr(d.atualizado) + '. Este link mostra só o que foi liberado para você.'));
+  }
+})();
+</script>
+</body>
+</html>
