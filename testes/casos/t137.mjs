@@ -83,7 +83,10 @@ console.log('meses:', mesesTab);
 await page.click('#folha .mes-fatura:has-text("outubro")'); await page.waitForTimeout(600);
 const painelOut = limpo(await page.textContent('#folha .painel-fatura'));
 const itensOut = await page.locator('#folha .cartao-faturas-mes .linha-alvo').count();
-conferir('8. uma fatura só com lançamentos (a aberta de agora pode aparecer vazia)', mesesTab.filter(m => !/novembro|dezembro/.test(m)).length === 1, mesesTab.join(' | '));
+// Os meses depois de outubro são a aberta de agora e os do meio (vazios,
+// desde a 5.121.0): dependem do dia em que o teste roda.
+conferir('8. uma fatura só com lançamentos (a aberta de agora e as do meio podem aparecer vazias)',
+  mesesTab.filter(m => /outubro/.test(m)).length === 1 && itensOut > 0, mesesTab.join(' | '));
 conferir('9. é a de outubro de 2026', mesesTab.some(m => /^outubro$/.test(m)));
 conferir('10. com R$ 2.562,34 e 6 lançamentos', itensOut === 6 && /2\.562,34/.test(painelOut), itensOut + ' · ' + painelOut.slice(0, 80));
 conferir('11. nada foi parar em janeiro', !/janeiro de 2027/.test(cartao));
