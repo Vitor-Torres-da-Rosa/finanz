@@ -108,8 +108,12 @@ async function comoUsuario(uid, executar) {
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
-    await cliente.query('SET LOCAL ROLE authenticated');
-    await cliente.query(`SET LOCAL request.jwt.claim.sub = '${uid}'`);
+    // Sem token de usuário (só a chave pública), o PostgREST roda como anon.
+    if (uid === 'anon') await cliente.query('SET LOCAL ROLE anon');
+    else {
+      await cliente.query('SET LOCAL ROLE authenticated');
+      await cliente.query(`SET LOCAL request.jwt.claim.sub = '${uid}'`);
+    }
     const r = await executar(cliente);
     await cliente.query('COMMIT');
     return r;
@@ -214,8 +218,9 @@ const servidor = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const nome = url.pathname.slice('/rest/v1/rpc/'.length);
       if (!/^[a-z_]+$/.test(nome)) return json(res, 400, { message: 'função inválida' });
-      const uid = uidDoPedido(req);
-      if (!uid) return json(res, 401, { message: 'sem token' });
+      // Função chamada só com a chave pública (o link do cliente): roda
+      // como anon, e o banco decide se anon pode (grant execute).
+      const uid = uidDoPedido(req) || 'anon';
       // Argumentos nomeados, como o PostgREST: {"p_id": "x"} vira p_id => $1.
       const args = corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? Object.keys(corpo) : [];
       if (args.some((a) => !/^[a-z_]+$/.test(a))) return json(res, 400, { message: 'argumento inválido' });

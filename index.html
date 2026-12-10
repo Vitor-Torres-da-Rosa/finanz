@@ -276,6 +276,13 @@
   .linha-fim { flex: 0 0 auto; text-align: right; }
   .linha-valor { font-size: 15px; font-weight: 700; }
   .aviso-km-fora { color: var(--ouro); margin-top: 6px; }
+  .linha-chave { width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid rgba(198,158,78,.12); color: inherit; }
+  .linha-chave:last-child { border-bottom: 0; }
+  .linha-chave .chave-visual { flex: none; width: 42px; height: 24px; border-radius: 999px; background: rgba(255,255,255,.12); position: relative; transition: background .15s ease; }
+  .linha-chave .chave-visual::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #d8d2c6; transition: transform .15s ease; }
+  .linha-chave[aria-checked="true"] .chave-visual { background: var(--ouro); }
+  .linha-chave[aria-checked="true"] .chave-visual::after { transform: translateX(18px); background: #1a1611; }
+  .link-cliente-endereco { margin: 14px 0 0; padding: 12px; border: 1px dashed var(--borda); border-radius: 12px; font-size: 12.5px; color: var(--suave); overflow-wrap: anywhere; user-select: all; }
   .vence-cartao { color: var(--ouro); font-weight: 600; white-space: normal; overflow: visible; }
   .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
@@ -2939,7 +2946,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.126.0';
+  var VERSAO = '5.127.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2948,6 +2955,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.127.0',
+      data: '2026-12-10',
+      itens: [
+        { r: "Serviços e Vendas: link e PDF para o cliente ver as datas e os pagamentos que já fez, com botões para escolher o que aparece.", d: "Na ficha do cliente, \"Link e PDF para o cliente\" (abrirLinkDoCliente). Botões liga/desliga: meu nome, pagamentos recebidos, total já pago (ligados); quanto falta, próximas parcelas, o que foi contratado e observações dos pagamentos (desligados). As escolhas ficam no cliente (link.mostrar ou mostrarAoCliente) e valem para o link e para o PDF.\nLink: \"Criar o link\" gera um id de 16 bytes e uma chave AES-GCM de 32 bytes (base64url). O que está ligado (dadosDoLinkCliente) é cifrado neste aparelho com o id como dado adicional e sobe em links_cliente (migração 26) como \"link1:…\". O endereço é cliente.html#<id>.<chave>: a chave vai só depois do #, que o navegador não manda ao servidor. cliente.html (página à parte, só leitura, sem conta) chama ver_link_cliente(id), que devolve só aquela linha (anon pode executar; a tabela não se lista), abre com a chave e mostra; tem \"Salvar em PDF ou imprimir\".\nAtualização: a cada salvar, agendarLinksDeCliente refaz o conteúdo e sobe só se mudou (precisa da conta na nuvem). \"Desligar o link\" apaga a linha no servidor; excluir o cliente também.\nPDF: pdfDoCliente com as mesmas escolhas, sem internet; compartilha ou baixa.\nO \"i\" da folha (clientes.link) explica." }
+      ]
+    },
     {
       versao: '5.126.0',
       data: '2026-12-03',
@@ -5731,6 +5745,17 @@
     }
 
     if (Array.isArray(bruto.clientes)) {
+      var mostrarLimpo = function (m) {
+        if (!m || typeof m !== 'object') return undefined;
+        var s = {};
+        Object.keys(m).forEach(function (k) { if (/^[a-z]{1,20}$/.test(k) && typeof m[k] === 'boolean') s[k] = m[k]; });
+        return s;
+      };
+      var linkDoClienteLimpo = function (l) {
+        if (!l || typeof l !== 'object') return undefined;
+        if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(l.id || '')) || !/^[A-Za-z0-9_-]{40,60}$/.test(String(l.chave || ''))) return undefined;
+        return { id: l.id, chave: l.chave, mostrar: mostrarLimpo(l.mostrar) || {} };
+      };
       limpo.clientes = bruto.clientes.filter(function (c) {
         return c && typeof c === 'object' && typeof c.id === 'string' && texto(c.nome);
       }).map(function (c) {
@@ -5743,6 +5768,9 @@
           proximoPagamento: soData(c.proximoPagamento),
           whatsapp: c.whatsapp !== false,
           telefones: telefonesLimpos(c),
+          // O link do cliente (10/12/2026): o id, a chave e o que aparece.
+          link: linkDoClienteLimpo(c.link),
+          mostrarAoCliente: mostrarLimpo(c.mostrarAoCliente),
           criadoEm: inteiro(c.criadoEm) || Date.now()
         };
       });
@@ -6430,6 +6458,7 @@
     }
     limparCacheDeFatura();
     soltarExtratos();
+    agendarLinksDeCliente();
     if (!sessao) return;
 
     // Com servidor configurado, a identidade é a da nuvem e o cofre local
@@ -8207,7 +8236,9 @@
           endereco: c.endereco || '',
           whatsapp: c.whatsapp !== false,
           telefones: telefonesDoCliente(c),
-          proximo_pagamento: ouNulo(c.proximoPagamento)
+          proximo_pagamento: ouNulo(c.proximoPagamento),
+          link: c.link || null,
+          mostrar_ao_cliente: c.mostrarAoCliente || null
         });
       }),
       servicos: estado.servicos.map(function (s) {
@@ -8836,6 +8867,8 @@
         whatsapp: c.whatsapp !== false,
         telefones: Array.isArray(c.telefones) ? c.telefones : [],
         proximoPagamento: c.proximo_pagamento || '',
+        link: c.link || undefined,
+        mostrarAoCliente: c.mostrar_ao_cliente || undefined,
         criadoEm: Date.parse(c.criado_em) || Date.now()
       };
     });
@@ -21492,6 +21525,8 @@
           estado.pagamentos.forEach(function (p) { if (p.clienteId === existente.id) marcarExcluido('pagamentos', p.id); });
           estado.parcelas.forEach(function (p) { if (p.clienteId === existente.id) marcarExcluido('parcelas', p.id); });
           marcarExcluido('clientes', existente.id);
+          // O link dele sai do servidor junto.
+          if (existente.link) apagarLinkClienteNoServidor(existente.link).catch(function () {});
           estado.servicos = estado.servicos.filter(function (s) { return s.clienteId !== existente.id; });
           estado.pagamentos = estado.pagamentos.filter(function (p) { return p.clienteId !== existente.id; });
           estado.parcelas = estado.parcelas.filter(function (p) { return p.clienteId !== existente.id; });
@@ -21579,6 +21614,302 @@
       if ((g.parcelaId === p.id || (p.pagamentoId && g.id === p.pagamentoId)) && g.data > ultima) ultima = g.data;
     });
     return ultima || p.vencimento;
+  }
+
+  // ---------- Link do cliente (pedido de 10/12/2026) ----------
+  //
+  // Uma área à parte, aberta por link, onde o cliente vê as datas e os
+  // pagamentos que já fez, e o que mais estiver ligado aqui. O que ele vê
+  // sai CIFRADO deste aparelho (AES-GCM 256, com o id do link como dado
+  // adicional): a chave vai só no link, depois do "#", que o navegador não
+  // manda para servidor nenhum. O servidor (tabela links_cliente,
+  // migração 26) guarda texto que não consegue ler, e só entrega uma linha
+  // pelo id, sem listar nada. Sobe só o que está ligado. Mexendo nos
+  // pagamentos, o link se atualiza sozinho.
+  var OPCOES_LINK_CLIENTE = [
+    { chave: 'nome', rotulo: 'Meu nome', detalhe: 'quem está mandando, no topo da página', padrao: true },
+    { chave: 'pagamentos', rotulo: 'Pagamentos recebidos', detalhe: 'a data e o valor de cada um', padrao: true },
+    { chave: 'pago', rotulo: 'Total já pago', detalhe: 'a soma do que ele já pagou', padrao: true },
+    { chave: 'falta', rotulo: 'Quanto falta pagar', detalhe: 'o total combinado e o que falta', padrao: false },
+    { chave: 'proximas', rotulo: 'Próximas parcelas', detalhe: 'as datas e os valores que ainda vão vencer', padrao: false },
+    { chave: 'registros', rotulo: 'O que foi contratado', detalhe: 'o nome e o valor de cada registro', padrao: false },
+    { chave: 'obs', rotulo: 'Observações dos pagamentos', detalhe: 'o texto que você escreveu em cada pagamento', padrao: false }
+  ];
+
+  function opcoesDoLink(cliente) {
+    var salvas = cliente.link && cliente.link.mostrar || cliente.mostrarAoCliente || {};
+    var m = {};
+    OPCOES_LINK_CLIENTE.forEach(function (o) { m[o.chave] = typeof salvas[o.chave] === 'boolean' ? salvas[o.chave] : o.padrao; });
+    return m;
+  }
+
+  function paraBase64Url(bytes) { return paraBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function deBase64Url(t) {
+    t = String(t).replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    return deBase64(t);
+  }
+
+  // O que o cliente vê: só o que está ligado entra.
+  function dadosDoLinkCliente(cliente, mostrar) {
+    var id = cliente.id;
+    var r = resumoCliente(id);
+    var d = { v: 1, cliente: cliente.nome, atualizado: hojeTexto() };
+    if (mostrar.nome) {
+      var de = String(estado.perfil.negocio || estado.perfil.nome || '').trim();
+      if (de) d.de = de;
+    }
+    if (mostrar.pago || mostrar.falta) {
+      d.resumo = {};
+      if (mostrar.falta) d.resumo.total = r.total;
+      if (mostrar.pago) d.resumo.pago = r.pago;
+      if (mostrar.falta) d.resumo.falta = Math.max(r.restante, 0);
+    }
+    if (mostrar.pagamentos) {
+      d.pagamentos = pagamentosDoCliente(id).map(function (p) {
+        var x = { data: p.data, valor: p.valor };
+        if (mostrar.obs && p.obs) x.obs = p.obs;
+        return x;
+      });
+    }
+    if (mostrar.proximas) {
+      var hoje = hojeTexto();
+      d.proximas = parcelasDoCliente(id).filter(function (p) { return !p.quitadaEm; }).map(function (p) {
+        return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
+      });
+    }
+    if (mostrar.registros) {
+      d.registros = servicosDoCliente(id).map(function (s) { return { nome: s.nome, data: s.data, valor: s.valor }; });
+    }
+    return d;
+  }
+
+  function enderecoDoLinkCliente(link) {
+    return new URL('cliente.html', location.href).href.split('#')[0] + '#' + link.id + '.' + link.chave;
+  }
+
+  // Cifra e manda. Devolve a promessa; sem conta na nuvem, recusa.
+  function publicarLinkCliente(cliente) {
+    if (!NUVEM.ligada || !sessaoNuvem || !sessaoNuvem.usuario) return Promise.reject(new Error('sem nuvem'));
+    var link = cliente.link;
+    var dados = dadosDoLinkCliente(cliente, opcoesDoLink(cliente));
+    var texto = JSON.stringify(dados);
+    return cripto.subtle.importKey('raw', deBase64Url(link.chave), { name: 'AES-GCM' }, false, ['encrypt'])
+      .then(function (chave) {
+        var iv = bytesAleatorios(12);
+        return cripto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(link.id) },
+          chave, new TextEncoder().encode(texto)).then(function (cif) {
+          var saida = new Uint8Array(12 + cif.byteLength);
+          saida.set(iv, 0); saida.set(new Uint8Array(cif), 12);
+          return 'link1:' + paraBase64(saida);
+        });
+      })
+      .then(function (cifrado) {
+        return comTokenValido().then(function () {
+          return pedirNuvem('/rest/v1/links_cliente?on_conflict=id', {
+            metodo: 'POST', corpo: { id: link.id, user_id: sessaoNuvem.usuario.id, dados: cifrado, atualizado_em: new Date().toISOString() },
+            cabecalhos: { 'Prefer': 'resolution=merge-duplicates,return=minimal' }
+          });
+        });
+      })
+      .then(function () { linkPublicado[link.id] = texto.replace(/"atualizado":"[^"]*"/, ''); });
+  }
+
+  // O que já subiu, por link, nesta sessão (sem a data): só manda de novo
+  // quando o que o cliente vê mudou.
+  var linkPublicado = {};
+  var relogioLinks = null;
+  function agendarLinksDeCliente() {
+    if (!NUVEM.ligada || !sessaoNuvem) return;
+    if (!estado.clientes.some(function (c) { return c.link; })) return;
+    clearTimeout(relogioLinks);
+    relogioLinks = setTimeout(function () {
+      estado.clientes.forEach(function (c) {
+        if (!c.link) return;
+        var agora = JSON.stringify(dadosDoLinkCliente(c, opcoesDoLink(c))).replace(/"atualizado":"[^"]*"/, '');
+        if (linkPublicado[c.link.id] === agora) return;
+        publicarLinkCliente(c).catch(function () { /* tenta de novo na próxima mexida */ });
+      });
+    }, 1500);
+  }
+
+  function apagarLinkClienteNoServidor(link) {
+    if (!link || !NUVEM.ligada || !sessaoNuvem) return Promise.resolve();
+    return comTokenValido().then(function () {
+      return pedirNuvem('/rest/v1/links_cliente?id=eq.' + encodeURIComponent(link.id), {
+        metodo: 'DELETE', cabecalhos: { 'Prefer': 'return=minimal' }
+      });
+    });
+  }
+
+  // O PDF do que já foi pago, com o que está ligado (pedido de 10/12/2026).
+  function pdfDoCliente(cliente, mostrar) {
+    var d = dadosDoLinkCliente(cliente, mostrar);
+    var f = PDF.folha();
+    var MARGEM = 44, direita = f.largura - MARGEM;
+    var OURO = [0.91, 0.70, 0.30], CINZA = [0.42, 0.42, 0.42], VERDE = [0.07, 0.47, 0.31];
+    f.retangulo(0, 0, f.largura, 92, [0.03, 0.03, 0.04]);
+    f.texto('FINANZ', MARGEM, 44, { tamanho: 19, negrito: true, cor: OURO });
+    f.texto('Pagamentos', MARGEM, 64, { tamanho: 9, cor: [0.72, 0.72, 0.72] });
+    f.texto(dataBr(d.atualizado), direita, 44, { tamanho: 13, negrito: true, alinhar: 'direita', cor: [1, 1, 1] });
+    var y = 128;
+    if (d.de) {
+      f.texto('DE', MARGEM, y, { tamanho: 7.5, negrito: true, cor: CINZA });
+      f.texto(d.de, MARGEM, y + 14, { tamanho: 11, negrito: true });
+      y += 34;
+    }
+    f.texto('CLIENTE', MARGEM, y, { tamanho: 7.5, negrito: true, cor: CINZA });
+    f.texto(d.cliente, MARGEM, y + 14, { tamanho: 11, negrito: true });
+    y += 40;
+    function precisa(altura) { if (y > f.altura - altura) { f.novaPagina(); y = 70; } }
+    function titulo(t) {
+      precisa(110);
+      f.retangulo(MARGEM, y - 12, direita - MARGEM, 22, [0.94, 0.94, 0.94]);
+      f.texto(t, MARGEM + 8, y + 3, { tamanho: 8, negrito: true, cor: CINZA });
+      y += 26;
+    }
+    function linha(esq, sub, valor, cor) {
+      precisa(90);
+      f.texto(esq, MARGEM + 8, y, { tamanho: 10 });
+      if (valor) f.texto(valor, direita - 8, y, { tamanho: 10, negrito: true, alinhar: 'direita', cor: cor });
+      y += 13;
+      if (sub) f.quebrar(sub, 8.5, false, direita - MARGEM - 120).forEach(function (l) { f.texto(l, MARGEM + 8, y, { tamanho: 8.5, cor: CINZA }); y += 11; });
+      f.linha(MARGEM, y - 4, direita, y - 4, 0.4, [0.86, 0.86, 0.86]);
+      y += 8;
+    }
+    if (d.resumo) {
+      titulo('RESUMO');
+      if (d.resumo.total != null) linha('Total combinado', '', emReais(d.resumo.total));
+      if (d.resumo.pago != null) linha('Já pago', '', emReais(d.resumo.pago), VERDE);
+      if (d.resumo.falta != null) linha('Falta pagar', '', emReais(d.resumo.falta));
+      y += 8;
+    }
+    if (d.pagamentos) {
+      titulo('PAGAMENTOS RECEBIDOS');
+      if (!d.pagamentos.length) linha('Nenhum pagamento ainda.', '', '');
+      d.pagamentos.forEach(function (p) { linha(dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      y += 8;
+    }
+    if (d.proximas) {
+      titulo('PRÓXIMAS PARCELAS');
+      if (!d.proximas.length) linha('Nenhuma parcela em aberto.', '', '');
+      d.proximas.forEach(function (p) { linha(dataBr(p.vencimento), 'Parcela ' + p.numero + ' de ' + p.total + (p.atrasada ? ' · em atraso' : ''), emReais(p.valor)); });
+      y += 8;
+    }
+    if (d.registros) {
+      titulo('O QUE FOI CONTRATADO');
+      if (!d.registros.length) linha('Nada registrado.', '', '');
+      d.registros.forEach(function (s) { linha(s.nome, dataBr(s.data), emReais(s.valor)); });
+    }
+    return f.bytes();
+  }
+
+  function nomeDoPdfDoCliente(cliente) {
+    return ('Pagamentos ' + cliente.nome + ' ' + hojeTexto()).replace(/[^\wÀ-ú .-]/g, '').trim() + '.pdf';
+  }
+
+  function enviarPdfDoCliente(cliente, mostrar) {
+    var arquivo;
+    try { arquivo = new File([pdfDoCliente(cliente, mostrar)], nomeDoPdfDoCliente(cliente), { type: 'application/pdf' }); } catch (e) {
+      avisarCaixa('Não consegui gerar o PDF', String(e && e.message || e), function () {});
+      return;
+    }
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      navigator.share({ files: [arquivo], title: 'Pagamentos ' + cliente.nome }).catch(function () {});
+      return;
+    }
+    baixarArquivo(arquivo.name, pdfDoCliente(cliente, mostrar), 'application/pdf');
+    avisar('PDF salvo. Procure em Downloads.');
+  }
+
+  function linhaComChave(rotulo, detalhe, ligado, aoMudar) {
+    var b = botao('linha linha-chave', null, function () {
+      ligado = !ligado;
+      b.setAttribute('aria-checked', ligado ? 'true' : 'false');
+      aoMudar(ligado);
+    });
+    b.setAttribute('role', 'switch');
+    b.setAttribute('aria-checked', ligado ? 'true' : 'false');
+    juntar(b, juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', rotulo), no('div', 'linha-sub', detalhe)),
+      no('span', 'chave-visual'));
+    return b;
+  }
+
+  function abrirLinkDoCliente(id) {
+    var cliente = achar(estado.clientes, id);
+    if (!cliente) return;
+    var mostrar = opcoesDoLink(cliente);
+    abrirFolha('Para o cliente', function (folha) {
+      folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
+      var cOp = cartao('liso cartao-link-cliente');
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', titulo: 'Link e PDF para o cliente', itens: [
+        'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
+        'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
+        'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
+        '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
+        'O PDF usa as mesmas escolhas e não precisa de internet.'] });
+      topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
+      cOp.appendChild(topo);
+      OPCOES_LINK_CLIENTE.forEach(function (o) {
+        cOp.appendChild(linhaComChave(o.rotulo, o.detalhe, mostrar[o.chave], function (v) {
+          mostrar[o.chave] = v;
+          if (cliente.link) cliente.link.mostrar = mostrar;
+          else cliente.mostrarAoCliente = mostrar;
+          salvar();
+        }));
+      });
+      folha.appendChild(cOp);
+
+      var acoes = no('div', 'acoes');
+      if (cliente.link) {
+        var url = enderecoDoLinkCliente(cliente.link);
+        var caixaLink = no('div', 'link-cliente-endereco', url);
+        folha.appendChild(caixaLink);
+        acoes.appendChild(botao('btn btn-ouro', 'Copiar o link', function () {
+          (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject())
+            .then(function () { avisar('Link copiado.'); }, function () { avisar('Segure o link acima para copiar.'); });
+        }));
+        if (whatsappDoCliente(cliente).length) {
+          acoes.appendChild(botao('btn btn-fantasma', 'Mandar pelo WhatsApp', function () {
+            abrirWhatsapp(cliente, 'Olá! Aqui você acompanha os seus pagamentos: ' + url);
+          }));
+        }
+      } else {
+        acoes.appendChild(botao('btn btn-ouro', 'Criar o link', function () {
+          if (!NUVEM.ligada || !sessaoNuvem) {
+            avisarCaixa('Precisa da conta na nuvem', 'O link fica num servidor para o cliente abrir de qualquer lugar. Entre na sua conta e tente de novo. O PDF funciona sem isso.', function () {});
+            return;
+          }
+          var link = { id: paraBase64Url(bytesAleatorios(16)), chave: paraBase64Url(bytesAleatorios(32)), mostrar: mostrar };
+          cliente.link = link;
+          delete cliente.mostrarAoCliente;
+          publicarLinkCliente(cliente).then(function () {
+            salvar();
+            avisar('Link criado.');
+            abrirLinkDoCliente(id);
+          }, function () {
+            delete cliente.link;
+            avisarCaixa('Não consegui criar o link', 'Confira a internet e tente de novo.', function () {});
+          });
+        }));
+      }
+      acoes.appendChild(botao('btn btn-fantasma', 'Gerar PDF', function () { enviarPdfDoCliente(cliente, mostrar); }));
+      if (cliente.link) {
+        acoes.appendChild(botao('btn btn-perigo', 'Desligar o link', function () {
+          perguntar({ titulo: 'Desligar o link?', texto: cliente.nome + ' não vai mais conseguir abrir. Criando de novo, sai um link novo.', ok: 'Desligar', tom: 'perigo' }, function () {
+            var link = cliente.link;
+            apagarLinkClienteNoServidor(link).then(function () {
+              delete cliente.link;
+              cliente.mostrarAoCliente = mostrar;
+              salvar();
+              avisar('Link desligado.');
+              abrirLinkDoCliente(id);
+            }, function () { avisarCaixa('Não consegui desligar', 'Confira a internet e tente de novo.', function () {}); });
+          });
+        }));
+      }
+      folha.appendChild(acoes);
+    });
   }
 
   function abrirFichaCliente(id) {
@@ -21669,6 +22000,12 @@
           'Próximo pagamento previsto para ' + dataBr(proximaData) + '.'));
       }
       if (cliente.obs) cResumo.appendChild(no('div', 'linha-nota', cliente.obs));
+      // Link e PDF para o cliente (10/12/2026).
+      var paraCliente = botao('btn btn-fantasma btn-para-cliente', cliente.link ? 'Link e PDF para o cliente · link ligado' : 'Link e PDF para o cliente', function () {
+        porCima(function () { montarFichaCliente(id); }, function () { abrirLinkDoCliente(id); });
+      });
+      paraCliente.style.marginTop = '12px';
+      cResumo.appendChild(paraCliente);
       folha.appendChild(cResumo);
 
       var abas = no('div', 'aba-cliente');

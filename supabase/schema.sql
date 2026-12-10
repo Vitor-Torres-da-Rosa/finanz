@@ -1077,3 +1077,37 @@ as $$
 $$;
 revoke all on function public.carimbo_da_conta() from public;
 grant execute on function public.carimbo_da_conta() to authenticated;
+
+
+-- Link do cliente: o que ele vê, cifrado (a chave só no link, depois do #),
+-- e a função que entrega uma linha pelo id (o mesmo da migracao-26.sql).
+
+create table if not exists public.links_cliente (
+  id            text        primary key check (id ~ '^[A-Za-z0-9_-]{20,40}$'),
+  user_id       uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  dados         text        not null check (dados like 'link1:%' and length(dados) < 500000),
+  atualizado_em timestamptz not null default now()
+);
+alter table public.links_cliente enable row level security;
+revoke all on public.links_cliente from anon, authenticated;
+grant select, insert, update, delete on public.links_cliente to authenticated;
+
+drop policy if exists links_cliente_dono on public.links_cliente;
+create policy links_cliente_dono on public.links_cliente
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+create or replace function public.ver_link_cliente(p_id text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object('dados', l.dados, 'atualizado_em', l.atualizado_em)
+    from public.links_cliente l
+   where l.id = p_id;
+$$;
+revoke all on function public.ver_link_cliente(text) from public;
+grant execute on function public.ver_link_cliente(text) to anon, authenticated;
