@@ -275,7 +275,15 @@
   p.linha-sub { white-space: normal; overflow: visible; }
   .linha-fim { flex: 0 0 auto; text-align: right; }
   .linha-valor { font-size: 15px; font-weight: 700; }
-  .vence-cartao { color: var(--ouro); font-weight: 600; }
+  .aviso-km-fora { color: var(--ouro); margin-top: 6px; }
+  .linha-chave { width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid rgba(198,158,78,.12); color: inherit; }
+  .linha-chave:last-child { border-bottom: 0; }
+  .linha-chave .chave-visual { flex: none; width: 42px; height: 24px; border-radius: 999px; background: rgba(255,255,255,.12); position: relative; transition: background .15s ease; }
+  .linha-chave .chave-visual::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #d8d2c6; transition: transform .15s ease; }
+  .linha-chave[aria-checked="true"] .chave-visual { background: var(--ouro); }
+  .linha-chave[aria-checked="true"] .chave-visual::after { transform: translateX(18px); background: #1a1611; }
+  .link-cliente-endereco { margin: 14px 0 0; padding: 12px; border: 1px dashed var(--borda); border-radius: 12px; font-size: 12.5px; color: var(--suave); overflow-wrap: anywhere; user-select: all; }
+  .vence-cartao { color: var(--ouro); font-weight: 600; white-space: normal; overflow: visible; }
   .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
 
@@ -2938,7 +2946,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.121.0';
+  var VERSAO = '5.127.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2947,6 +2955,45 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.127.0',
+      data: '2026-12-10',
+      itens: [
+        { r: "Serviços e Vendas: link e PDF para o cliente ver as datas e os pagamentos que já fez, com botões para escolher o que aparece.", d: "Na ficha do cliente, \"Link e PDF para o cliente\" (abrirLinkDoCliente). Botões liga/desliga: meu nome, pagamentos recebidos, total já pago (ligados); quanto falta, próximas parcelas, o que foi contratado e observações dos pagamentos (desligados). As escolhas ficam no cliente (link.mostrar ou mostrarAoCliente) e valem para o link e para o PDF.\nLink: \"Criar o link\" gera um id de 16 bytes e uma chave AES-GCM de 32 bytes (base64url). O que está ligado (dadosDoLinkCliente) é cifrado neste aparelho com o id como dado adicional e sobe em links_cliente (migração 26) como \"link1:…\". O endereço é cliente.html#<id>.<chave>: a chave vai só depois do #, que o navegador não manda ao servidor. cliente.html (página à parte, só leitura, sem conta) chama ver_link_cliente(id), que devolve só aquela linha (anon pode executar; a tabela não se lista), abre com a chave e mostra; tem \"Salvar em PDF ou imprimir\".\nAtualização: a cada salvar, agendarLinksDeCliente refaz o conteúdo e sobe só se mudou (precisa da conta na nuvem). \"Desligar o link\" apaga a linha no servidor; excluir o cliente também.\nPDF: pdfDoCliente com as mesmas escolhas, sem internet; compartilha ou baixa.\nO \"i\" da folha (clientes.link) explica." }
+      ]
+    },
+    {
+      versao: '5.126.0',
+      data: '2026-12-03',
+      itens: [
+        { r: "Cartão: aparece primeiro a fatura que tem de ser paga (a que fechou e não foi paga), e só depois a aberta.", d: "faturaAPagar(id): a fatura mais antiga com situação fechada ou vencida e mais de R$ 1,00 a pagar. A lista de cartões do Início mostra ela (valor a pagar e \"Vence em 07/12\"); a tela do cartão abre com \"Fatura a pagar · dezembro de 2026\", o valor a pagar e \"Depois dela, a de janeiro (R$ …) ainda está aberta\", e a aba de meses começa nela. Sem fatura pendente, continua a aberta. Antes, com a de dezembro (vence 07/12) fechada e sem pagamento, aparecia a de janeiro. Também: importando a fatura, a parcela já lançada com centavos de diferença passa a ter o valor da fatura do banco (R$ 460,72 → R$ 460,69). O \"i\" de Cartões foi para a versão 3." },
+        { r: "\"Total a pagar nos cartões\" agora é o que falta pagar nas faturas, e o patrimônio desconta esse valor.", d: "dividaDeCartoes: soma o que falta pagar (f.resta) nas faturas que já começaram e não constam pagas (a aberta, a fechada e a vencida), mais o saldo inicial de dívida do cartão. Parcelas futuras já lançadas não entram. No passado (o gráfico do patrimônio), conta o que já tinha sido comprado até aquele dia nas faturas que ainda não tinham sido pagas. Antes tirava de todas as compras todos os pagamentos de fatura do extrato, e os pagamentos de faturas nunca importadas zeravam a conta: aparecia R$ 0,00 com R$ 5.441,05 a pagar, e o patrimônio ficava alto demais. O \"i\" de Cartões foi para a versão 4." }
+      ]
+    },
+    {
+      versao: '5.125.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Fatura do Inter: valor com \"+\" entra como crédito, parcelas que já vêm todas não pedem \"lançar as próximas\" e parcela já lançada é reconhecida.", d: "acharValores marca o \"+\" na frente do valor (positivo) e o item guarda maisNoTexto; em ajeitarFatura, só no Inter, isso vira crédito: o \"MERCADOLIVRE (Parcela 01 de 06) + R$ 299,91\" (estorno de uma compra cujas 6 parcelas foram antecipadas) entrava como gasto e a fatura somava R$ 599,82 a mais. A etiqueta \"lançar x/y nas próximas faturas?\" não aparece em crédito nem quando a própria fatura já traz parcelas depois dessa da mesma compra. motivoDeJaTer: a mesma parcela (mesmo nome, número e total) já lançada no mesmo dia da fatura, com até R$ 1,00 de diferença, é \"já existe · parcela já lançada\" (a 2/6 lançada pelo \"Lançar\" com o valor da 1/6, R$ 460,72, e a fatura trouxe R$ 460,69). E o \"-\" do beneficiário vazio saiu do fim da descrição." }
+      ]
+    },
+    {
+      versao: '5.124.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "Uber › Km rodados: mostra o Uber do mês inteiro e diz quais dias ficaram fora da conta do painel.", d: "cartaoKmForaDoUber: nova linha \"No Uber no mês\" (todos os km dos registros do período) e \"No Uber\" virou \"No Uber entre as leituras\" (só os dias entre a primeira e a última leitura do painel, que é o que entra na conta do fora). Quando há dias do Uber fora dessa janela, uma nota em dourado diz quantos km e quais dias ficaram de fora e em qual abastecimento lançar o km do painel (o primeiro sem painel antes da primeira leitura) para a conta pegar esses dias. No caso do Vitor: 425,6 km no mês, mas só 84,6 entre 05/11 e 28/11. O \"i\" (uber.km) foi para a versão 2." },
+        { r: "Uber › Resumo: sem nada lançado hoje, o topo mostra os números do mês escolhido em vez de zeros.", d: "desenharHojeUber: se hoje não tem registro (nem faturamento, gasto, km ou tempo), os quadros do topo usam numerosDoUber do mês ativo, com o rótulo \"Resumo em novembro · nada lançado hoje (01 dez)\", e o cartão \"Registros de hoje\" (que só dizia que estava vazio) sai. Com algo lançado hoje, continua o \"Hoje · 01 dez\"." },
+        { r: "Na tela do cartão, o botão \"+ Gasto no cartão\" lança uma compra à mão, já na fatura que está na tela.", d: "novoGastoNoCartao(id): abre a folha de despesa no cartão (novoRascunho com modo cartao) com o cartão escolhido e a data da compra dentro da fatura que está na tela (mesDaFaturaNaTela; hoje, se cair nela, senão a ponta mais perto). Abre por cima da tela do cartão (porCima) e, salvando, volta para ela (rascunho.depois). O \"i\" de Faturas explica (versão 6). Também: na lista de cartões do Início, o \"Vence em …\" quebra a linha em vez de cortar com \"…\"." }
+      ]
+    },
+    {
+      versao: '5.122.0',
+      data: '2026-12-01',
+      itens: [
+        { r: "A fatura do cartão fica no mês do vencimento: as compras que vieram da fatura do banco ficam no dia em que ela vence, não no dia do fechamento.", d: "Os lançamentos do cartão ganharam o campo fatura (a chave da fatura, mês do fechamento), gravado também na nuvem. Com ele, a data pode ser o vencimento: faturaDoLancamento usa a fatura gravada e, sem ela, a data da compra (como antes). A importação de fatura (e as próximas parcelas dela) e o \"Lançar\" das parcelas faltando gravam a data do vencimento e a fatura. As que já estavam guardadas no dia do fechamento e vieram da importação ou do \"Lançar\" passam sozinhas para o vencimento (levarFaturasParaOVencimento, no desenhar); compra lançada à mão fica onde está. No Inter (fecha 28, vence 7), a fatura que vence em 07/12 aparecia em 28/11, em novembro; agora fica em 07/12, em dezembro, junto do pagamento. Na folha de editar o lançamento, as setas da fatura andam de fatura em fatura levando a data para o vencimento; mexer na data à mão volta ao jeito antigo (a fatura da data da compra)." },
+        { r: "Compras do cartão contam nas despesas do mês em que a fatura foi paga. No Inter, novembro voltou a ter o valor da fatura paga em 07/11.", d: "visaoDeConsumo: o pagamento ligado sai e as compras da fatura dele entram no mesmo mês do pagamento. Compra com data de outro mês (no Inter, que fecha dia 28 e vence dia 7, as compras ficam no dia 28 do mês de antes) não conta mais no mês dela: é trazida para a lista do mês do pagamento. Antes, com a ligação pelo mês do vencimento (5.120.0), o pagamento de 07/11 saía de novembro e as compras iam para outubro, e novembro perdia R$ 2.787,30. No C6 (fecha 3, vence 10) compras e pagamento já caíam no mesmo mês e nada muda. Nas Transações, a compra no cartão diz quando conta: \"conta quando a fatura for paga\" (fatura sem pagamento ainda) ou \"conta em novembro, com o pagamento\" (paga em outro mês), no lugar do \"não conta como despesa\". Os \"i\" de Cartões, Faturas e Distribuição explicam." }
+      ]
+    },
     {
       versao: '5.121.0',
       data: '2026-12-01',
@@ -5698,6 +5745,17 @@
     }
 
     if (Array.isArray(bruto.clientes)) {
+      var mostrarLimpo = function (m) {
+        if (!m || typeof m !== 'object') return undefined;
+        var s = {};
+        Object.keys(m).forEach(function (k) { if (/^[a-z]{1,20}$/.test(k) && typeof m[k] === 'boolean') s[k] = m[k]; });
+        return s;
+      };
+      var linkDoClienteLimpo = function (l) {
+        if (!l || typeof l !== 'object') return undefined;
+        if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(l.id || '')) || !/^[A-Za-z0-9_-]{40,60}$/.test(String(l.chave || ''))) return undefined;
+        return { id: l.id, chave: l.chave, mostrar: mostrarLimpo(l.mostrar) || {} };
+      };
       limpo.clientes = bruto.clientes.filter(function (c) {
         return c && typeof c === 'object' && typeof c.id === 'string' && texto(c.nome);
       }).map(function (c) {
@@ -5710,6 +5768,9 @@
           proximoPagamento: soData(c.proximoPagamento),
           whatsapp: c.whatsapp !== false,
           telefones: telefonesLimpos(c),
+          // O link do cliente (10/12/2026): o id, a chave e o que aparece.
+          link: linkDoClienteLimpo(c.link),
+          mostrarAoCliente: mostrarLimpo(c.mostrarAoCliente),
           criadoEm: inteiro(c.criadoEm) || Date.now()
         };
       });
@@ -5851,6 +5912,9 @@
           grupo: texto(l.grupo),
           // Sem isto, restaurar um backup desfazia as transferências juntadas.
           parTransferencia: texto(l.parTransferencia),
+          // A fatura do cartão em que a compra entra (a chave, mês do
+          // fechamento), quando a data é a do vencimento (01/12/2026).
+          fatura: /^\d{4}-\d{2}$/.test(texto(l.fatura)) ? texto(l.fatura) : '',
           criadoEm: inteiro(l.criadoEm) || Date.now()
         };
       });
@@ -6394,6 +6458,7 @@
     }
     limparCacheDeFatura();
     soltarExtratos();
+    agendarLinksDeCliente();
     if (!sessao) return;
 
     // Com servidor configurado, a identidade é a da nuvem e o cofre local
@@ -8157,6 +8222,7 @@
           data_destino: l.dataDestino || null,
           par_transferencia: l.parTransferencia || '',
           grupo: l.grupo || '',
+          fatura: l.fatura || '',
           conta_id: ouNulo(l.contaId), conta_destino_id: ouNulo(l.contaDestinoId)
         });
       }),
@@ -8170,7 +8236,9 @@
           endereco: c.endereco || '',
           whatsapp: c.whatsapp !== false,
           telefones: telefonesDoCliente(c),
-          proximo_pagamento: ouNulo(c.proximoPagamento)
+          proximo_pagamento: ouNulo(c.proximoPagamento),
+          link: c.link || null,
+          mostrar_ao_cliente: c.mostrarAoCliente || null
         });
       }),
       servicos: estado.servicos.map(function (s) {
@@ -8768,6 +8836,7 @@
         parTransferencia: l.par_transferencia || '',
         grupo: 'grupo' in l ? (l.grupo || '') : ((lancLocal[l.id] || {}).grupo || ''),
         importacaoId: l.importacao_id || '',
+        fatura: l.fatura || '',
         criadoEm: Date.parse(l.criado_em) || Date.now()
       };
     });
@@ -8798,6 +8867,8 @@
         whatsapp: c.whatsapp !== false,
         telefones: Array.isArray(c.telefones) ? c.telefones : [],
         proximoPagamento: c.proximo_pagamento || '',
+        link: c.link || undefined,
+        mostrarAoCliente: c.mostrar_ao_cliente || undefined,
         criadoEm: Date.parse(c.criado_em) || Date.now()
       };
     });
@@ -9973,42 +10044,41 @@
     return s;
   }
 
-  // O que ainda se deve nos cartões, somando tudo o que não foi pago.
-  //
-  // Pagar a fatura tira dinheiro da conta corrente, então o lançamento que
-  // vem do extrato é uma saída de lá — nunca uma entrada no cartão. Sem
-  // contar esse pagamento aqui, a dívida só subia: cada compra somava e
-  // nada nunca abatia. Transferência cujo destino é o cartão abate igual,
-  // que é como fica quando a pessoa lança na mão.
-  //
-  // O abatimento não passa do que foi devido: ninguém paga mais fatura do
-  // que comprou, e sem compra lançada não há fatura para abater.
+  // O que ainda se deve nos cartões: a soma do que falta pagar em cada
+  // fatura que já começou (a aberta, a fechada e a vencida), na data `ate`
+  // (sem ela, hoje). Pedido de 03/12/2026: a conta antiga tirava de todas
+  // as compras todos os pagamentos de fatura do extrato, e os pagamentos
+  // de faturas que nunca foram importadas zeravam o total ("Total a pagar
+  // nos cartões R$ 0,00" com duas faturas abertas). As parcelas futuras já
+  // lançadas não entram: elas ainda não são devidas.
   function dividaDeCartoes(ate) {
-    var cartao = {};
-    var inicial = 0;
-    var temCartao = false;
+    var dia = ate || hojeTexto();
+    var total = 0;
     estado.contas.forEach(function (c) {
       if (!ehCartao(c)) return;
-      cartao[c.id] = true;
-      temCartao = true;
-      inicial -= c.saldoInicial;
+      // Saldo inicial negativo de cartão era a dívida de antes do app.
+      total -= c.saldoInicial || 0;
+      situacaoDoCartaoEmCache(c.id).faturas.forEach(function (f) {
+        if (f.de && f.de > dia) return;
+        if (f.situacao === 'paga' && (!f.pagaEm || f.pagaEm <= dia)) return;
+        if (!ate) { total += Math.max(f.resta || 0, 0); return; }
+        // No passado: o que já tinha sido comprado até aquele dia.
+        var deveu = 0;
+        f.itens.forEach(function (l) {
+          if (l.data > dia) return;
+          if (l.tipo === 'saida') deveu += l.valor;
+          else if (l.tipo === 'entrada') deveu -= l.valor;
+        });
+        total += Math.max(deveu, 0);
+      });
     });
-    if (!temCartao) return 0;
+    return Math.max(total, 0);
+  }
 
-    var compras = 0, creditos = 0, abatido = 0;
-    estado.lancamentos.forEach(function (l) {
-      if (ate && l.data > ate) return;
-      if (cartao[l.contaId]) {
-        if (l.tipo === 'saida') compras += l.valor;
-        else if (l.tipo === 'entrada') creditos += l.valor;
-        return;
-      }
-      if (l.tipo === 'transferencia' && cartao[l.contaDestinoId]) { abatido += l.valor; return; }
-      if (ehPagamentoDeFatura(l)) abatido += l.valor;
-    });
-
-    var deveu = inicial + compras - creditos;
-    return deveu - Math.min(abatido, Math.max(deveu, 0));
+  var cacheSituacao = {};
+  function situacaoDoCartaoEmCache(id) {
+    if (!cacheSituacao[id]) cacheSituacao[id] = situacaoDasFaturas(id);
+    return cacheSituacao[id];
   }
 
   function valorAtivoEm(ativo, ate) {
@@ -10159,7 +10229,7 @@
   // guardada até o próximo desenho ou a próxima gravação.
   var cacheDeCompras = {};
 
-  function limparCacheDeFatura() { cacheDeCompras = {}; cacheLigacoes = null; }
+  function limparCacheDeFatura() { cacheDeCompras = {}; cacheLigacoes = null; cacheSituacao = {}; }
 
   // Fatura do cartão ligada ao pagamento no extrato do banco (pedido de
   // 19/11/2026). O extrato do banco é a verdade: o pagamento é o dinheiro
@@ -10203,22 +10273,38 @@
 
   // A visão de consumo de uma lista: a mesma lista sem as faturas pagas,
   // mais o que saiu dela e por quê.
+  //
+  // As compras de uma fatura ligada contam no mês em que ela foi paga
+  // (pedido de 01/12/2026). No C6 (fecha dia 3, vence dia 10) as compras e
+  // o pagamento caem no mesmo mês e nada muda. No Inter (fecha dia 28,
+  // vence dia 7 do mês seguinte) as compras ficam no dia 28 do mês de
+  // antes: o pagamento de 07/11 saía de novembro e as compras entravam em
+  // outubro, e novembro perdia R$ 2.787,30. Agora a compra de outro mês vai
+  // junto com o pagamento que a substitui.
   function visaoDeConsumo(lista) {
     var lig = ligacoesDeFatura();
-    var faturas = [], valor = 0, semLigacao = 0;
+    var faturas = [], valor = 0, semLigacao = 0, trazidas = [];
+    function mesmoMes(i, pg) { return String(i.data || '').slice(0, 7) === String(pg.data || '').slice(0, 7); }
     var fora = lista.filter(function (l) {
       if (l.tipo !== 'saida') return true;
       // O pagamento ligado sai: no lugar dele entram as compras da fatura.
-      if (lig.pagamentos[l.id]) { faturas.push(l); valor += l.valor; return false; }
-      // Compra no cartão só conta quando a fatura dela está ligada.
+      var pago = lig.pagamentos[l.id];
+      if (pago) {
+        faturas.push(l); valor += l.valor;
+        pago.fatura.itens.forEach(function (i) { if (i.tipo === 'saida' && !mesmoMes(i, l)) trazidas.push(i); });
+        return false;
+      }
+      // Compra no cartão só conta quando a fatura dela está ligada, e no
+      // mês do pagamento.
       if (lig.cartoes[l.contaId]) {
-        if (lig.itens[l.id]) return true;
+        var f = lig.itens[l.id];
+        if (f) return mesmoMes(l, f.pagamento);
         semLigacao += l.valor;
         return false;
       }
       return true;
     });
-    return { lista: fora, faturasPagas: faturas, valorDasFaturas: valor,
+    return { lista: fora.concat(trazidas), faturasPagas: faturas, valorDasFaturas: valor,
              comprasSemLigacao: semLigacao, modo: faturas.length ? 'compras' : 'fatura' };
   }
 
@@ -13127,11 +13213,11 @@
     var cGastos = cartao();
     cGastos.appendChild(topoDeCartao(
       ehEntrada ? 'Distribuição de receitas' : 'Distribuição de gastos',
-      'Relatório', function () { abrirRelatorio('fluxo'); }, 'fatias', { chave: 'inicio.distribuicao', titulo: 'Distribuição', itens: [
+      'Relatório', function () { abrirRelatorio('fluxo'); }, 'fatias', { chave: 'inicio.distribuicao', versao: 2, titulo: 'Distribuição', itens: [
         'Mostra para onde foi o dinheiro no período escolhido lá em cima, separado por categoria. Em "Receitas", de onde ele veio.',
         'Toque numa categoria para abrir embaixo as subcategorias, com valor e porcentagem. Toque de novo para fechar.',
         '"Ver os lançamentos de…" lista cada lançamento daquela categoria; dali dá para trocar a categoria de um ou de todos com o mesmo nome.',
-        'Compras do cartão entram aqui quando a fatura foi paga por uma conta no mesmo mês. O pagamento da fatura não conta de novo.',
+        'Compras do cartão entram aqui no mês em que a fatura foi paga por uma conta sua, mesmo que a data da compra seja do mês anterior (cartão que fecha no fim do mês e vence no começo do outro). O pagamento da fatura não conta de novo.',
         '"Relatório" abre o fluxo de caixa completo em PDF.'] }));
 
     cGastos.appendChild(segmentos([
@@ -13932,11 +14018,11 @@
 
   function cartaoDeCartoes() {
     var c = cartao('liso');
-    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', itens: [
-        'Cada cartão mostra a fatura em destaque (a aberta ou a próxima a vencer), com o vencimento embaixo do nome e, embaixo do valor, quanto do limite já está usado.',
+    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 4, itens: [
+        'Cada cartão mostra a fatura que tem de ser paga primeiro: a mais antiga que já fechou e não consta paga. Só depois de paga aparece a aberta, sempre por ordem. Embaixo do nome, o vencimento; embaixo do valor, quanto do limite já está usado.',
         'Toque no cartão para ver as faturas, os gastos e importar a fatura do banco em PDF.',
-        'A fatura só conta como gasto quando o pagamento dela aparece no extrato de uma conta no mesmo mês. Aí os dois ficam ligados, em dourado.',
-        '"Total a pagar nos cartões" é o que falta pagar, e desconta do seu patrimônio.'] });
+        'A fatura conta como gasto quando o pagamento dela aparece no extrato de uma conta (no mês do vencimento). Aí os dois ficam ligados, em dourado, e as compras da fatura contam no mês do pagamento, no lugar dele. Antes de pagar, a compra mostra "conta quando a fatura for paga".',
+        '"Total a pagar nos cartões" soma o que falta pagar nas faturas que já começaram (a aberta, a fechada e a vencida); as parcelas futuras ainda não entram. Esse valor desconta do seu patrimônio.'] });
     topo.style.padding = '16px 16px 0';
     topo.style.marginBottom = '8px';
     c.appendChild(topo);
@@ -13961,7 +14047,8 @@
           // (pedido de 01/12/2026).
           no('div', 'linha-sub vence-cartao', f.rotuloCurto.replace(/(\d{2}\/\d{2})\/\d{4}/, '$1'))),
         juntar(no('div', 'linha-fim'),
-          no('div', 'linha-valor num' + (f.total > 0 ? ' vermelho' : ''), emReais(f.total)),
+          no('div', 'linha-valor num' + ((f.valorDestaque != null ? f.valorDestaque : f.total) > 0 ? ' vermelho' : ''),
+            emReais(f.valorDestaque != null ? f.valorDestaque : f.total)),
           // O limite usado, perto do valor da fatura (pedido de 01/12/2026).
           cart.limite > 0 ? no('div', 'linha-nota num limite-usado', 'usado ' + emReais(situacaoDasFaturas(cart.id).usado) +
             ' · ' + Math.round(pct(situacaoDasFaturas(cart.id).usado, cart.limite)) + '%') : null)
@@ -14032,6 +14119,18 @@
   // É com ela que os itens de uma fatura importada entram: todos juntos na
   // mesma fatura, a que o banco imprimiu, e não espalhados pela data de
   // compra de cada parcela.
+  // A fatura deste cartão que vence no mês desse vencimento.
+  function faturaDoVencimento(cart, vencimento) {
+    if (!cart || !vencimento) return null;
+    var p = vencimento.split('-');
+    for (var k = -2; k <= 1; k++) {
+      var d = new Date(+p[0], +p[1] - 1 + k, 1);
+      var f = faturaDoCartao(cart, d.getFullYear(), d.getMonth());
+      if (f.vence && f.vence.slice(0, 7) === vencimento.slice(0, 7)) return f;
+    }
+    return null;
+  }
+
   function dataNaFatura(cart, vencimento) {
     if (!cart || !vencimento) return '';
     var p = vencimento.split('-');
@@ -14063,6 +14162,65 @@
   }
 
   // Todas as faturas com gasto, da mais nova para a mais velha.
+  // A fatura de um lançamento do cartão: a gravada nele (as que vieram da
+  // fatura do banco ficam com a data do vencimento, pedido de 01/12/2026)
+  // ou, sem ela, a da data da compra.
+  function faturaDoLancamento(cart, l) {
+    if (l.fatura && /^\d{4}-\d{2}$/.test(l.fatura)) return faturaDoCartao(cart, +l.fatura.slice(0, 4), +l.fatura.slice(5, 7) - 1);
+    var p = l.data.split('-');
+    var ano = Number(p[0]), mes = Number(p[1]) - 1, dia = Number(p[2]);
+    var fecha = diaValido(inteiro(cart.fechamento));
+    // Comprou depois do fechamento? Entra na fatura do mês seguinte.
+    if (fecha && dia > fecha) {
+      var d = new Date(ano, mes + 1, 1);
+      ano = d.getFullYear(); mes = d.getMonth();
+    }
+    return faturaDoCartao(cart, ano, mes);
+  }
+
+  // Onde cai um lançamento que entra numa fatura escolhida: na data do
+  // vencimento (o mês em que a fatura é paga) e com a fatura gravada.
+  function noVencimentoDaFatura(f) {
+    return { data: f.vence || f.ate, fatura: f.vence ? f.chave : '' };
+  }
+
+  // As compras que já vieram da fatura do banco ficavam no dia do
+  // fechamento (no Inter, dia 28 do mês de antes do vencimento). Passam
+  // para o dia do vencimento, com a fatura gravada (01/12/2026). Só as
+  // que entraram pela importação ou pelo "Lançar" de parcela, e só as que
+  // estão bem no dia do fechamento: compra lançada à mão fica onde está.
+  function levarFaturasParaOVencimento() {
+    var mudou = 0;
+    estado.lancamentos.forEach(function (l) {
+      if (l.fatura || l.tipo !== 'saida') return;
+      var cart = achar(estado.contas, l.contaId);
+      if (!ehCartao(cart) || !diaValido(inteiro(cart.vencimento))) return;
+      if (!l.importacaoId && !REGEX_PARCELA.test(l.descricao || '')) return;
+      var f = faturaDoLancamento(cart, l);
+      if (!f.vence || f.ate !== l.data) return;
+      l.fatura = f.chave; l.data = f.vence;
+      mudou++;
+    });
+    return mudou;
+  }
+
+  function novoGastoNoCartao(id) {
+    var cart = achar(estado.contas, id);
+    if (!cart) return;
+    // Compra nova só cai em fatura que ainda não fechou: a da tela, se
+    // estiver aberta ou for futura; senão, a aberta.
+    var chave = mesDaFaturaNaTela[id] || faturaAberta(id).chave;
+    var f = faturaSeguinte(cart, chave, 0);
+    if (f.ate < hojeTexto()) { chave = faturaAberta(id).chave; f = faturaSeguinte(cart, chave, 0); }
+    var hoje = hojeTexto();
+    var rasc = novoRascunho('saida', id, 'cartao');
+    // A data da compra cai dentro da fatura escolhida: hoje, se der.
+    rasc.data = hoje < f.de ? f.de : hoje > f.ate ? f.ate : hoje;
+    // Voltando, a tela do cartão abre na fatura onde a compra entrou.
+    rasc.depois = function () { mesDaFaturaNaTela[id] = chave; if (topoEh('aba')) voltarNavegacao(); };
+    porCima(function () { abrirTelaCartao(id); }, function () { abrirFolhaLancamento(null, rasc); });
+  }
+
   function faturasDoCartao(id) {
     var cart = achar(estado.contas, id);
     if (!cart) return [];
@@ -14070,15 +14228,7 @@
     var mapa = {};
 
     itens.forEach(function (l) {
-      var p = l.data.split('-');
-      var ano = Number(p[0]), mes = Number(p[1]) - 1, dia = Number(p[2]);
-      var fecha = diaValido(inteiro(cart.fechamento));
-      // Comprou depois do fechamento? Entra na fatura do mês seguinte.
-      if (fecha && dia > fecha) {
-        var d = new Date(ano, mes + 1, 1);
-        ano = d.getFullYear(); mes = d.getMonth();
-      }
-      var f = faturaDoCartao(cart, ano, mes);
+      var f = faturaDoLancamento(cart, l);
       if (!mapa[f.chave]) { f.itens = []; f.total = 0; f.pago = 0; mapa[f.chave] = f; }
       mapa[f.chave].itens.push(l);
       if (l.tipo === 'entrada') mapa[f.chave].pago += l.valor;
@@ -14167,7 +14317,25 @@
 
   // A fatura que interessa ver na lista: a deste mês, se já tem gasto; senão
   // a última que teve. Mostrar R$ 0,00 tendo fatura fechada em aberto confunde.
+  // A fatura que tem de ser paga primeiro (pedido de 03/12/2026): a mais
+  // velha que já fechou e não consta paga. Enquanto ela existir, é ela que
+  // aparece, não a aberta do mês seguinte: "sempre por ordem".
+  function faturaAPagar(id) {
+    var lista = situacaoDasFaturas(id).faturas.slice().sort(function (a, b) { return a.chave < b.chave ? -1 : a.chave > b.chave ? 1 : 0; });
+    for (var i = 0; i < lista.length; i++) {
+      var f = lista[i];
+      if ((f.situacao === 'vencida' || f.situacao === 'fechada') && f.resta > 100) return f;
+    }
+    return null;
+  }
+
   function faturaEmDestaque(id) {
+    var aPagar = faturaAPagar(id);
+    if (aPagar) {
+      aPagar.rotuloCurto = (aPagar.situacao === 'vencida' ? 'Venceu em ' : 'Vence em ') + dataBr(aPagar.vence || aPagar.ate);
+      aPagar.valorDestaque = aPagar.resta;
+      return aPagar;
+    }
     var aberta = faturaAberta(id);
     if (aberta.total || aberta.pago) {
       aberta.rotuloCurto = aberta.vence ? 'Vence em ' + dataBr(aberta.vence) : 'Fatura em aberto';
@@ -14200,13 +14368,21 @@
       cabeca.appendChild(txt);
       topo.appendChild(cabeca);
 
-      topo.appendChild(no('div', 'rotulo', 'Fatura em aberto'));
-      topo.appendChild(no('div', 'valorao num' + (aberta.total > 0 ? ' vermelho' : ''), emReais(aberta.total)));
+      // Primeiro a que tem de ser paga (fechada ou vencida, sem pagamento);
+      // só depois dela a aberta (pedido de 03/12/2026).
+      var aPagar = faturaAPagar(id);
+      var mostra = aPagar || aberta;
+      topo.appendChild(no('div', 'rotulo', aPagar ? (aPagar.situacao === 'vencida' ? 'Fatura vencida' : 'Fatura a pagar') + ' · ' + aPagar.rotulo : 'Fatura em aberto'));
+      var valorTopo = aPagar ? aPagar.resta : aberta.total;
+      topo.appendChild(no('div', 'valorao num' + (valorTopo > 0 ? ' vermelho' : ''), emReais(valorTopo)));
       var nota = [];
-      if (aberta.de) nota.push('de ' + dataBr(aberta.de) + ' a ' + dataBr(aberta.ate));
-      if (aberta.vence) nota.push('vence em ' + dataBr(aberta.vence));
-      if (aberta.pago) nota.push(emReais(aberta.pago) + ' já pago');
+      if (mostra.de) nota.push((aPagar ? 'compras de ' : 'de ') + dataBr(mostra.de) + ' a ' + dataBr(mostra.ate));
+      if (mostra.vence) nota.push((mostra.vence < hojeTexto() ? 'venceu em ' : 'vence em ') + dataBr(mostra.vence));
+      if (!aPagar && aberta.pago) nota.push(emReais(aberta.pago) + ' já pago');
       if (nota.length) topo.appendChild(no('div', 'linha-nota', nota.join(' · ')));
+      if (aPagar && aberta.chave !== aPagar.chave && aberta.total) {
+        topo.appendChild(no('div', 'linha-nota', 'Depois dela, a de ' + aberta.rotulo + ' (' + emReais(aberta.total) + ') ainda está aberta.'));
+      }
 
       // Quanto do limite está em uso: toda fatura que não consta paga, a
       // aberta, a fechada e a vencida, e as parcelas futuras já lançadas.
@@ -14243,6 +14419,11 @@
         setTimeout(function () { abrirFolhaConta(id); }, 240);
       }));
       topo.appendChild(acoesTopo);
+      // Gasto à mão neste cartão (pedido de 01/12/2026), já na fatura que
+      // está na tela. Salvando, volta para o cartão.
+      var gastoManual = botao('btn btn-ouro', '+ Gasto no cartão', function () { novoGastoNoCartao(id); });
+      gastoManual.style.marginTop = '10px';
+      topo.appendChild(gastoManual);
       folha.appendChild(topo);
 
       var todas = faturasDoCartao(id);
@@ -14331,18 +14512,23 @@
     faturas.forEach(function (f) { if (f.de && f.de > hoje && f.situacao !== 'paga') f.situacao = 'futura'; });
     var chaves = faturas.map(function (f) { return f.chave; });
     var escolhida = mesDaFaturaNaTela[id];
-    if (chaves.indexOf(escolhida) < 0) escolhida = aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
+    // Abre na fatura que tem de ser paga primeiro; sem nenhuma, na aberta.
+    var primeiraAPagar = faturaAPagar(id);
+    if (chaves.indexOf(escolhida) < 0) escolhida = primeiraAPagar && chaves.indexOf(primeiraAPagar.chave) >= 0 ? primeiraAPagar.chave
+      : aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 4, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 6, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
       'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
+      'As compras que vêm da fatura do banco (importada ou pelo "Lançar" das parcelas) ficam no dia do vencimento, no mês em que a fatura é paga. Compra lançada à mão fica na data dela.',
       'O pontinho do mês diz a situação: verde é paga, dourado é aberta ou futura, vermelho é vencida sem pagamento.',
-      'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor e no mesmo mês. Aí as compras contam nos gastos, no lugar do pagamento.',
+      'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor, no mês da fatura. Aí as compras contam nos gastos do mês do pagamento, no lugar dele, mesmo as que têm data do mês anterior.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
       'Paga é a que tem um pagamento do mesmo valor numa conta sua. Enquanto não está paga, ela ocupa o limite.',
       'Embaixo dos lançamentos de cada mês aparecem as parcelas que deviam cair naquela fatura e ainda não estão lançadas (a 8/9 de uma compra que estava na 7/9 no mês anterior). Toque em "Lançar" e escolha: só a desta fatura, ou esta e as próximas.',
-      'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.'] });
+      'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.',
+      'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).'] });
     topo.style.padding = '16px 16px 0';
     c.appendChild(topo);
     var faixa = no('div', 'meses-fatura');
@@ -14508,10 +14694,15 @@
     return lista.sort(function (a, b) { return b.l.valor - a.l.valor; });
   }
 
-  function dataDaFaturaSeguinte(cart, chave, k) {
+  function faturaSeguinte(cart, chave, k) {
     var p = chave.split('-');
     var d = new Date(+p[0], +p[1] - 1 + k, 1);
-    return faturaDoCartao(cart, d.getFullYear(), d.getMonth()).ate;
+    return faturaDoCartao(cart, d.getFullYear(), d.getMonth());
+  }
+  // A data em que entra a parcela k faturas depois: o vencimento (ou o
+  // fechamento, sem dia de vencimento), como a fatura do banco.
+  function dataDaFaturaSeguinte(cart, chave, k) {
+    return noVencimentoDaFatura(faturaSeguinte(cart, chave, k)).data;
   }
 
   function nomeDaCompra(l) {
@@ -14557,6 +14748,7 @@
           descricao: String(l.descricao).replace(x.pc.trecho, 'Parcela ' + n + '/' + x.pc.total).slice(0, 80),
           categoria: l.categoria, subcategoria: l.subcategoria || '',
           data: dataDaFaturaSeguinte(cart, x.chave, n - x.numero) || somaMeses(l.data, n - x.pc.atual),
+          fatura: faturaSeguinte(cart, x.chave, n - x.numero).vence ? faturaSeguinte(cart, x.chave, n - x.numero).chave : '',
           contaId: id, contaDestinoId: '', importacaoId: l.importacaoId || undefined, grupo: l.grupo,
           criadoEm: agora + i
         });
@@ -17168,19 +17360,31 @@
     var c = cartao('km-fora');
     // "Km rodados" (pedido de 01/12/2026): o cartão mostra o painel, o
     // Uber e o que sobra, não só o de fora.
-    c.appendChild(topoDeCartao('Km rodados · ' + titulo, null, null, null, { chave: 'uber.km', titulo: 'Km rodados', itens: [
+    c.appendChild(topoDeCartao('Km rodados · ' + titulo, null, null, null, { chave: 'uber.km', versao: 2, titulo: 'Km rodados', itens: [
       'Rodados no painel: a diferença entre duas leituras do painel lançadas nos abastecimentos (a primeira e a última do período, ou a última de antes do período).',
-      'No Uber: os km dos seus registros do Uber entre essas duas leituras, contando o dia da primeira leitura e o da última.',
+      'No Uber no mês: todos os km dos seus registros do Uber no período.',
+      'No Uber entre as leituras: só os do Uber entre as duas leituras do painel, contando o dia da primeira e o da última. É com eles que o app calcula o que ficou fora do Uber.',
       'Fora do Uber: o que o painel rodou além do Uber (mercado, farmácia, passeio), e a gasolina estimada desse uso, que já está dentro dos abastecimentos lançados.',
-      'Dias do Uber antes da primeira leitura do painel não entram: para contar, lance os km do painel num abastecimento de antes deles.'] }));
+      'Dias do Uber antes da primeira leitura do painel não entram na conta: o cartão diz quais ficaram de fora e em qual abastecimento lançar o km do painel para contar.'] }));
     if (!k.painel) {
       c.appendChild(no('div', 'linha-nota', k.leituras
         ? 'Lance os km do painel em mais um abastecimento para o app calcular quanto o carro rodou fora do Uber.'
         : 'Lance os km do painel nos abastecimentos: com duas leituras, o app separa os km do Uber dos km de uso pessoal e estima o gasto de gasolina.'));
       return c;
     }
+    // O Uber do mês inteiro e o que ficou fora da conta do painel (pedido
+    // de 01/12/2026: "os km do Uber somam bem mais"). A conta só pega os
+    // dias entre a primeira e a última leitura do painel.
+    var uberMes = 0, uberFora = 0, diasFora = {};
+    estado.uberRegistros.forEach(function (x) {
+      if ((x.tipo !== 'dia' && x.tipo !== 'corrida') || x.data < de || x.data > ate || !x.km) return;
+      uberMes += x.km;
+      if (x.data < k.inicio.data || x.data > k.fim.data) { uberFora += x.km; diasFora[x.data] = true; }
+    });
+    uberMes = Math.round(uberMes * 10) / 10; uberFora = Math.round(uberFora * 10) / 10;
+    c.appendChild(linhaDeCartaoFixa('No Uber no mês', decimalBr(uberMes) + ' km'));
     c.appendChild(linhaDeCartaoFixa('Rodados no painel', milharBr(k.painel) + ' km'));
-    c.appendChild(linhaDeCartaoFixa('No Uber', decimalBr(k.uber) + ' km'));
+    c.appendChild(linhaDeCartaoFixa('No Uber entre as leituras', decimalBr(k.uber) + ' km'));
     var lf = linhaDeCartaoFixa('Fora do Uber', decimalBr(k.fora) + ' km');
     lf.classList.add('total');
     c.appendChild(lf);
@@ -17195,6 +17399,18 @@
         ? 'Estimativa com média de ' + decimalBr(k.kmL, 1) + ' km/l (' + (k.origem === 'abastecimentos' ? 'pelos litros abastecidos' : 'a última que você digitou') +
           ') e litro a ' + emReais(k.preco) + '. Esse gasto já está dentro dos abastecimentos lançados.'
         : 'Para estimar o gasto, lance os litros nos abastecimentos.')));
+    if (uberFora > 0) {
+      var dias = Object.keys(diasFora).sort();
+      var semPainel = estado.uberRegistros.filter(function (x) {
+        return x.tipo === 'abastecimento' && !x.odometro && x.data >= de && x.data < k.inicio.data;
+      }).sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+      c.appendChild(no('div', 'linha-nota aviso-km-fora',
+        decimalBr(uberFora) + ' km do Uber (' + dias.map(function (d) { return dataCurta(d); }).join(', ') +
+        ') ficaram de fora: o painel só foi lançado a partir de ' + dataBr(k.inicio.data) + '. ' +
+        (semPainel.length
+          ? 'Lance o km do painel no abastecimento de ' + dataBr(semPainel[0].data) + ' (em Gastos) para a conta pegar esses dias.'
+          : 'Para contar esses dias, lance o km do painel num abastecimento de antes deles.')));
+    }
     return c;
   }
 
@@ -17243,10 +17459,16 @@
 
     var fechado = fechamentoDoDia(hoje);
     var n = numerosDoUber(hoje, hoje);
-    // Com a data (01/12/2026): sem nada lançado hoje, os quadros ficam em
-    // zero, e parecia que o resumo não mostrava nada. O mês está no
-    // histórico, embaixo.
-    corpo.appendChild(no('div', 'secao-rotulo', 'Hoje · ' + dataCurta(hoje)));
+    // Sem nada lançado hoje, os quadros ficavam em zero e o resumo parecia
+    // vazio (pedido de 01/12/2026). Aí eles mostram o mês escolhido lá em
+    // cima; com algo lançado hoje, mostram o dia.
+    var registrosHoje = estado.uberRegistros.some(function (x) { return x.data === hoje && x.tipo !== 'abastecimento'; });
+    var temHoje = registrosHoje || n.faturamento || n.despesas || n.km || n.ms;
+    if (!temHoje) {
+      var fMes = faixaDoMesAtivo();
+      n = numerosDoUber(fMes.de, fMes.ate);
+      corpo.appendChild(no('div', 'secao-rotulo', 'Resumo ' + emPeriodoEmp() + ' · nada lançado hoje (' + dataCurta(hoje) + ')'));
+    } else corpo.appendChild(no('div', 'secao-rotulo', 'Hoje · ' + dataCurta(hoje)));
     corpo.appendChild(gradeDeTiles([
       tile('Corridas', String(n.corridas), ''),
       tile('Distância', decimalBr(n.km) + ' km', ''),
@@ -17278,6 +17500,9 @@
     var corridas = estado.uberRegistros.filter(function (x) {
       return (x.tipo === 'corrida' || x.tipo === 'dia') && x.data === hoje;
     }).sort(ordemUber);
+    // Sem registro hoje, o cartão "Registros de hoje" só dizia que estava
+    // vazio: sai, e os dias do mês estão no histórico, logo abaixo.
+    if (!corridas.length && !temHoje) { if (j && !j.pausaDesde) ligarRelogio(); return; }
     var cl = cartao('liso');
     var topo = topoDeCartao('Registros de hoje', null);
     topo.style.padding = '16px 16px 0';
@@ -21300,6 +21525,8 @@
           estado.pagamentos.forEach(function (p) { if (p.clienteId === existente.id) marcarExcluido('pagamentos', p.id); });
           estado.parcelas.forEach(function (p) { if (p.clienteId === existente.id) marcarExcluido('parcelas', p.id); });
           marcarExcluido('clientes', existente.id);
+          // O link dele sai do servidor junto.
+          if (existente.link) apagarLinkClienteNoServidor(existente.link).catch(function () {});
           estado.servicos = estado.servicos.filter(function (s) { return s.clienteId !== existente.id; });
           estado.pagamentos = estado.pagamentos.filter(function (p) { return p.clienteId !== existente.id; });
           estado.parcelas = estado.parcelas.filter(function (p) { return p.clienteId !== existente.id; });
@@ -21387,6 +21614,302 @@
       if ((g.parcelaId === p.id || (p.pagamentoId && g.id === p.pagamentoId)) && g.data > ultima) ultima = g.data;
     });
     return ultima || p.vencimento;
+  }
+
+  // ---------- Link do cliente (pedido de 10/12/2026) ----------
+  //
+  // Uma área à parte, aberta por link, onde o cliente vê as datas e os
+  // pagamentos que já fez, e o que mais estiver ligado aqui. O que ele vê
+  // sai CIFRADO deste aparelho (AES-GCM 256, com o id do link como dado
+  // adicional): a chave vai só no link, depois do "#", que o navegador não
+  // manda para servidor nenhum. O servidor (tabela links_cliente,
+  // migração 26) guarda texto que não consegue ler, e só entrega uma linha
+  // pelo id, sem listar nada. Sobe só o que está ligado. Mexendo nos
+  // pagamentos, o link se atualiza sozinho.
+  var OPCOES_LINK_CLIENTE = [
+    { chave: 'nome', rotulo: 'Meu nome', detalhe: 'quem está mandando, no topo da página', padrao: true },
+    { chave: 'pagamentos', rotulo: 'Pagamentos recebidos', detalhe: 'a data e o valor de cada um', padrao: true },
+    { chave: 'pago', rotulo: 'Total já pago', detalhe: 'a soma do que ele já pagou', padrao: true },
+    { chave: 'falta', rotulo: 'Quanto falta pagar', detalhe: 'o total combinado e o que falta', padrao: false },
+    { chave: 'proximas', rotulo: 'Próximas parcelas', detalhe: 'as datas e os valores que ainda vão vencer', padrao: false },
+    { chave: 'registros', rotulo: 'O que foi contratado', detalhe: 'o nome e o valor de cada registro', padrao: false },
+    { chave: 'obs', rotulo: 'Observações dos pagamentos', detalhe: 'o texto que você escreveu em cada pagamento', padrao: false }
+  ];
+
+  function opcoesDoLink(cliente) {
+    var salvas = cliente.link && cliente.link.mostrar || cliente.mostrarAoCliente || {};
+    var m = {};
+    OPCOES_LINK_CLIENTE.forEach(function (o) { m[o.chave] = typeof salvas[o.chave] === 'boolean' ? salvas[o.chave] : o.padrao; });
+    return m;
+  }
+
+  function paraBase64Url(bytes) { return paraBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function deBase64Url(t) {
+    t = String(t).replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    return deBase64(t);
+  }
+
+  // O que o cliente vê: só o que está ligado entra.
+  function dadosDoLinkCliente(cliente, mostrar) {
+    var id = cliente.id;
+    var r = resumoCliente(id);
+    var d = { v: 1, cliente: cliente.nome, atualizado: hojeTexto() };
+    if (mostrar.nome) {
+      var de = String(estado.perfil.negocio || estado.perfil.nome || '').trim();
+      if (de) d.de = de;
+    }
+    if (mostrar.pago || mostrar.falta) {
+      d.resumo = {};
+      if (mostrar.falta) d.resumo.total = r.total;
+      if (mostrar.pago) d.resumo.pago = r.pago;
+      if (mostrar.falta) d.resumo.falta = Math.max(r.restante, 0);
+    }
+    if (mostrar.pagamentos) {
+      d.pagamentos = pagamentosDoCliente(id).map(function (p) {
+        var x = { data: p.data, valor: p.valor };
+        if (mostrar.obs && p.obs) x.obs = p.obs;
+        return x;
+      });
+    }
+    if (mostrar.proximas) {
+      var hoje = hojeTexto();
+      d.proximas = parcelasDoCliente(id).filter(function (p) { return !p.quitadaEm; }).map(function (p) {
+        return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
+      });
+    }
+    if (mostrar.registros) {
+      d.registros = servicosDoCliente(id).map(function (s) { return { nome: s.nome, data: s.data, valor: s.valor }; });
+    }
+    return d;
+  }
+
+  function enderecoDoLinkCliente(link) {
+    return new URL('cliente.html', location.href).href.split('#')[0] + '#' + link.id + '.' + link.chave;
+  }
+
+  // Cifra e manda. Devolve a promessa; sem conta na nuvem, recusa.
+  function publicarLinkCliente(cliente) {
+    if (!NUVEM.ligada || !sessaoNuvem || !sessaoNuvem.usuario) return Promise.reject(new Error('sem nuvem'));
+    var link = cliente.link;
+    var dados = dadosDoLinkCliente(cliente, opcoesDoLink(cliente));
+    var texto = JSON.stringify(dados);
+    return cripto.subtle.importKey('raw', deBase64Url(link.chave), { name: 'AES-GCM' }, false, ['encrypt'])
+      .then(function (chave) {
+        var iv = bytesAleatorios(12);
+        return cripto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(link.id) },
+          chave, new TextEncoder().encode(texto)).then(function (cif) {
+          var saida = new Uint8Array(12 + cif.byteLength);
+          saida.set(iv, 0); saida.set(new Uint8Array(cif), 12);
+          return 'link1:' + paraBase64(saida);
+        });
+      })
+      .then(function (cifrado) {
+        return comTokenValido().then(function () {
+          return pedirNuvem('/rest/v1/links_cliente?on_conflict=id', {
+            metodo: 'POST', corpo: { id: link.id, user_id: sessaoNuvem.usuario.id, dados: cifrado, atualizado_em: new Date().toISOString() },
+            cabecalhos: { 'Prefer': 'resolution=merge-duplicates,return=minimal' }
+          });
+        });
+      })
+      .then(function () { linkPublicado[link.id] = texto.replace(/"atualizado":"[^"]*"/, ''); });
+  }
+
+  // O que já subiu, por link, nesta sessão (sem a data): só manda de novo
+  // quando o que o cliente vê mudou.
+  var linkPublicado = {};
+  var relogioLinks = null;
+  function agendarLinksDeCliente() {
+    if (!NUVEM.ligada || !sessaoNuvem) return;
+    if (!estado.clientes.some(function (c) { return c.link; })) return;
+    clearTimeout(relogioLinks);
+    relogioLinks = setTimeout(function () {
+      estado.clientes.forEach(function (c) {
+        if (!c.link) return;
+        var agora = JSON.stringify(dadosDoLinkCliente(c, opcoesDoLink(c))).replace(/"atualizado":"[^"]*"/, '');
+        if (linkPublicado[c.link.id] === agora) return;
+        publicarLinkCliente(c).catch(function () { /* tenta de novo na próxima mexida */ });
+      });
+    }, 1500);
+  }
+
+  function apagarLinkClienteNoServidor(link) {
+    if (!link || !NUVEM.ligada || !sessaoNuvem) return Promise.resolve();
+    return comTokenValido().then(function () {
+      return pedirNuvem('/rest/v1/links_cliente?id=eq.' + encodeURIComponent(link.id), {
+        metodo: 'DELETE', cabecalhos: { 'Prefer': 'return=minimal' }
+      });
+    });
+  }
+
+  // O PDF do que já foi pago, com o que está ligado (pedido de 10/12/2026).
+  function pdfDoCliente(cliente, mostrar) {
+    var d = dadosDoLinkCliente(cliente, mostrar);
+    var f = PDF.folha();
+    var MARGEM = 44, direita = f.largura - MARGEM;
+    var OURO = [0.91, 0.70, 0.30], CINZA = [0.42, 0.42, 0.42], VERDE = [0.07, 0.47, 0.31];
+    f.retangulo(0, 0, f.largura, 92, [0.03, 0.03, 0.04]);
+    f.texto('FINANZ', MARGEM, 44, { tamanho: 19, negrito: true, cor: OURO });
+    f.texto('Pagamentos', MARGEM, 64, { tamanho: 9, cor: [0.72, 0.72, 0.72] });
+    f.texto(dataBr(d.atualizado), direita, 44, { tamanho: 13, negrito: true, alinhar: 'direita', cor: [1, 1, 1] });
+    var y = 128;
+    if (d.de) {
+      f.texto('DE', MARGEM, y, { tamanho: 7.5, negrito: true, cor: CINZA });
+      f.texto(d.de, MARGEM, y + 14, { tamanho: 11, negrito: true });
+      y += 34;
+    }
+    f.texto('CLIENTE', MARGEM, y, { tamanho: 7.5, negrito: true, cor: CINZA });
+    f.texto(d.cliente, MARGEM, y + 14, { tamanho: 11, negrito: true });
+    y += 40;
+    function precisa(altura) { if (y > f.altura - altura) { f.novaPagina(); y = 70; } }
+    function titulo(t) {
+      precisa(110);
+      f.retangulo(MARGEM, y - 12, direita - MARGEM, 22, [0.94, 0.94, 0.94]);
+      f.texto(t, MARGEM + 8, y + 3, { tamanho: 8, negrito: true, cor: CINZA });
+      y += 26;
+    }
+    function linha(esq, sub, valor, cor) {
+      precisa(90);
+      f.texto(esq, MARGEM + 8, y, { tamanho: 10 });
+      if (valor) f.texto(valor, direita - 8, y, { tamanho: 10, negrito: true, alinhar: 'direita', cor: cor });
+      y += 13;
+      if (sub) f.quebrar(sub, 8.5, false, direita - MARGEM - 120).forEach(function (l) { f.texto(l, MARGEM + 8, y, { tamanho: 8.5, cor: CINZA }); y += 11; });
+      f.linha(MARGEM, y - 4, direita, y - 4, 0.4, [0.86, 0.86, 0.86]);
+      y += 8;
+    }
+    if (d.resumo) {
+      titulo('RESUMO');
+      if (d.resumo.total != null) linha('Total combinado', '', emReais(d.resumo.total));
+      if (d.resumo.pago != null) linha('Já pago', '', emReais(d.resumo.pago), VERDE);
+      if (d.resumo.falta != null) linha('Falta pagar', '', emReais(d.resumo.falta));
+      y += 8;
+    }
+    if (d.pagamentos) {
+      titulo('PAGAMENTOS RECEBIDOS');
+      if (!d.pagamentos.length) linha('Nenhum pagamento ainda.', '', '');
+      d.pagamentos.forEach(function (p) { linha(dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      y += 8;
+    }
+    if (d.proximas) {
+      titulo('PRÓXIMAS PARCELAS');
+      if (!d.proximas.length) linha('Nenhuma parcela em aberto.', '', '');
+      d.proximas.forEach(function (p) { linha(dataBr(p.vencimento), 'Parcela ' + p.numero + ' de ' + p.total + (p.atrasada ? ' · em atraso' : ''), emReais(p.valor)); });
+      y += 8;
+    }
+    if (d.registros) {
+      titulo('O QUE FOI CONTRATADO');
+      if (!d.registros.length) linha('Nada registrado.', '', '');
+      d.registros.forEach(function (s) { linha(s.nome, dataBr(s.data), emReais(s.valor)); });
+    }
+    return f.bytes();
+  }
+
+  function nomeDoPdfDoCliente(cliente) {
+    return ('Pagamentos ' + cliente.nome + ' ' + hojeTexto()).replace(/[^\wÀ-ú .-]/g, '').trim() + '.pdf';
+  }
+
+  function enviarPdfDoCliente(cliente, mostrar) {
+    var arquivo;
+    try { arquivo = new File([pdfDoCliente(cliente, mostrar)], nomeDoPdfDoCliente(cliente), { type: 'application/pdf' }); } catch (e) {
+      avisarCaixa('Não consegui gerar o PDF', String(e && e.message || e), function () {});
+      return;
+    }
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+      navigator.share({ files: [arquivo], title: 'Pagamentos ' + cliente.nome }).catch(function () {});
+      return;
+    }
+    baixarArquivo(arquivo.name, pdfDoCliente(cliente, mostrar), 'application/pdf');
+    avisar('PDF salvo. Procure em Downloads.');
+  }
+
+  function linhaComChave(rotulo, detalhe, ligado, aoMudar) {
+    var b = botao('linha linha-chave', null, function () {
+      ligado = !ligado;
+      b.setAttribute('aria-checked', ligado ? 'true' : 'false');
+      aoMudar(ligado);
+    });
+    b.setAttribute('role', 'switch');
+    b.setAttribute('aria-checked', ligado ? 'true' : 'false');
+    juntar(b, juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', rotulo), no('div', 'linha-sub', detalhe)),
+      no('span', 'chave-visual'));
+    return b;
+  }
+
+  function abrirLinkDoCliente(id) {
+    var cliente = achar(estado.clientes, id);
+    if (!cliente) return;
+    var mostrar = opcoesDoLink(cliente);
+    abrirFolha('Para o cliente', function (folha) {
+      folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
+      var cOp = cartao('liso cartao-link-cliente');
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', titulo: 'Link e PDF para o cliente', itens: [
+        'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
+        'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
+        'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
+        '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
+        'O PDF usa as mesmas escolhas e não precisa de internet.'] });
+      topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
+      cOp.appendChild(topo);
+      OPCOES_LINK_CLIENTE.forEach(function (o) {
+        cOp.appendChild(linhaComChave(o.rotulo, o.detalhe, mostrar[o.chave], function (v) {
+          mostrar[o.chave] = v;
+          if (cliente.link) cliente.link.mostrar = mostrar;
+          else cliente.mostrarAoCliente = mostrar;
+          salvar();
+        }));
+      });
+      folha.appendChild(cOp);
+
+      var acoes = no('div', 'acoes');
+      if (cliente.link) {
+        var url = enderecoDoLinkCliente(cliente.link);
+        var caixaLink = no('div', 'link-cliente-endereco', url);
+        folha.appendChild(caixaLink);
+        acoes.appendChild(botao('btn btn-ouro', 'Copiar o link', function () {
+          (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject())
+            .then(function () { avisar('Link copiado.'); }, function () { avisar('Segure o link acima para copiar.'); });
+        }));
+        if (whatsappDoCliente(cliente).length) {
+          acoes.appendChild(botao('btn btn-fantasma', 'Mandar pelo WhatsApp', function () {
+            abrirWhatsapp(cliente, 'Olá! Aqui você acompanha os seus pagamentos: ' + url);
+          }));
+        }
+      } else {
+        acoes.appendChild(botao('btn btn-ouro', 'Criar o link', function () {
+          if (!NUVEM.ligada || !sessaoNuvem) {
+            avisarCaixa('Precisa da conta na nuvem', 'O link fica num servidor para o cliente abrir de qualquer lugar. Entre na sua conta e tente de novo. O PDF funciona sem isso.', function () {});
+            return;
+          }
+          var link = { id: paraBase64Url(bytesAleatorios(16)), chave: paraBase64Url(bytesAleatorios(32)), mostrar: mostrar };
+          cliente.link = link;
+          delete cliente.mostrarAoCliente;
+          publicarLinkCliente(cliente).then(function () {
+            salvar();
+            avisar('Link criado.');
+            abrirLinkDoCliente(id);
+          }, function () {
+            delete cliente.link;
+            avisarCaixa('Não consegui criar o link', 'Confira a internet e tente de novo.', function () {});
+          });
+        }));
+      }
+      acoes.appendChild(botao('btn btn-fantasma', 'Gerar PDF', function () { enviarPdfDoCliente(cliente, mostrar); }));
+      if (cliente.link) {
+        acoes.appendChild(botao('btn btn-perigo', 'Desligar o link', function () {
+          perguntar({ titulo: 'Desligar o link?', texto: cliente.nome + ' não vai mais conseguir abrir. Criando de novo, sai um link novo.', ok: 'Desligar', tom: 'perigo' }, function () {
+            var link = cliente.link;
+            apagarLinkClienteNoServidor(link).then(function () {
+              delete cliente.link;
+              cliente.mostrarAoCliente = mostrar;
+              salvar();
+              avisar('Link desligado.');
+              abrirLinkDoCliente(id);
+            }, function () { avisarCaixa('Não consegui desligar', 'Confira a internet e tente de novo.', function () {}); });
+          });
+        }));
+      }
+      folha.appendChild(acoes);
+    });
   }
 
   function abrirFichaCliente(id) {
@@ -21477,6 +22000,12 @@
           'Próximo pagamento previsto para ' + dataBr(proximaData) + '.'));
       }
       if (cliente.obs) cResumo.appendChild(no('div', 'linha-nota', cliente.obs));
+      // Link e PDF para o cliente (10/12/2026).
+      var paraCliente = botao('btn btn-fantasma btn-para-cliente', cliente.link ? 'Link e PDF para o cliente · link ligado' : 'Link e PDF para o cliente', function () {
+        porCima(function () { montarFichaCliente(id); }, function () { abrirLinkDoCliente(id); });
+      });
+      paraCliente.style.marginTop = '12px';
+      cResumo.appendChild(paraCliente);
       folha.appendChild(cResumo);
 
       var abas = no('div', 'aba-cliente');
@@ -26793,8 +27322,21 @@
     var texto = juntar(no('div', 'linha-texto'),
       no('div', 'linha-titulo', l.descricao || (l.tipo === 'transferencia' ? 'Transferência' : l.categoria)),
       no('div', 'linha-sub', sub));
+    // Compra no cartão: diz quando conta (01/12/2026). A da fatura ainda
+    // não paga conta quando o pagamento aparecer; a da fatura paga em
+    // outro mês conta no mês do pagamento.
+    var ligC = l.tipo === 'saida' ? ligacoesDeFatura() : null;
+    var textoFora = 'não conta como despesa';
+    if (ligC && ligC.cartoes[l.contaId] && !ligC.pagamentos[l.id]) {
+      var fC = ligC.itens[l.id];
+      if (!fC) textoFora = 'conta quando a fatura for paga';
+      else if (fC.pagamento && String(fC.pagamento.data).slice(0, 7) !== String(l.data).slice(0, 7)) {
+        foraDaDespesa = true;
+        textoFora = 'conta em ' + MESES[+String(fC.pagamento.data).slice(5, 7) - 1] + ', com o pagamento';
+      }
+    }
     if (foraDaDespesa) {
-      var marca = no('span', 'etiqueta fora', 'não conta como despesa');
+      var marca = no('span', 'etiqueta fora', textoFora);
       marca.style.marginTop = '5px';
       texto.appendChild(marca);
     }
@@ -30579,6 +31121,7 @@
     // Transferência com um lado apagado volta a ser receita/despesa (pedido
     // de 30/11/2026). Achou alguma? Guarda, para não depender de outra mexida.
     if (soltarPernasOrfas()) { comMotivo('transferência sem o outro lado voltou a ser receita ou despesa'); salvar(); }
+    if (levarFaturasParaOVencimento()) { cacheLigacoes = null; comMotivo('compras da fatura do cartão passaram para o dia do vencimento'); salvar(); }
     tirarSaldosDaExportacao();
     limparCacheDeFatura();
     cacheRadar = {};
@@ -31393,6 +31936,9 @@
 
       // ---- cartão e fatura ----
       var campoConta, campoDestino = null, campoData, notaFatura = null, rotuloFatura = null;
+      // A fatura gravada no lançamento (a que veio da fatura do banco fica
+      // com a data do vencimento): é ela que vale, não a da data.
+      var faturaFixa = existente && existente.fatura ? existente.fatura : '';
       if (noCartao) {
         var cartoes = estado.contas.filter(ehCartao).map(function (c) { return { valor: c.id, rotulo: c.nome }; });
         campoConta = entradaSelecao(cartoes, dados.contaId, 'Qual cartão?');
@@ -31400,7 +31946,8 @@
         forma.appendChild(campo('Cartão de crédito', campoConta));
 
         campoData = entradaData(dados.data);
-        campoData.addEventListener('change', function () { pintarFatura(); pintarPrevia(); });
+        // Data mexida à mão: a fatura volta a ser a da data da compra.
+        campoData.addEventListener('change', function () { faturaFixa = ''; pintarFatura(); pintarPrevia(); });
 
         // A fatura anda de mês em mês levando a data da compra junto: é a
         // data que decide a fatura, então as duas nunca se desencontram.
@@ -31420,6 +31967,14 @@
 
       function andarFatura(passo) {
         if (!ehData(campoData.value)) campoData.value = hojeTexto();
+        if (faturaFixa) {
+          var cartF = achar(estado.contas, campoConta.value);
+          var fN = faturaSeguinte(cartF, faturaFixa, passo);
+          faturaFixa = fN.chave;
+          campoData.value = noVencimentoDaFatura(fN).data;
+          pintarFatura(); pintarPrevia();
+          return;
+        }
         campoData.value = somarPeriodo(campoData.value, 'mensal', passo);
         pintarFatura();
         pintarPrevia();
@@ -31429,7 +31984,7 @@
         if (!noCartao) return;
         var cart = achar(estado.contas, campoConta.value);
         if (!cart || !ehData(campoData.value)) { rotuloFatura.textContent = '—'; notaFatura.textContent = ''; return; }
-        var f = faturaDaCompra(cart, campoData.value);
+        var f = faturaFixa ? faturaSeguinte(cart, faturaFixa, 0) : faturaDaCompra(cart, campoData.value);
         rotuloFatura.textContent = f.rotulo.charAt(0).toUpperCase() + f.rotulo.slice(1);
         notaFatura.textContent = !diaValido(inteiro(cart.fechamento))
           ? 'Este cartão ainda não tem dia de fechamento: a fatura segue o mês da compra. Dá para acertar em Editar cartão.'
@@ -31665,6 +32220,7 @@
           if (existente && existente.parTransferencia) r.parTransferencia = existente.parTransferencia;
           if (existente && existente.dataDestino) r.dataDestino = existente.dataDestino;
           if (existente && existente.importacaoId) r.importacaoId = existente.importacaoId;
+          if (noCartao && faturaFixa && lista.length === 1) r.fatura = faturaFixa;
           return r;
         });
 
@@ -31685,6 +32241,9 @@
           mesAtivo = { ano: p.ano, mes: p.mes };
           fecharFolha();
           desenhar();
+          // Quem abriu a despesa pode querer voltar para onde estava (o
+          // "+ Gasto no cartão" volta para a tela do cartão).
+          if (dados.depois) setTimeout(dados.depois, 260);
           avisar(outros && outros.length ? (outros.length + 1) + ' lançamentos atualizados.'
             : existente ? 'Lançamento atualizado.'
             : registros.length > 1 ? registros.length + ' lançamentos salvos.' : 'Lançamento salvo.');
@@ -35351,7 +35910,7 @@
         var centavos = parseInt(inteiro, 10) * 100 + parseInt(m[4], 10);
         if (!isFinite(centavos)) continue;
         var negativo = m[1] === '-' || m[2] === '-';
-        achados.push({ valor: centavos, negativo: negativo, ini: m.index, fim: m.index + m[0].length });
+        achados.push({ valor: centavos, negativo: negativo, positivo: m[1] === '+' && !negativo, ini: m.index, fim: m.index + m[0].length });
       }
       return achados;
     }
@@ -35561,6 +36120,12 @@
         if (it.descricaoCheia) it.descricao = it.descricaoCheia.slice(0, 80);
         if (PAGAMENTO_NA_FATURA.test(semAcento(it.descricaoCheia || it.descricao))) { it.credito = true; it.pagamentoDeFatura = true; }
         if (ehInter && PAGAMENTO_NA_FATURA_INTER.test(semAcento(it.descricaoCheia || it.descricao))) { it.credito = true; it.pagamentoDeFatura = true; }
+        // Fatura do Inter (01/12/2026): o crédito vem com "+" na frente do
+        // valor ("+ R$ 299,91", o estorno de uma compra). Era lido como
+        // gasto e somava duas vezes. Só no Inter.
+        if (ehInter && it.maisNoTexto) it.credito = true;
+        // O "-" do beneficiário vazio grudava no fim da descrição.
+        if (ehInter) it.descricao = it.descricao.replace(/\s*-\s*$/, '');
         if (it.credito || !it.negativoNoTexto) {
           it.tipo = it.credito ? 'entrada' : 'saida';
           var d = categoriaDe(it.descricao, it.tipo);
@@ -35736,6 +36301,7 @@
           categoria: achada.categoria, subcategoria: achada.subcategoria,
           descricaoCheia: textoCheio,
           negativoNoTexto: v.negativo || (marca && marca[1] === 'D'),
+          maisNoTexto: !!v.positivo,
           credito: CREDITO_NA_FATURA.test(semAcento(textoCheio))
         };
         itens.push(novoItem);
@@ -36801,8 +37367,18 @@
     // foi importado está guardado com ela.
     var naFatura = item.dataFatura && item.dataFatura !== item.data
       ? { valor: item.valor, tipo: item.tipo, data: item.dataFatura } : null;
+    // A mesma parcela já lançada nesta fatura (pelo "Lançar" das parcelas
+    // ou à mão), com centavos de diferença (01/12/2026: a 2/6 lançada com
+    // R$ 460,72, o valor da 1/6, e a fatura trouxe R$ 460,69).
+    var mp = REGEX_PARCELA.exec(item.descricao || '');
+    var baseItem = mp ? nomeSemParcela(item.descricao) : '';
     estado.lancamentos.some(function (l) {
       var m = porQueJaTem(l, item, contaId) || (naFatura && porQueJaTem(l, naFatura, contaId));
+      if (!m && mp && naFatura && l.contaId === contaId && l.tipo === item.tipo && Math.abs(l.valor - item.valor) <= 100 &&
+          l.data === naFatura.data) {
+        var ml = REGEX_PARCELA.exec(l.descricao || '');
+        if (ml && +ml[1] === +mp[1] && +ml[2] === +mp[2] && nomeSemParcela(l.descricao) === baseItem) { m = 'parcela já lançada'; item.jaLancadoId = l.id; }
+      }
       if (m) { motivo = m; return true; }
       return false;
     });
@@ -37106,7 +37682,12 @@
     // O de verdade nasce ao importar.
     var provisoria = dados.fatura && dados.banco && contaId === '__nova__' ? novaContaDoBanco(dados, true) : null;
     // Fatura: tudo entra na fatura do vencimento impresso nela.
-    var carimbo = dados.fatura ? dataNaFatura(achar(estado.contas, contaId) || provisoria, dados.vencimento) : '';
+    var cartaoDoCarimbo = achar(estado.contas, contaId) || provisoria;
+    var faturaDoCarimbo = dados.fatura ? faturaDoVencimento(cartaoDoCarimbo, dados.vencimento) : null;
+    // A data em que os itens entram: o vencimento da fatura (01/12/2026);
+    // sem ele, o fechamento, como antes.
+    var carimbo = !dados.fatura ? '' : faturaDoCarimbo ? noVencimentoDaFatura(faturaDoCarimbo).data
+      : dataNaFatura(cartaoDoCarimbo, dados.vencimento);
     itens.forEach(function (it) {
       it.dataFatura = carimbo;
       if (it.repetido === undefined || it.contaConferida !== contaId || it.carimboConferido !== carimbo) {
@@ -37173,11 +37754,8 @@
         });
         forma.appendChild(campo('Vencimento da fatura', venc));
         var cartaoDaFatura = achar(estado.contas, contaId) || provisoria;
-        var fDestino = null;
-        if (carimbo && cartaoDaFatura) {
-          var pc = carimbo.split('-');
-          fDestino = faturaDoCartao(cartaoDaFatura, +pc[0], +pc[1] - 1);
-        }
+        var fDestino = faturaDoCarimbo;
+        if (!fDestino && carimbo && cartaoDaFatura) fDestino = faturaDaCompra(cartaoDaFatura, carimbo);
         var notaVenc = no('p', 'ajuda');
         notaVenc.style.marginTop = '-6px';
         notaVenc.textContent = provisoria
@@ -37355,7 +37933,18 @@
         // Compra parcelada na fatura (pedido de 19/11/2026): "Parcela 4/6"
         // quer dizer que faltam a 5/6 e a 6/6. Pergunto em cada uma; só
         // lança as próximas quem tocar aqui.
-        var pc = dados.fatura && !it.repetido ? parcelaDoTexto(it.descricao) : null;
+        var pc = dados.fatura && !it.repetido && it.tipo !== 'entrada' ? parcelaDoTexto(it.descricao) : null;
+        // A fatura já traz as próximas parcelas desta compra (o banco
+        // antecipou todas, 01/12/2026): não oferece lançar de novo.
+        if (pc) {
+          var baseIt = nomeSemParcela(it.descricao);
+          var jaVem = itens.some(function (o) {
+            if (o === it || o.tipo !== it.tipo) return false;
+            var mo = REGEX_PARCELA.exec(o.descricao || '');
+            return !!mo && +mo[2] === pc.total && +mo[1] > pc.atual && nomeSemParcela(o.descricao) === baseIt;
+          });
+          if (jaVem) pc = null;
+        }
         if (pc) {
           var faixaPc = pc.atual + 1 === pc.total ? pc.total + '/' + pc.total
             : (pc.atual + 1) + '/' + pc.total + ' a ' + pc.total + '/' + pc.total;
@@ -37515,16 +38104,29 @@
       ok: 'Sim, pode lançar'
     }, function () {
       if (contaNova) { estado.contas.push(contaNova); dados.contaId = contaNova.id; }
+      // A parcela já lançada com centavos de diferença fica com o valor da
+      // fatura do banco (03/12/2026: R$ 460,72 virou R$ 460,69, e a fatura
+      // bateu com a do banco).
+      dados.itens.forEach(function (it) {
+        if (it.motivoRepetido !== 'parcela já lançada' || !it.jaLancadoId) return;
+        var lj = achar(estado.lancamentos, it.jaLancadoId);
+        if (lj && lj.valor !== it.valor) lj.valor = it.valor;
+      });
       var agora = Date.now();
       var importacaoId = novoId();
       // Fatura: todos na fatura do vencimento. Sem vencimento nem cartão
       // configurado, o mais recente ainda junta tudo num mês só.
-      var dataFatura = '';
-      if (dados.fatura) {
-        dataFatura = dataNaFatura(achar(estado.contas, contaId), dados.vencimento);
+      var dataFatura = '', faturaGravada = '';
+      var cartaoDaFatura = dados.fatura ? achar(estado.contas, contaId) : null;
+      // A fatura do banco entra no dia do vencimento, com a fatura gravada
+      // (01/12/2026): a fatura que vence em dezembro aparece em dezembro, e
+      // é em dezembro que o pagamento dela vai estar.
+      var faturaDestino = dados.fatura && cartaoDaFatura ? faturaDoVencimento(cartaoDaFatura, dados.vencimento) : null;
+      if (faturaDestino) { var nv = noVencimentoDaFatura(faturaDestino); dataFatura = nv.data; faturaGravada = nv.fatura; }
+      else if (dados.fatura) {
+        dataFatura = dataNaFatura(cartaoDaFatura, dados.vencimento);
         if (!dataFatura) escolhidos.forEach(function (it) { if (it.data > dataFatura) dataFatura = it.data; });
       }
-      var cartaoDaFatura = dados.fatura ? achar(estado.contas, contaId) : null;
       escolhidos.forEach(function (it, i) {
         var reg = {
           id: novoId(), tipo: it.tipo, valor: it.valor,
@@ -37534,6 +38136,7 @@
           importacaoId: importacaoId,
           criadoEm: agora + i
         };
+        if (faturaGravada) reg.fatura = faturaGravada;
         estado.lancamentos.push(reg);
         // As próximas parcelas, cada uma na fatura do mês dela. Com a data
         // da fatura certa, quando aquela fatura for importada a parcela
@@ -37542,17 +38145,21 @@
         if (!pc) return;
         reg.grupo = novoId();
         for (var k = 1; k <= pc.total - pc.atual; k++) {
-          var dataK = dados.vencimento && cartaoDaFatura
+          var faturaK = faturaDestino ? faturaSeguinte(cartaoDaFatura, faturaDestino.chave, k) : null;
+          var nvK = faturaK ? noVencimentoDaFatura(faturaK) : null;
+          var dataK = nvK ? nvK.data : dados.vencimento && cartaoDaFatura
             ? dataNaFatura(cartaoDaFatura, somaMeses(dados.vencimento, k)) : '';
           if (!dataK) dataK = somaMeses(reg.data, k);
-          estado.lancamentos.push({
+          var parcK = {
             id: novoId(), tipo: it.tipo, valor: it.valor,
             descricao: it.descricao.replace(pc.trecho, 'Parcela ' + (pc.atual + k) + '/' + pc.total).slice(0, 80),
             categoria: it.categoria, subcategoria: it.subcategoria || '',
             data: dataK, contaId: contaId, contaDestinoId: '',
             importacaoId: importacaoId, grupo: reg.grupo,
             criadoEm: agora + escolhidos.length + i * 80 + k
-          });
+          };
+          if (nvK && nvK.fatura) parcK.fatura = nvK.fatura;
+          estado.lancamentos.push(parcK);
         }
       });
 
