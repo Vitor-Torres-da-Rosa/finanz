@@ -94,15 +94,23 @@ try {
   await db.query("update public.atividade set visto_em = now() - interval '10 days' where user_id = $1", [idComum]);
   const ativos = Number((await db.query("select count(*) from auth.users u left join public.atividade a on a.user_id = u.id where u.deleted_at is null and coalesce(a.contar, true) and greatest(a.visto_em, u.last_sign_in_at) >= now() - interval '7 days'")).rows[0].count);
   const semContar = Number((await db.query('select count(*) from public.atividade where contar = false')).rows[0].count);
+  const agora = Number((await db.query("select count(*) from auth.users u join public.atividade a on a.user_id = u.id where u.deleted_at is null and a.contar and a.visto_em >= now() - interval '5 minutes'")).rows[0].count);
   await staff.click('#telaMais .botao-staff');
   await staff.waitForFunction(() => /Cadastrados/.test((document.querySelector('#folha .staff-corpo') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
   const tiles = await staff.evaluate(() => Object.fromEntries([...document.querySelectorAll('#folha .tile')].map(t =>
     [t.querySelector('.tile-rotulo').textContent.trim(), t.querySelector('.tile-valor').textContent.trim()])));
   conferir('6. o Staff mostra cadastrados e ativos (7 dias) iguais ao banco',
     tiles['Cadastrados'] === String(total) && tiles['Ativos (7 dias)'] === String(ativos), JSON.stringify(tiles));
+  conferir('6b. "Ativos agora" conta só quem está com o app aberto nos últimos 5 minutos', tiles['Ativos agora'] === String(agora) && agora >= 1 && agora < total, tiles['Ativos agora'] + ' (banco ' + agora + ' de ' + total + ')');
   conferir('7. quem desligou não conta como ativo e aparece só no número', ativos < total && tiles['Pediram para não contar'] === String(semContar) && semContar >= 1, ativos + ' de ' + total + ', sem contar ' + semContar);
   conferir('8. o "i" do Staff explica o que é ativo', await staff.locator('#folha [data-dica^="staff.usuarios"]').count() === 1);
   await staff.screenshot({ path: dir + '/z204-staff.png' });
+  // o servidor aceita o aviso de "estou aqui" a cada 90 segundos (antes, 10 minutos)
+  const idStaff = (await db.query('select id from auth.users where email = $1', [emailStaff])).rows[0].id;
+  await db.query("update public.atividade set visto_em = now() - interval '3 minutes' where user_id = $1", [idStaff]);
+  await rpc(staff, 'marcar_atividade');
+  const avisou = (await db.query('select visto_em from public.atividade where user_id = $1', [idStaff])).rows[0];
+  conferir('6c. o app aberto pode avisar de novo depois de 2 minutos', !!avisou.visto_em && Date.now() - new Date(avisou.visto_em).getTime() < 60 * 1000, avisou.visto_em);
   for (let i = 0; i < 4 && await staff.locator('#folha.aberta').count(); i++) { await staff.goBack(); await staff.waitForTimeout(600); }
   conferir('10. "Versões guardadas" não fica mais solta em Mais', await staff.locator('#telaMais .linha:has-text("Versões guardadas")').count() === 0);
   await staff.click('#telaMais .botao-proteja'); await staff.waitForTimeout(900);

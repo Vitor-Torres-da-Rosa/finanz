@@ -928,7 +928,7 @@ begin
     on conflict (user_id) do update
        set visto_em = excluded.visto_em
      where public.atividade.contar
-       and (public.atividade.visto_em is null or public.atividade.visto_em < now() - interval '10 minutes');
+       and (public.atividade.visto_em is null or public.atividade.visto_em < now() - interval '90 seconds');
   end if;
   select contar into ligada from public.atividade where user_id = auth.uid();
   return jsonb_build_object('staff', public.sou_staff(), 'contar', coalesce(ligada, true));
@@ -938,7 +938,8 @@ revoke all on function public.marcar_atividade(boolean) from public;
 grant execute on function public.marcar_atividade(boolean) to authenticated;
 
 -- Quem desligou não entra nos ativos (nem pelo login) e aparece só como
--- um número: quantas contas pediram para não contar.
+-- um número: quantas contas pediram para não contar. "Agora" (migracao-27):
+-- o app aberto avisa a cada 2 minutos; conta quem avisou nos últimos 5.
 create or replace function public.staff_resumo()
 returns jsonb
 language plpgsql
@@ -955,6 +956,7 @@ begin
   select jsonb_build_object(
     'cadastrados', count(*),
     'confirmados', count(*) filter (where u.email_confirmed_at is not null),
+    'ativos_agora', count(*) filter (where coalesce(a.contar, true) and a.visto_em >= now() - interval '5 minutes'),
     'ativos_1',    count(*) filter (where coalesce(a.contar, true) and greatest(a.visto_em, u.last_sign_in_at) >= now() - interval '1 day'),
     'ativos_7',    count(*) filter (where coalesce(a.contar, true) and greatest(a.visto_em, u.last_sign_in_at) >= now() - interval '7 days'),
     'ativos_30',   count(*) filter (where coalesce(a.contar, true) and greatest(a.visto_em, u.last_sign_in_at) >= now() - interval '30 days'),
