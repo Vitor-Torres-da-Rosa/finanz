@@ -283,6 +283,35 @@
   .linha-chave[aria-checked="true"] .chave-visual { background: var(--ouro); }
   .linha-chave[aria-checked="true"] .chave-visual::after { transform: translateX(18px); background: #1a1611; }
   .link-cliente-endereco { margin: 14px 0 0; padding: 12px; border: 1px dashed var(--borda); border-radius: 12px; font-size: 12.5px; color: var(--suave); overflow-wrap: anywhere; user-select: all; }
+  .dica-no-campo { margin-left: 8px; vertical-align: middle; transform: scale(.85); }
+  .noticia-titulo { font-size: 19px; line-height: 1.3; margin: 6px 0 14px; }
+  .noticia-item { margin: 0 0 12px; line-height: 1.5; }
+  .noticia-item:last-child { margin-bottom: 0; }
+  .noticia-fonte { color: var(--ouro); text-decoration: none; font-size: 14px; }
+  .cartao-noticias .linha-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .renda-do-final { margin-top: 10px; }
+  .cartao-tempo .cartao-titulo { color: var(--ouro); }
+  .tempo-frase { margin: 12px 0 8px; color: var(--suave); font-size: 14px; line-height: 1.45; }
+  .tempo-barras { display: grid; gap: 8px; }
+  .tempo-bloco { margin-top: 10px; }
+  .tempo-inicial { font-weight: 700; margin-bottom: 6px; }
+  .tempo-barra-linha { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 10px; }
+  .tempo-anos { font-size: 13px; color: var(--suave); }
+  .tempo-barra { height: 14px; border-radius: 999px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .tempo-barra-cheia { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #b8862e, var(--ouro)); }
+  .tempo-valor { font-weight: 700; font-size: 15px; }
+  .tempo-destaque { margin: 10px 0 0; font-weight: 600; line-height: 1.45; }
+  .tempo-escada, .tempo-pouco { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tempo-pouco .tempo-degrau b { font-size: 15px; }
+  .tempo-degrau { background: rgba(233,180,76,.08); border: 1px solid rgba(233,180,76,.22); border-radius: 12px; padding: 8px; text-align: center; }
+  .tempo-degrau b { display: block; color: var(--ouro); font-size: 18px; }
+  .tempo-degrau span { font-size: 12px; color: var(--suave); }
+  .tempo-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tempo-pessoa { background: rgba(255,255,255,.03); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .tempo-pessoa span { font-size: 12.5px; color: var(--suave); line-height: 1.4; }
+  .tempo-pessoa small { color: var(--fraco); font-size: 11.5px; }
+  .tempo-fecho { margin: 14px 0 0; text-align: center; font-weight: 700; color: var(--ouro); }
+  .custo-de-esperar { color: var(--ouro); margin-top: 8px; }
   .vence-cartao { color: var(--ouro); font-weight: 600; white-space: normal; overflow: visible; }
   .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
@@ -2946,7 +2975,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.128.0';
+  var VERSAO = '5.129.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2955,6 +2984,15 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.129.0',
+      data: '2026-12-11',
+      itens: [
+        { r: "Investir: lembrete \"O tempo é o bem mais precioso\", com exemplos de quanto o tempo multiplica o dinheiro.", d: "cartaoTempoPrecioso, logo depois da renda fixa de hoje: R$ 5 mil e R$ 10 mil investidos uma vez a 12% ao ano em 10, 20 e 30 anos (barras), \"cada real vira 30\" e os últimos 10 anos rendendo mais que os 20 primeiros; a escada de quando o dinheiro dobra (2×, 4×… 64×, a cada 6,1 anos a 12%); R$ 100 por mês para quem nunca investiu; Ana (começa 10 anos antes, põe R$ 60 mil) contra Bruno (põe R$ 180 mil). Tudo calculado no app. Botão \"Simular com o meu dinheiro\". O \"i\" (invest.tempo) explica as premissas." },
+        { r: "Simulador de juros: prazo em dias, IOF antes de 30 dias, os 5% das LCI e LCA de 2027, \"i\" nas opções e quanto o valor final rende por mês e por ano.", d: "Prazo em anos, meses ou dias (simularJurosDias: rende dia a dia com (1 + taxa do ano)^(1/365) − 1, aporte a cada 30 dias). Imposto: sem imposto, CDB e Tesouro (IR regressivo pelo prazo) ou LCI e LCA de 2027 (5%); nos dois com imposto entra o IOF regressivo (aliquotaIOF, de 96% no 1º dia a 3% no 29º, sobre os juros) antes do IR. \"i\" em Como rende (o que é % do CDI, % ao ano e % ao mês) e em Imposto. No fim: \"Rendendo a mesma taxa, esse valor geraria\" por mês e por ano, e o custo de começar 5 anos depois. O \"i\" do cartão foi para a versão 2." },
+        { r: "Investir ganhou Notícias. A primeira: LCI e LCA vão pagar 5% de Imposto de Renda a partir de 2027 (falta a sanção).", d: "NOTICIAS_INVEST, escritas à mão e conferidas nas fontes (Migalhas, JOTA, Seu Dinheiro, Exame). PL 6.155/2026: 5% de IR sobre os juros de LCI, LCA, CRI, CRA, LIG e Fiagro emitidos a partir de 1º/01/2027; os emitidos até 31/12/2026 seguem isentos; Câmara 9/12, Senado 10/12, Câmara concluiu 11/12; vai à sanção. Não é IOF. Cartão Notícias em Investir; tocar abre a notícia com as fontes e marca como lida. A notícia nova (até 30 dias) aparece no sino como aviso até ser lida (finanz.noticiasLidas.v1:<conta>)." }
+      ]
+    },
     {
       versao: '5.128.0',
       data: '2026-12-11',
@@ -28834,13 +28872,191 @@
     return { final: saldo, investido: inicial + aporte * meses, porAno: porAno };
   }
 
+  // Prazo em dias (pedido de 11/12/2026): rende dia a dia, com a taxa do
+  // dia = (1 + taxa do ano)^(1/365) − 1, e o aporte entra a cada 30 dias.
+  function simularJurosDias(inicial, aporte, taxaAno, dias) {
+    var td = Math.pow(1 + taxaAno, 1 / 365) - 1, saldo = inicial, aportes = 0;
+    for (var d = 1; d <= dias; d++) {
+      saldo = saldo * (1 + td);
+      if (d % 30 === 0) { saldo += aporte; aportes++; }
+    }
+    return { final: saldo, investido: inicial + aporte * aportes, porAno: [] };
+  }
+
+  // IOF da renda fixa: só no resgate antes de 30 dias, sobre o rendimento,
+  // de 96% no 1º dia até 3% no 29º (Decreto 6.306/2007). Do 30º em diante, zero.
+  var TABELA_IOF = [96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3];
+  function aliquotaIOF(dias) { return dias >= 1 && dias < 30 ? TABELA_IOF[dias - 1] : 0; }
+
+  // ---------- Notícias de investimento (pedido de 11/12/2026) ----------
+  // Escritas à mão, conferidas nas fontes, com a data e a situação do dia.
+  var NOTICIAS_INVEST = [
+    { id: 'lci-lca-ir-2027', data: '2026-12-11',
+      titulo: 'LCI e LCA vão pagar 5% de Imposto de Renda a partir de 2027',
+      resumo: 'O Congresso aprovou 5% de IR sobre os juros de LCI, LCA, CRI, CRA, LIG e Fiagro emitidos a partir de 1º/01/2027. Os emitidos até 31/12/2026 continuam isentos. Falta a sanção presidencial.',
+      itens: [
+        'O que é: o projeto do ajuste fiscal (PL 6.155/2026) acaba com a isenção de Imposto de Renda de LCI, LCA, CRI, CRA, LIG e Fiagro para pessoa física. A Câmara aprovou em 9/12, o Senado em 10/12 com mudanças, e a Câmara concluiu em 11/12. Agora vai para a sanção do presidente (situação em 11/12/2026).',
+        'Quanto: 5% de Imposto de Renda, retido na fonte, só sobre os juros (não sobre o valor investido). Não muda com o prazo, ao contrário do CDB.',
+        'Não é IOF: o IOF continua igual, só para resgate antes de 30 dias.',
+        'Quem já tem: títulos emitidos e integralizados até 31/12/2026 continuam isentos até vencer, mesmo vendidos depois. Vale para os emitidos a partir de 1º/01/2027.',
+        'Na prática: uma LCA de 90% do CDI passa a render líquido o mesmo que 85,5% do CDI. Um CDB com prazo de mais de 2 anos (15% de IR) empata com ela a partir de uns 100,6% do CDI.',
+        'Ainda pode mudar: o presidente pode sancionar ou vetar trechos. No simulador de juros compostos, a opção "LCI e LCA de 2027 (5%)" já faz a conta.'],
+      fontes: [
+        ['Migalhas: vai à sanção o PL que taxa big techs e aumenta tributos sobre bancos', 'https://www.migalhas.com.br/quentes/470314/vai-a-sancao-pl-que-taxa-big-techs-e-aumenta-tributos-sobre-bancos'],
+        ['JOTA: Senado aprova PL do ajuste fiscal', 'https://www.jota.info/legislativo/senado-aprova-pl-do-ajuste-fiscal-que-volta-a-camara-veja-o-que-mudou'],
+        ['Seu Dinheiro: fim da isenção de LCI e LCA passa na Câmara', 'https://www.seudinheiro.com/2026/financas-pessoais/fim-da-isencao-de-lci-e-lca-passa-na-camara-o-que-ja-esta-definido-e-o-que-depende-do-senado-e-da-receita/'],
+        ['Exame: LCI e LCA ainda compensam com IR de 5%?', 'https://exame.com/invest/minhas-financas/lci-e-lca-ainda-compensam-com-ir-de-5-veja-em-quais-casos-o-cdb-passa-a-render-mais/']] }
+  ];
+
+  function chaveNoticiasLidas() { return 'finanz.noticiasLidas.v1:' + (typeof eu === 'function' ? eu() : ''); }
+  function noticiaLida(id) { try { return (JSON.parse(localStorage.getItem(chaveNoticiasLidas()) || '[]')).indexOf(id) >= 0; } catch (e) { return false; } }
+  function marcarNoticiaLida(id) {
+    try {
+      var l = JSON.parse(localStorage.getItem(chaveNoticiasLidas()) || '[]');
+      if (l.indexOf(id) < 0) { l.push(id); localStorage.setItem(chaveNoticiasLidas(), JSON.stringify(l)); }
+    } catch (e) { /* sem espaço */ }
+  }
+  // No sino só as recentes (30 dias) e ainda não lidas.
+  function noticiasParaOSino() {
+    var hoje = hojeTexto();
+    return NOTICIAS_INVEST.filter(function (n) { return !noticiaLida(n.id) && diasEntre(n.data, hoje) <= 30 && n.data <= hoje; });
+  }
+
+  function abrirNoticia(n) {
+    marcarNoticiaLida(n.id);
+    abrirFolha('Notícia', function (folha) {
+      folha.appendChild(no('div', 'rotulo', dataBr(n.data)));
+      folha.appendChild(no('h3', 'noticia-titulo', n.titulo));
+      var c = cartao();
+      n.itens.forEach(function (t) { c.appendChild(no('p', 'noticia-item', t)); });
+      folha.appendChild(c);
+      if (n.fontes && n.fontes.length) {
+        var cf = cartao('liso');
+        var tf = topoDeCartao('Fontes', null);
+        tf.style.padding = '16px 16px 0'; tf.style.marginBottom = '8px';
+        cf.appendChild(tf);
+        n.fontes.forEach(function (f) {
+          var a = no('a', 'linha noticia-fonte', f[0]);
+          a.href = f[1]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          cf.appendChild(a);
+        });
+        folha.appendChild(cf);
+      }
+    });
+  }
+
+  function cartaoNoticiasInvest() {
+    var c = cartao('liso cartao-noticias');
+    var topo = topoDeCartao('Notícias', null, null, null, { chave: 'invest.noticias', titulo: 'Notícias', itens: [
+      'O que mudou e mexe com os seus investimentos, em poucas linhas e com as fontes.',
+      'Cada notícia diz a data e a situação naquele dia: projeto que ainda depende de aprovação ou de sanção pode mudar.',
+      'A mais nova também aparece no sino do Início até você ler.'] });
+    topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
+    c.appendChild(topo);
+    NOTICIAS_INVEST.slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; }).forEach(function (n) {
+      c.appendChild(linhaSimples({
+        titulo: n.titulo, sub: n.resumo, acima: dataCurta(n.data),
+        valor: noticiaLida(n.id) ? '' : 'nova', cor: 'ouro',
+        selo: seloIcone('alerta', '#E9B44C'),
+        aoTocar: function () { porCima(function () { desenharInvestimentos(); }, function () { abrirNoticia(n); }); }
+      }));
+    });
+    return c;
+  }
+
+  // ---------- O tempo é o bem mais precioso (pedido de 11/12/2026) ----------
+  // Um lembrete em Investir, com contas de verdade: o mesmo dinheiro, com
+  // mais tempo, multiplica muito mais.
+  function valorCurto(centavos) {
+    var v = centavos / 100;
+    if (v >= 1e6) return 'R$ ' + decimalBr(v / 1e6, v >= 1e7 ? 1 : 2).replace(/,?0+$/, '') + (v >= 2e6 ? ' milhões' : ' milhão');
+    if (v >= 1e3) return 'R$ ' + decimalBr(v / 1e3, 1).replace(/,0$/, '') + ' mil';
+    return emReais(Math.round(centavos));
+  }
+
+  function cartaoTempoPrecioso() {
+    var c = cartao('cartao-tempo');
+    c.appendChild(topoDeCartao('⏳ O tempo é o bem mais precioso', null, null, null, { chave: 'invest.tempo', titulo: 'O tempo é o bem mais precioso', itens: [
+      'Nos juros compostos, os juros rendem sobre os juros. Por isso o crescimento acelera com os anos: a maior parte do dinheiro aparece no fim, e só para quem deixou o tempo trabalhar.',
+      'Os exemplos usam 12% ao ano fixos, antes do imposto e sem inflação, só para mostrar o efeito do tempo: R$ 5 mil e R$ 10 mil investidos uma vez, e R$ 500 por mês.',
+      'Para fazer a conta com o seu dinheiro e a sua taxa, use o simulador de juros compostos, logo abaixo.'] }));
+    // 1) Uma vez só: R$ 5 mil e R$ 10 mil, em 10, 20 e 30 anos (12% ao ano).
+    var taxa = 0.12, prazos = [10, 20, 30];
+    c.appendChild(no('p', 'tempo-frase', 'Investindo uma vez só, sem pôr mais nada, a 12% ao ano:'));
+    var maior = 1000000 * Math.pow(1 + taxa, 30);
+    [500000, 1000000].forEach(function (v0) {
+      var bloco = no('div', 'tempo-bloco');
+      bloco.appendChild(no('div', 'tempo-inicial', valorCurto(v0) + ' hoje'));
+      var barras = no('div', 'tempo-barras');
+      prazos.forEach(function (n) {
+        var v = v0 * Math.pow(1 + taxa, n);
+        var l = no('div', 'tempo-barra-linha');
+        var bar = no('div', 'tempo-barra');
+        var fill = no('div', 'tempo-barra-cheia');
+        fill.style.width = Math.max(3, v / maior * 100) + '%';
+        bar.appendChild(fill);
+        juntar(l, no('span', 'tempo-anos', n + ' anos'), bar, no('span', 'tempo-valor num', valorCurto(v)));
+        barras.appendChild(l);
+      });
+      bloco.appendChild(barras);
+      c.appendChild(bloco);
+    });
+    var v20 = 500000 * Math.pow(1 + taxa, 20), v30 = 500000 * Math.pow(1 + taxa, 30);
+    c.appendChild(no('p', 'tempo-destaque', 'Em 30 anos, cada real vira ' + Math.round(Math.pow(1 + taxa, 30)) + '. E só os últimos 10 anos (' +
+      valorCurto(v30 - v20) + ', nos R$ 5 mil) rendem mais que os 20 primeiros juntos. Mesmo dinheiro, mesma taxa: a diferença é o tempo.'));
+
+    // 2) A escada: dobra, quadruplica…
+    var dobra = Math.log(2) / Math.log(1 + taxa);
+    var escada = no('div', 'tempo-escada');
+    [2, 4, 8, 16, 32, 64].forEach(function (x, k) {
+      var anos = dobra * (k + 1);
+      var d = no('div', 'tempo-degrau');
+      juntar(d, no('b', null, x + '×'), no('span', null, decimalBr(anos, 1).replace(',0', '') + ' anos'));
+      escada.appendChild(d);
+    });
+    c.appendChild(no('p', 'tempo-frase', 'A 12% ao ano o dinheiro dobra a cada ' + decimalBr(dobra, 1) + ' anos, e não para de dobrar:'));
+    c.appendChild(escada);
+
+    // Para quem ainda não começou (pedido de 11/12/2026): não precisa de
+    // muito. R$ 100 por mês, a 12% ao ano.
+    var pouco = no('div', 'tempo-pouco');
+    var tm0 = Math.pow(1.12, 1 / 12) - 1;
+    [10, 20, 30].forEach(function (n) {
+      var sp = 0;
+      for (var k = 1; k <= n * 12; k++) sp = sp * (1 + tm0) + 10000;
+      pouco.appendChild(juntar(no('div', 'tempo-degrau'), no('b', null, valorCurto(sp)),
+        no('span', null, 'em ' + n + ' anos · você pôs ' + valorCurto(10000 * 12 * n))));
+    });
+    c.appendChild(no('p', 'tempo-frase', 'Nunca investiu? Não precisa de muito para começar. Guardando R$ 100 por mês:'));
+    c.appendChild(pouco);
+
+    // 3) Quem começa antes.
+    var tm = Math.pow(1.12, 1 / 12) - 1, s = 0, b2 = 0;
+    for (var m = 1; m <= 120; m++) s = s * (1 + tm) + 50000;
+    var ana = s * Math.pow(1.12, 30);
+    for (var m2 = 1; m2 <= 360; m2++) b2 = b2 * (1 + tm) + 50000;
+    var duas = no('div', 'tempo-duas');
+    juntar(duas,
+      juntar(no('div', 'tempo-pessoa'), no('b', null, 'Ana'), no('span', null, 'Guarda R$ 500 por mês dos 25 aos 35 e para. Pôs R$ 60 mil.'),
+        no('div', 'tempo-valor num ouro', valorCurto(ana)), no('small', null, 'aos 65')),
+      juntar(no('div', 'tempo-pessoa'), no('b', null, 'Bruno'), no('span', null, 'Começa aos 35 e guarda R$ 500 por mês até os 65. Pôs R$ 180 mil.'),
+        no('div', 'tempo-valor num', valorCurto(b2)), no('small', null, 'aos 65')));
+    c.appendChild(no('p', 'tempo-frase', 'Começar 10 anos antes vale mais que guardar o triplo (a 12% ao ano):'));
+    c.appendChild(duas);
+    c.appendChild(no('p', 'tempo-fecho', 'O melhor dia para começar foi ontem. O segundo melhor é hoje.'));
+    var bt = botao('btn btn-ouro', 'Simular com o meu dinheiro', function () { abrirSimuladorJuros(); });
+    bt.style.marginTop = '12px';
+    c.appendChild(bt);
+    return c;
+  }
+
   function cartaoSimuladorJuros() {
     var c = cartao('cartao-simulador');
-    c.appendChild(topoDeCartao('Simular juros compostos', null, null, null, { chave: 'invest.juros', titulo: 'Simular juros compostos', itens: [
-      'Preencha quanto você tem para começar, quanto vai guardar por mês, quanto rende e por quanto tempo: o app mostra quanto junta no fim, quanto foi seu e quanto foram juros.',
-      'A rentabilidade pode ser em % do CDI (com o CDI de hoje), em % ao ano ou em % ao mês. Os juros rendem sobre os juros, mês a mês, e o aporte entra no fim de cada mês.',
-      '"Descontar o imposto" usa a tabela da renda fixa (de 22,5% até 15%, pelo prazo) sobre os juros do fim. LCI e LCA são isentas: aí deixe sem desconto.',
-      '"Em dinheiro de hoje" tira a inflação (o IPCA dos últimos 12 meses) para mostrar o que o valor final compra hoje.',
+    c.appendChild(topoDeCartao('Simular juros compostos', null, null, null, { chave: 'invest.juros', versao: 2, titulo: 'Simular juros compostos', itens: [
+      'Preencha quanto você tem para começar, quanto vai guardar por mês, quanto rende e por quanto tempo (em anos, meses ou dias): o app mostra quanto junta no fim, quanto foi seu e quanto foram juros.',
+      'A rentabilidade pode ser em % do CDI (com o CDI de hoje), em % ao ano ou em % ao mês. O "i" ao lado de "Como rende" explica cada um. Os juros rendem sobre os juros, e o aporte entra no fim de cada mês.',
+      'Imposto: sem imposto, a tabela regressiva do CDB e do Tesouro (22,5% a 15%, pelo prazo) ou os 5% das LCI e LCA de 2027. Resgatando antes de 30 dias, entra também o IOF (de 96% a 3% dos juros).',
+      'No fim, quanto o valor juntado renderia por mês e por ano, na mesma taxa, e "em dinheiro de hoje", tirando a inflação (o IPCA de 12 meses).',
       'É uma estimativa: a taxa de verdade muda com o tempo.'] }));
     c.appendChild(no('p', 'linha-nota', 'Quanto junta guardando todo mês, com os juros rendendo sobre os juros.'));
     var b = botao('btn btn-ouro', 'Simular', function () { abrirSimuladorJuros(); });
@@ -28851,7 +29067,9 @@
 
   function abrirSimuladorJuros() {
     var cdi = ultimaTaxa('cdi'), ipca = ultimaTaxa('ipca');
-    var s = simulacaoJuros || { inicial: 100000, aporte: 50000, tipo: cdi ? 'cdi' : 'ano', taxa: cdi ? 100 : 10, prazo: 5, unidade: 'anos', imposto: false };
+    var s = simulacaoJuros || { inicial: 100000, aporte: 50000, tipo: cdi ? 'cdi' : 'ano', taxa: cdi ? 100 : 10, prazo: 5, unidade: 'anos', imposto: 'nao' };
+    if (s.imposto === true) s.imposto = 'cdb';
+    if (s.imposto === false) s.imposto = 'nao';
     abrirFolha('Juros compostos', function (folha) {
       var forma = no('div', 'forma');
       var inicial = entradaValor(s.inicial, false);
@@ -28861,7 +29079,16 @@
       var opTaxa = [{ valor: 'ano', rotulo: '% ao ano' }, { valor: 'mes', rotulo: '% ao mês' }];
       if (cdi) opTaxa.unshift({ valor: 'cdi', rotulo: '% do CDI' });
       if (s.tipo === 'cdi' && !cdi) s.tipo = 'ano';
-      forma.appendChild(campo('Como rende', grupoChips(opTaxa, s.tipo, function (v) { s.tipo = v; pintar(); })));
+      // O "i" de como rende (pedido de 11/12/2026: um cliente perguntou).
+      var campoComo = campo('Como rende', grupoChips(opTaxa, s.tipo, function (v) { s.tipo = v; pintar(); }));
+      var iComo = botaoDeInfo('invest.juros.taxa', 'Como rende', [
+        '% do CDI: o jeito mais comum de CDB, LCI e LCA. O CDI anda junto com a Selic; "100% do CDI" rende o CDI inteiro, "110% do CDI" rende 10% a mais que ele. O app usa o CDI de hoje' + (cdi ? ' (' + pctBr(cdi.valor, 2) + ' ao ano)' : '') + '.',
+        '% ao ano: a taxa fixa por ano, como num CDB prefixado ou no Tesouro Prefixado. 12% ao ano dá cerca de 0,95% ao mês (não é 1%: os juros de um mês rendem nos meses seguintes).',
+        '% ao mês: a taxa por mês, como aparece em poupança e em empréstimo. 1% ao mês dá cerca de 12,68% ao ano.',
+        'Em qualquer um, o app converte para a taxa do mês (ou do dia, no prazo em dias) e aplica juros sobre juros.']);
+      iComo.classList.add('dica-no-campo');
+      campoComo.querySelector('label').appendChild(iComo);
+      forma.appendChild(campoComo);
       var taxa = entradaDecimal(s.taxa, 2, 'Ex.: 100');
       forma.appendChild(campo('Rentabilidade', taxa));
       var notaTaxa = no('p', 'ajuda ajuda-campo');
@@ -28869,11 +29096,23 @@
       var prazo = entradaDecimal(s.prazo, 0, 'Ex.: 5');
       prazo.inputMode = 'numeric';
       forma.appendChild(campo('Por quanto tempo', prazo));
-      var chipsPrazo = grupoChips([{ valor: 'anos', rotulo: 'anos' }, { valor: 'meses', rotulo: 'meses' }], s.unidade, function (v) { s.unidade = v; pintar(); });
+      var chipsPrazo = grupoChips([{ valor: 'anos', rotulo: 'anos' }, { valor: 'meses', rotulo: 'meses' }, { valor: 'dias', rotulo: 'dias' }],
+        s.unidade, function (v) { s.unidade = v; pintar(); });
       chipsPrazo.style.margin = '-6px 0 18px';
       forma.appendChild(chipsPrazo);
-      forma.appendChild(campo('Imposto de renda', grupoChips([{ valor: 'nao', rotulo: 'Sem desconto' }, { valor: 'sim', rotulo: 'Descontar (tabela da renda fixa)' }],
-        s.imposto ? 'sim' : 'nao', function (v) { s.imposto = v === 'sim'; pintar(); })));
+      var campoIR = campo('Imposto', grupoChips([
+        { valor: 'nao', rotulo: 'Sem imposto' },
+        { valor: 'cdb', rotulo: 'CDB e Tesouro (tabela regressiva)' },
+        { valor: 'lci', rotulo: 'LCI e LCA de 2027 (5%)' }
+      ], s.imposto, function (v) { s.imposto = v; pintar(); }));
+      var iIR = botaoDeInfo('invest.juros.imposto', 'Imposto', [
+        'Sem imposto: o valor bruto. Vale para LCI e LCA emitidas até 31/12/2026, que seguem isentas até vencer.',
+        'CDB e Tesouro: Imposto de Renda pela tabela regressiva, sobre os juros: 22,5% até 180 dias, 20% até 360, 17,5% até 720 e 15% depois disso.',
+        'LCI e LCA de 2027: o Congresso aprovou 5% de Imposto de Renda sobre os juros das emitidas a partir de 1º/01/2027 (PL 6.155/2026, falta a sanção). Não muda com o prazo.',
+        'IOF: só se resgatar antes de 30 dias, sobre os juros, de 96% no 1º dia até 3% no 29º. Entra nas duas opções com imposto, antes do Imposto de Renda.']);
+      iIR.classList.add('dica-no-campo');
+      campoIR.querySelector('label').appendChild(iIR);
+      forma.appendChild(campoIR);
       folha.appendChild(forma);
       var res = cartao('resultado-juros');
       folha.appendChild(res);
@@ -28892,32 +29131,61 @@
           ? s.taxa ? 'Com o CDI de hoje (' + pctBr(cdi.valor, 2) + ' ao ano), dá ' + pctBr(anoPct, 2) + ' ao ano, ' + pctBr(taxaMes * 100, 2) + ' ao mês.' : 'Ex.: 100 para 100% do CDI.'
           : s.tipo === 'ano' ? (s.taxa ? 'Dá ' + pctBr(taxaMes * 100, 2) + ' ao mês.' : '')
           : (s.taxa ? 'Dá ' + pctBr(anoPct, 2) + ' ao ano.' : '');
-        var meses = s.unidade === 'anos' ? s.prazo * 12 : s.prazo;
+        var dias = s.unidade === 'anos' ? s.prazo * 365 : s.unidade === 'meses' ? s.prazo * 30 : s.prazo;
         res.textContent = '';
-        if (!meses || (!s.inicial && !s.aporte)) {
+        if (!s.prazo || (!s.inicial && !s.aporte)) {
           res.appendChild(no('div', 'linha-nota', 'Preencha o valor inicial ou o quanto guardar por mês, e o prazo.'));
           return;
         }
-        var r = simularJuros(s.inicial, s.aporte, taxaMes, meses);
-        var juros = r.final - r.investido;
-        var ir = s.imposto && juros > 0 ? aliquotaIR('CDB', meses * 30) : 0;
-        var imposto = Math.round(juros * ir / 100);
-        var final = Math.round(r.final) - imposto;
-        var tempo = s.unidade === 'anos' ? s.prazo + (s.prazo === 1 ? ' ano' : ' anos') : s.prazo + (s.prazo === 1 ? ' mês' : ' meses');
+        var r = s.unidade === 'dias' ? simularJurosDias(s.inicial, s.aporte, anoPct / 100, s.prazo)
+          : simularJuros(s.inicial, s.aporte, taxaMes, s.unidade === 'anos' ? s.prazo * 12 : s.prazo);
+        var juros = Math.max(Math.round(r.final - r.investido), 0);
+        // IOF antes, e o Imposto de Renda sobre o que sobra dos juros.
+        var pIOF = s.imposto !== 'nao' ? aliquotaIOF(dias) : 0;
+        var iof = Math.round(juros * pIOF / 100);
+        var pIR = s.imposto === 'cdb' ? aliquotaIR('CDB', dias) : s.imposto === 'lci' ? 5 : 0;
+        var ir = Math.round((juros - iof) * pIR / 100);
+        var final = r.investido + juros - iof - ir;
+        var tempo = s.prazo + ' ' + (s.unidade === 'anos' ? (s.prazo === 1 ? 'ano' : 'anos') : s.unidade === 'meses' ? (s.prazo === 1 ? 'mês' : 'meses') : (s.prazo === 1 ? 'dia' : 'dias'));
         res.appendChild(no('div', 'rotulo', 'Em ' + tempo + ' você teria'));
         res.appendChild(no('div', 'valorao num ouro', emReais(final)));
         res.appendChild(linhaDeCartaoFixa('Seu dinheiro (investido)', emReais(r.investido)));
-        var lj = linhaDeCartaoFixa('Juros ganhos', emReais(Math.round(juros)));
+        var lj = linhaDeCartaoFixa('Juros ganhos', emReais(juros));
         lj.lastChild.classList.add('verde');
         res.appendChild(lj);
-        if (imposto) {
-          var li = linhaDeCartaoFixa('Imposto de renda (' + decimalBr(ir, 1).replace(',0', '') + '%)', '− ' + emReais(imposto));
+        if (iof) {
+          var lo = linhaDeCartaoFixa('IOF (resgate em ' + dias + ' dias, ' + pIOF + '%)', '− ' + emReais(iof));
+          lo.lastChild.classList.add('vermelho');
+          res.appendChild(lo);
+        }
+        if (ir) {
+          var li = linhaDeCartaoFixa('Imposto de renda (' + decimalBr(pIR, 1).replace(',0', '') + '%)', '− ' + emReais(ir));
           li.lastChild.classList.add('vermelho');
           res.appendChild(li);
         }
-        if (ipca && meses >= 12) {
-          var hoje = Math.round(final / Math.pow(1 + ipca.valor / 100, meses / 12));
+        if (ipca && dias >= 365) {
+          var hoje = Math.round(final / Math.pow(1 + ipca.valor / 100, dias / 365));
           res.appendChild(linhaDeCartaoFixa('Em dinheiro de hoje (IPCA ' + pctBr(ipca.valor, 2) + ')', emReais(hoje)));
+        }
+        // O custo de esperar (pedido de 11/12/2026: o tempo é o bem mais
+        // precioso): começando 5 anos depois, com a mesma data de chegada.
+        if (s.unidade === 'anos' && s.prazo > 5) {
+          var depois = simularJuros(s.inicial, s.aporte, taxaMes, (s.prazo - 5) * 12);
+          var perde = Math.round(r.final - depois.final);
+          if (perde > 0) {
+            res.appendChild(no('div', 'linha-nota custo-de-esperar', '⏳ Começando 5 anos depois, chegaria com ' + emReais(Math.round(depois.final)) +
+              ' antes do imposto: ' + emReais(perde) + ' a menos. O tempo é o bem mais precioso.'));
+          }
+        }
+        // Quanto esse valor renderia, na mesma taxa (pedido de 11/12/2026).
+        var porMes = Math.round(final * taxaMes), porAno = Math.round(final * anoPct / 100);
+        if (porMes > 0) {
+          var cr = no('div', 'renda-do-final');
+          cr.appendChild(no('div', 'secao-rotulo', 'Rendendo a mesma taxa, esse valor geraria'));
+          cr.appendChild(linhaDeCartaoFixa('Por mês', emReais(porMes)));
+          cr.appendChild(linhaDeCartaoFixa('Por ano', emReais(porAno)));
+          cr.appendChild(no('div', 'linha-nota', 'Antes do imposto, sem tirar nada do valor.'));
+          res.appendChild(cr);
         }
         if (r.porAno.length > 1) {
           var tab = no('div', 'tabela-juros');
@@ -28931,7 +29199,7 @@
           });
           res.appendChild(tab);
         }
-        res.appendChild(no('div', 'linha-nota', 'Estimativa com a taxa fixa o tempo todo. Juros sobre juros, mês a mês; o aporte entra no fim de cada mês.'));
+        res.appendChild(no('div', 'linha-nota', 'Estimativa com a taxa fixa o tempo todo. Juros sobre juros; o aporte entra no fim de cada mês' + (s.unidade === 'dias' ? ' (a cada 30 dias)' : '') + '.'));
       }
       pintar();
     });
@@ -28944,6 +29212,8 @@
 
     // Renda fixa no topo e os tipos de investimento (pedido de 25/11/2026).
     tela.appendChild(vitrineRendaFixa());
+    tela.appendChild(cartaoTempoPrecioso());
+    tela.appendChild(cartaoNoticiasInvest());
     tela.appendChild(seletorDeTipos());
     if (tipoInvestimento !== 'rf') {
       var breve = cartao('liso');
@@ -30083,6 +30353,15 @@
         acao: { rotulo: 'Importar extrato', abrir: function () { abrirImportarExtrato(); } }
       });
     }
+
+    // Notícia de investimento nova, até ser lida (pedido de 11/12/2026).
+    noticiasParaOSino().forEach(function (n) {
+      avisos.push({
+        id: 'noticia-' + n.id, prioridade: 0, icone: '📰', tom: 'info',
+        titulo: n.titulo, explicacao: n.resumo,
+        acao: { rotulo: 'Ler a notícia', abrir: function () { abrirNoticia(n); } }
+      });
+    });
 
     // 1) Saldo negativo — nada é mais urgente que sair mais do que entrou.
     if (t.entradas > 0 && t.entradas - base.total < 0) {
