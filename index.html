@@ -2975,7 +2975,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.129.0';
+  var VERSAO = '5.130.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2984,6 +2984,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.130.0',
+      data: '2026-12-11',
+      itens: [
+        { r: "Despesas que se repetem todo mês: mostra o total que já foi nelas (sem o \"/mês\" que confundia) e separa por categoria.", d: "despesasRecorrentes: agora só o que volta em pelo menos dois meses SEGUIDOS (mesmo nome e mesmo valor), e sem pagamento de fatura (ehPagamentoDeFatura), que repetia as compras do cartão. Cada uma ganha total (a soma de todas as vezes) e primeiro. O cartão da análise diz \"N despesas que se repetem todo mês\", mostra o total gasto nelas e \"em X lançamentos desde <mês>\", e explica que revisar essas despesas pode diminuir bastante o custo de vida. Antes somava o valor de cada uma como \"R$ 46.905,15/mês\", o que não é o gasto de um mês. \"Ver por categoria\" abre a folha com o total e um cartão por categoria (da que mais leva para a que menos), cada despesa com o valor por vez, em quantos meses, o último e o total; \"Continuo usando\" segue nas categorias que costumam valer revisão. Ganhou o \"i\" (analise.recorrentes)." }
+      ]
+    },
     {
       versao: '5.129.0',
       data: '2026-12-11',
@@ -29683,6 +29690,9 @@
     estado.lancamentos.forEach(function (l) {
       if (l.tipo !== 'saida' || !l.valor) return;
       if (emPar[l.id]) return;
+      // Pagamento de fatura não é despesa a revisar: as compras do cartão
+      // já são (11/12/2026: "PAGAMENTO DE FATURA" aparecia em primeiro).
+      if (ehPagamentoDeFatura(l)) return;
       var chave = chaveDeRecorrencia(l);
       if (!chave || chave.charAt(0) === '|') return;
       (grupos[chave] = grupos[chave] || []).push(l);
@@ -29693,8 +29703,13 @@
       var itens = grupos[chave].slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; });
       var meses = {};
       itens.forEach(function (l) { meses[l.data.slice(0, 7)] = true; });
-      var quantos = Object.keys(meses).length;
+      var lista = Object.keys(meses).sort();
+      var quantos = lista.length;
       if (quantos < 2) return;
+      // Todo mês: pelo menos dois meses seguidos (11/12/2026). Antes valia
+      // qualquer par de meses, e a soma virava "R$ 46 mil por mês".
+      var seguidos = lista.some(function (m, i) { return i > 0 && mesesEntreChaves(lista[i - 1], m) === 1; });
+      if (!seguidos) return;
       fora.push({
         chave: chave,
         descricao: itens[0].descricao || itens[0].categoria,
@@ -29702,6 +29717,8 @@
         valor: itens[0].valor,
         meses: quantos,
         ultimo: itens[0].data,
+        primeiro: itens[itens.length - 1].data,
+        total: itens.reduce(function (s, l) { return s + l.valor; }, 0),
         lancamentos: itens
       });
     });
@@ -30551,22 +30568,28 @@
 
     // 5) O orçamento mora no relatório dos gastos do mês, lá em cima.
 
-    // 6) Despesas que se repetem — o total comprometido não é economia.
+    // 6) Despesas que se repetem todo mês: o total que já foi nelas, e o
+    //    convite para revisar (pedido de 11/12/2026: "é para onde está
+    //    indo o dinheiro"). Sem "/mês": a soma dos valores de cada uma não
+    //    é o gasto de um mês.
     var recorrentes = despesasRecorrentes();
     if (recorrentes.length) {
-      var comprometido = recorrentes.reduce(function (s, r) { return s + r.valor; }, 0);
+      var totalRep = recorrentes.reduce(function (s, r) { return s + r.total; }, 0);
+      var vezes = recorrentes.reduce(function (s, r) { return s + r.lancamentos.length; }, 0);
+      var desde = recorrentes.reduce(function (m, r) { return !m || r.primeiro < m ? r.primeiro : m; }, '');
       var revisaveis = recorrentesRevisaveis();
-      var potencial = revisaveis.reduce(function (s, r) { return s + r.valor; }, 0);
       juntarAchado({
         id: 'recorrentes', prioridade: revisaveis.length ? 2 : 3, icone: '🔁', tom: 'info',
-        titulo: recorrentes.length + ' despesas que se repetem',
-        valor: emReais(comprometido) + '/mês', valorCor: 'var(--texto)',
-        explicacao: revisaveis.length
-          ? revisaveis.length + ' delas podem valer uma revisão, somando ' + emReais(potencial) + '/mês.'
-          : 'Nenhuma delas é do tipo que costuma valer revisão.',
-        acao: revisaveis.length
-          ? { rotulo: 'Revisar despesas', abrir: function () { abrirRevisarRecorrentes(); } }
-          : null
+        titulo: recorrentes.length + (recorrentes.length === 1 ? ' despesa que se repete todo mês' : ' despesas que se repetem todo mês'),
+        valor: emReais(totalRep), valorCor: 'var(--texto)',
+        subValor: 'no total, em ' + vezes + ' lançamentos desde ' + MESES[+desde.slice(5, 7) - 1] + ' de ' + desde.slice(0, 4),
+        explicacao: 'São as que voltam todo mês, com o mesmo nome e o mesmo valor. Revisar essas despesas pode diminuir bastante o custo de vida: é para onde o seu dinheiro está indo.',
+        info: { chave: 'analise.recorrentes', itens: [
+          'Despesas que voltam todo mês: o mesmo nome e o mesmo valor em pelo menos dois meses seguidos (assinatura, mensalidade, conta fixa, Pix de todo mês).',
+          'O valor grande é o total que já foi nelas, somando todas as vezes. Não é o gasto de um mês.',
+          'Pagamento de fatura e transferência entre as suas contas ficam de fora: não são despesa a revisar.',
+          'Em "Ver por categoria", cada uma com quanto custa por vez e quanto já levou. Revisar essas despesas pode diminuir bastante o custo de vida.'] },
+        acao: { rotulo: 'Ver por categoria', abrir: function () { abrirRevisarRecorrentes(); } }
       });
     }
 
@@ -31005,62 +31028,64 @@
     montar();
     function montar() {
       var todas = despesasRecorrentes();
-      var comprometido = todas.reduce(function (s, r) { return s + r.valor; }, 0);
-      var lista = recorrentesRevisaveis();
+      var total = todas.reduce(function (s, r) { return s + r.total; }, 0);
 
       abrirFolha('Despesas que se repetem', function (folha) {
         var forma = no('div');
         var topo = cartao();
-        topo.appendChild(no('div', 'rotulo', 'Total comprometido'));
-        topo.appendChild(no('div', 'valorao num', emReais(comprometido) + '/mês'));
+        topo.appendChild(no('div', 'rotulo', 'Total gasto nelas'));
+        topo.appendChild(no('div', 'valorao num', emReais(total)));
         topo.appendChild(no('div', 'linha-nota',
-          todas.length + ' lançamentos que se repetem. Isso é o que já está comprometido — ' +
-          'não é o quanto dá para economizar.'));
+          todas.length + (todas.length === 1 ? ' despesa que volta' : ' despesas que voltam') + ' todo mês, com o mesmo nome e o mesmo valor. ' +
+          'Revisar essas despesas pode diminuir bastante o custo de vida: é para onde o seu dinheiro está indo. ' +
+          'O app não sabe se você ainda usa cada uma: quem sabe é você.'));
         forma.appendChild(topo);
+        if (!todas.length) { folha.appendChild(forma); return; }
 
-        if (!lista.length) {
-          forma.appendChild(no('p', 'linha-sub',
-            'Nada aqui é do tipo que costuma valer uma revisão, ou você já marcou tudo ' +
-            'como "manter". Aluguel, imposto e financiamento ficam de fora de propósito.'));
-          folha.appendChild(forma);
-          return;
-        }
-
-        var potencial = lista.reduce(function (s, r) { return s + r.valor; }, 0);
-        var c = cartao();
-        c.appendChild(no('div', 'rotulo', 'Pode valer uma olhada'));
-        c.appendChild(no('div', 'linha-nota',
-          lista.length + ' despesa(s) somando ' + emReais(potencial) + '/mês. ' +
-          'O app não sabe se você ainda usa — quem sabe é você.'));
-
-        lista.forEach(function (r) {
-          var item = no('div', 'recorrente');
-          var faixaR = faixaDoRecorrente(r);
-          var verLancamentos = function () {
-            irParaTransacoes('saida', nomeDeOrigem(r.descricao) || r.categoria,
-              faixaR[0], faixaR[1]);
-          };
-          var linha = botao('linha', null, verLancamentos);
-          juntar(linha,
-            selo(corDeCategoria(r.categoria), r.categoria.charAt(0)),
-            juntar(no('div', 'linha-texto'),
-              no('div', 'linha-titulo', r.descricao),
-              no('div', 'linha-sub', r.categoria + ' · em ' + r.meses + ' meses · último em ' +
-                dataBr(r.ultimo))),
-            no('div', 'linha-valor num', emReais(r.valor)));
-          item.appendChild(linha);
-
-          var acoes = no('div', 'recorrente-acoes');
-          acoes.appendChild(botao('btn-mini', 'Continuo usando', function () {
-            marcarRecorrente(r.chave, 'manter');
-            fecharFolha();
-            setTimeout(montar, 240);
-          }));
-          acoes.appendChild(botao('btn-mini', 'Ver lançamentos', verLancamentos));
-          item.appendChild(acoes);
-          c.appendChild(item);
+        // Separadas por categoria, da que mais leva para a que menos
+        // (pedido de 11/12/2026).
+        var porCat = {}, ordem = [];
+        todas.forEach(function (r) {
+          var k = r.categoria || 'Outros';
+          if (!porCat[k]) { porCat[k] = { nome: k, total: 0, itens: [] }; ordem.push(porCat[k]); }
+          porCat[k].total += r.total;
+          porCat[k].itens.push(r);
         });
-        forma.appendChild(c);
+        ordem.sort(function (a, b) { return b.total - a.total; });
+        ordem.forEach(function (g) {
+          var c = cartao('liso recorrentes-categoria');
+          var tc = topoDeCartao(g.nome + ' · ' + emReais(g.total), null);
+          tc.style.padding = '16px 16px 0'; tc.style.marginBottom = '8px';
+          c.appendChild(tc);
+          g.itens.sort(function (a, b) { return b.total - a.total; }).forEach(function (r) {
+            var item = no('div', 'recorrente');
+            var faixaR = faixaDoRecorrente(r);
+            var verLancamentos = function () {
+              irParaTransacoes('saida', nomeDeOrigem(r.descricao) || r.categoria, faixaR[0], faixaR[1]);
+            };
+            var emUso = decisaoDeRecorrente(r.chave) === 'manter';
+            var linha = botao('linha', null, verLancamentos);
+            juntar(linha,
+              selo(corDeCategoria(r.categoria), (r.categoria || 'O').charAt(0)),
+              juntar(no('div', 'linha-texto'),
+                no('div', 'linha-titulo', r.descricao),
+                no('div', 'linha-sub', emReais(r.valor) + ' por vez · em ' + r.meses + ' meses · último em ' + dataBr(r.ultimo) + (emUso ? ' · em uso' : ''))),
+              no('div', 'linha-valor num', emReais(r.total)));
+            item.appendChild(linha);
+            var acoes = no('div', 'recorrente-acoes');
+            if (!emUso && REVISAVEIS.indexOf(r.categoria) >= 0) {
+              acoes.appendChild(botao('btn-mini', 'Continuo usando', function () {
+                marcarRecorrente(r.chave, 'manter');
+                fecharFolha();
+                setTimeout(montar, 240);
+              }));
+            }
+            acoes.appendChild(botao('btn-mini', 'Ver lançamentos', verLancamentos));
+            item.appendChild(acoes);
+            c.appendChild(item);
+          });
+          forma.appendChild(c);
+        });
         folha.appendChild(forma);
       });
     }
@@ -31128,7 +31153,7 @@
   function frasePraAcao(a) {
     if (a.id === 'fatura-subiu') return 'Sua fatura subiu. Veja quais compras causaram a diferença.';
     if (a.id === 'meta-economia') return 'Veja em quais categorias existe espaço para chegar mais perto da sua meta.';
-    if (a.id === 'recorrentes') return 'Você tem despesas que se repetem todo mês. Vale conferir se todas ainda fazem sentido.';
+    if (a.id === 'recorrentes') return 'Você tem despesas que se repetem todo mês. Revisar essas despesas pode diminuir bastante o custo de vida.';
     if (a.id === 'saldo') return 'Este mês saiu mais do que entrou. Olhar as maiores saídas ajuda a entender por quê.';
 
     if (a.id === 'projecao') return 'No ritmo atual o mês fecharia acima do seu costume. Dá tempo de ajustar.';
