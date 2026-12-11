@@ -85,9 +85,16 @@ conferir('3c. o olho mostra a senha e esconde de novo; os dois campos têm olho'
 await p1.click('#folha .botao-criar-cofre'); await p1.waitForTimeout(300);
 conferir('4. as duas senhas precisam ser iguais', /não são iguais/.test(limpo(await p1.textContent('#folha'))));
 await p1.fill('#folha .campo-senha-dados2', SENHA_DADOS);
+// Desde 11/12/2026: o aviso de não esquecer em destaque, e a caixinha
+// "Anotei a senha" é obrigatória.
+conferir('4b. o aviso de não esquecer a senha aparece em destaque', /Não esqueça esta senha/.test(limpo(await p1.textContent('#folha .aviso-senha-sem-volta').catch(() => ''))));
+await p1.click('#folha .botao-criar-cofre'); await p1.waitForTimeout(300);
+conferir('4c. sem marcar "Anotei a senha", não cria', /Marque que anotou a senha/.test(limpo(await p1.textContent('#folha'))));
+await p1.check('#folha .confirmo-senha-anotada input');
 await p1.click('#folha .botao-criar-cofre');
 await p1.waitForFunction(() => /Seus dados estão cifrados/.test((document.querySelector('#dialogoFundo.aberta') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
-conferir('5. criada: o app avisa que tudo está cifrado', /Seus dados estão cifrados/.test(limpo(await p1.textContent('#dialogoFundo').catch(() => ''))));
+conferir('5. criada: o app avisa que tudo está cifrado e lembra de anotar a senha', /Seus dados estão cifrados/.test(limpo(await p1.textContent('#dialogoFundo').catch(() => ''))) &&
+  /anote agora num lugar seguro/.test(limpo(await p1.textContent('#dialogoFundo').catch(() => ''))));
 await p1.screenshot({ path: dir + '/z198-cifrado.png' });
 await p1.click('#dialogoAcoes button').catch(() => {}); await p1.waitForTimeout(500);
 

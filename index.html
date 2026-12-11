@@ -312,6 +312,13 @@
   .tempo-pessoa small { color: var(--fraco); font-size: 11.5px; }
   .tempo-fecho { margin: 14px 0 0; text-align: center; font-weight: 700; color: var(--ouro); }
   .custo-de-esperar { color: var(--ouro); margin-top: 8px; }
+  .aviso-senha-sem-volta { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 18px; padding: 14px; border-radius: 14px;
+    background: rgba(233,180,76,.10); border: 1px solid rgba(233,180,76,.55); }
+  .aviso-senha-sem-volta strong { display: block; color: var(--ouro); font-size: 15px; margin-bottom: 4px; }
+  .aviso-senha-sem-volta p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--texto); }
+  .aviso-senha-icone { font-size: 22px; line-height: 1; }
+  .confirmo-senha-anotada { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 6px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+  .confirmo-senha-anotada input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--ouro); }
   .vence-cartao { color: var(--ouro); font-weight: 600; white-space: normal; overflow: visible; }
   .linha-acima { font-size: 10.5px; line-height: 1.1; color: var(--fraco); letter-spacing: .02em; margin-bottom: 1px; }
   .linha-nota { font-size: 12px; color: var(--fraco); }
@@ -2975,7 +2982,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.130.0';
+  var VERSAO = '5.131.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2984,6 +2991,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.131.0',
+      data: '2026-12-11',
+      itens: [
+        { r: "Senha dos dados: aviso em destaque de que ela não pode ser recuperada, e é preciso confirmar que anotou antes de criar ou trocar.", d: "abrirCriarCofre e trocarSenhaDoCofre: faixa dourada (avisoDeSenhaSemVolta) \"Não esqueça esta senha\", explicando que não tem recuperação, para anotar num lugar seguro e não repetir a do login; caixinha obrigatória (confirmacaoDeSenhaAnotada) \"Anotei a senha num lugar seguro. Sei que, se eu esquecer, ela não pode ser recuperada.\" Sem marcar, o botão mostra o erro e não cria. O aviso de \"Seus dados estão cifrados\" ganhou o lembrete para anotar agora. Antes era só uma frase em letra pequena." }
+      ]
+    },
     {
       versao: '5.130.0',
       data: '2026-12-11',
@@ -7821,26 +7835,48 @@
     return i;
   }
 
+  function avisoDeSenhaSemVolta() {
+    var a = no('div', 'aviso-senha-sem-volta');
+    juntar(a, no('span', 'aviso-senha-icone', '⚠️'), juntar(no('div'),
+      no('strong', null, 'Não esqueça esta senha'),
+      no('p', null, 'Ela não pode ser recuperada: nem o Finanz consegue abrir seus dados sem ela. Anote num lugar seguro (gerenciador de senhas, papel guardado) e não use a mesma senha do login.')));
+    return a;
+  }
+
+  function confirmacaoDeSenhaAnotada() {
+    var l = no('label', 'confirmo-senha-anotada');
+    var cx = no('input');
+    cx.type = 'checkbox';
+    juntar(l, cx, no('span', null, 'Anotei a senha num lugar seguro. Sei que, se eu esquecer, ela não pode ser recuperada.'));
+    return { el: l, marcada: function () { return cx.checked; } };
+  }
+
   function abrirCriarCofre() {
     abrirFolha('Proteja seus dados', function (folha) {
       var forma = no('div', 'forma');
       var topo = no('div', 'cartao-topo');
       juntar(topo, no('div', 'rotulo', 'Crie a senha dos dados'), botaoDeInfo('cofre.senha.v2', 'Senha dos dados', INFO_COFRE));
       forma.appendChild(topo);
-      forma.appendChild(no('p', 'linha-sub', 'Com ela, seus dados vão para a nuvem embaralhados, e só você consegue abrir. Guarde bem: esquecendo, não tem como recuperar.'));
+      forma.appendChild(no('p', 'linha-sub', 'Com ela, seus dados vão para a nuvem embaralhados, e só você consegue abrir.'));
+      // O aviso de não esquecer, em destaque, e a confirmação obrigatória
+      // (pedido de 11/12/2026: era uma frase em letra pequena).
+      forma.appendChild(avisoDeSenhaSemVolta());
       var s1 = campoDeSenha('campo-senha-dados', 'Pelo menos 8 caracteres', true);
       var s2 = campoDeSenha('campo-senha-dados2', 'Repita a senha', true);
       forma.appendChild(campo('Senha dos dados', s1));
       forma.appendChild(campo('Repita a senha', s2));
+      var confirma = confirmacaoDeSenhaAnotada();
+      forma.appendChild(confirma.el);
       var acoes = no('div', 'acoes');
       var criar = botao('btn btn-ouro botao-criar-cofre', 'Criar a senha e cifrar tudo', function () {
         if (s1.value.length < 8) { mostrarErro(forma, 'A senha precisa de pelo menos 8 caracteres.'); return; }
         if (s1.value !== s2.value) { mostrarErro(forma, 'As duas senhas não são iguais.'); return; }
+        if (!confirma.marcada()) { mostrarErro(forma, 'Marque que anotou a senha num lugar seguro: sem ela, ninguém recupera os seus dados.'); return; }
         criar.disabled = true; criar.textContent = 'Cifrando seus dados…';
         criarCofre(s1.value).then(function () {
           fecharFolha();
           setTimeout(function () {
-            avisarCaixa('Seus dados estão cifrados', 'Pronto. Daqui para a frente, tudo vai para a nuvem embaralhado com a sua senha, e o que estava lá aberto foi convertido. Em outro aparelho, o app vai pedir a senha uma vez.');
+            avisarCaixa('Seus dados estão cifrados', 'Pronto. Daqui para a frente, tudo vai para a nuvem embaralhado com a sua senha, e o que estava lá aberto foi convertido. Em outro aparelho, o app vai pedir a senha uma vez.\n\n⚠️ Se ainda não anotou a senha dos dados, anote agora num lugar seguro. Sem ela, a nuvem não abre e ninguém consegue recuperar.');
             desenhar();
           }, 260);
         }).catch(function (e) {
@@ -7938,10 +7974,14 @@
       forma.appendChild(campo('Senha atual', atual));
       forma.appendChild(campo('Senha nova', s1));
       forma.appendChild(campo('Repita a senha nova', s2));
+      forma.appendChild(avisoDeSenhaSemVolta());
+      var confirma = confirmacaoDeSenhaAnotada();
+      forma.appendChild(confirma.el);
       var acoes = no('div', 'acoes');
       var ok = botao('btn btn-ouro', 'Trocar a senha', function () {
         if (s1.value.length < 8) { mostrarErro(forma, 'A senha nova precisa de pelo menos 8 caracteres.'); return; }
         if (s1.value !== s2.value) { mostrarErro(forma, 'As duas senhas novas não são iguais.'); return; }
+        if (!confirma.marcada()) { mostrarErro(forma, 'Marque que anotou a senha nova num lugar seguro: sem ela, ninguém recupera os seus dados.'); return; }
         ok.disabled = true; ok.textContent = 'Trocando…';
         var info = cofre.info, sal = paraBase64(bytesAleatorios(16)), uid = sessaoNuvem.usuario.id;
         desembrulhar(info.chave, atual.value, info.kdf.sal).then(function (cm) {
