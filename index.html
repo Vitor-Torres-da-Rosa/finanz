@@ -2995,7 +2995,8 @@
       versao: '5.131.0',
       data: '2026-12-11',
       itens: [
-        { r: "Senha dos dados: aviso em destaque de que ela não pode ser recuperada, e é preciso confirmar que anotou antes de criar ou trocar.", d: "abrirCriarCofre e trocarSenhaDoCofre: faixa dourada (avisoDeSenhaSemVolta) \"Não esqueça esta senha\", explicando que não tem recuperação, para anotar num lugar seguro e não repetir a do login; caixinha obrigatória (confirmacaoDeSenhaAnotada) \"Anotei a senha num lugar seguro. Sei que, se eu esquecer, ela não pode ser recuperada.\" Sem marcar, o botão mostra o erro e não cria. O aviso de \"Seus dados estão cifrados\" ganhou o lembrete para anotar agora. Antes era só uma frase em letra pequena." }
+        { r: "Senha dos dados: aviso em destaque de que ela não pode ser recuperada, e é preciso confirmar que anotou antes de criar ou trocar.", d: "abrirCriarCofre e trocarSenhaDoCofre: faixa dourada (avisoDeSenhaSemVolta) \"Não esqueça esta senha\", explicando que não tem recuperação, para anotar num lugar seguro e não repetir a do login; caixinha obrigatória (confirmacaoDeSenhaAnotada) \"Anotei a senha num lugar seguro. Sei que, se eu esquecer, ela não pode ser recuperada.\" Sem marcar, o botão mostra o erro e não cria. O aviso de \"Seus dados estão cifrados\" ganhou o lembrete para anotar agora. Antes era só uma frase em letra pequena." },
+        { r: "Sem a senha dos dados, nada vai para a nuvem: o sino lembra de fazer um backup local (.finanz) se faz mais de 30 dias do último.", d: "analiseDoMes: aviso backup-local (💾) quando o cofre está desligado e há dados. Sem backup gerado neste aparelho, \"Faça um backup dos seus dados\"; com o último há mais de 30 dias, \"Faça um backup novo: o último tem N dias\". Explica que os dados estão só neste aparelho e somem se o celular for perdido ou o navegador limpo, e que a senha dos dados faz a nuvem guardar tudo sozinha. \"Fazer backup agora\" abre o Backup com senha. Com a senha dos dados criada, não aparece." }
       ]
     },
     {
@@ -30409,6 +30410,26 @@
         }),
         acao: { rotulo: 'Importar extrato', abrir: function () { abrirImportarExtrato(); } }
       });
+    }
+
+    // Sem a senha dos dados, nada vai para a nuvem: os dados moram só
+    // neste aparelho. Lembrete de fazer um backup local, quando nunca fez
+    // ou o último tem mais de 30 dias (pedido de 11/12/2026).
+    var semNuvem = !cofre.ativo && (estado.lancamentos.length || estado.contas.length || estado.clientes.length);
+    if (semNuvem) {
+      var bks = backupsDoCelular();
+      var ultimoBk = bks.length ? deData(new Date(bks[0].quando)) : '';
+      var diasBk = ultimoBk ? diasEntre(ultimoBk, hojeTexto()) : null;
+      if (diasBk === null || diasBk > 30) {
+        avisos.push({
+          id: 'backup-local', prioridade: 0, icone: '💾', tom: 'atencao',
+          titulo: ultimoBk ? 'Faça um backup novo: o último tem ' + diasBk + ' dias' : 'Faça um backup dos seus dados',
+          explicacao: 'Você ainda não criou a senha dos dados, então nada vai para a nuvem: seus dados estão só neste aparelho. ' +
+            'Se o celular for perdido ou o navegador for limpo, eles somem. Um backup local (arquivo .finanz, com senha) guarda uma cópia onde você quiser: Drive, e-mail ou computador. ' +
+            'Ou crie a senha dos dados, em Mais → Proteja seus dados, para a nuvem guardar tudo sozinha.',
+          acao: { rotulo: 'Fazer backup agora', abrir: function () { fazerBackup(); } }
+        });
+      }
     }
 
     // Notícia de investimento nova, até ser lida (pedido de 11/12/2026).
