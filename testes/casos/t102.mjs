@@ -45,6 +45,16 @@ const backup = {
         categoria: 'Outros', data: mesAtras(2), contaId: 'a1' },
       { id: 'l2', tipo: 'saida', valor: 113850, descricao: 'Pix enviado para GUSTAVO  SAAR  GEMIGNANI',
         categoria: 'Outros', data: mesAtras(1), contaId: 'a1' },
+      // Pagamento de fatura todo mês: não é despesa a revisar (11/12/2026).
+      { id: 'f1', tipo: 'saida', valor: 200000, descricao: 'PAGAMENTO DE FATURA',
+        categoria: 'Outros', data: mesAtras(2), contaId: 'a1' },
+      { id: 'f2', tipo: 'saida', valor: 200000, descricao: 'PAGAMENTO DE FATURA',
+        categoria: 'Outros', data: mesAtras(1), contaId: 'a1' },
+      // Uma assinatura, em outra categoria
+      { id: 'n1', tipo: 'saida', valor: 4590, descricao: 'NETFLIX.COM',
+        categoria: 'Assinaturas', data: mesAtras(2), contaId: 'a1' },
+      { id: 'n2', tipo: 'saida', valor: 4590, descricao: 'NETFLIX.COM',
+        categoria: 'Assinaturas', data: mesAtras(1), contaId: 'a1' },
       // Uma com acento, para a busca manual
       { id: 'l3', tipo: 'saida', valor: 5000, descricao: 'MERCADO SÃO JOÃO',
         categoria: 'Alimentação', data: mesAtras(1), contaId: 'a1' },
@@ -86,27 +96,30 @@ await page.click('#dialogoAcoes button:has-text("Restaurar")'); await page.waitF
 // --- C: a transferência não pode estar entre as despesas que se repetem ---
 await abrirAnalise(page);
 const telaMais = limpo(await page.textContent('#folha'));
-const pos = telaMais.indexOf('se repetem');
+const pos = telaMais.indexOf('se repete');
 const cardRepetem = pos >= 0 ? telaMais.slice(Math.max(0, pos - 40), pos + 160) : '';
-conferir('1. o comprometido conta 1 despesa, não 2: a transferência ficou de fora',
-  /1 despesas que se repetem/.test(cardRepetem) && /1\.138,50/.test(cardRepetem)
-  && !/2\.138,50/.test(cardRepetem),
+// Desde 11/12/2026 o cartão mostra o total que já foi nelas (2 × R$ 1.138,50),
+// e não um "/mês".
+conferir('1. conta 2 despesas que se repetem todo mês (o Pix e a Netflix): a transferência e o pagamento de fatura ficaram de fora',
+  /2 despesas que se repetem todo mês/.test(cardRepetem) && /R\$ 2\.368,80/.test(cardRepetem)
+  && !/\/mês/.test(cardRepetem),
   cardRepetem.slice(0, 90));
 
 // O botão fica dentro do cartão de achado, não numa .linha.
-await page.click('#folha button:has-text("Revisar despesas")');
+await page.click('#folha button:has-text("Ver por categoria")');
 await page.waitForTimeout(1800);
 if (!/se repetem/i.test(limpo(await page.textContent('#folha').catch(() => '')))) {
-  await page.click('#folha button:has-text("Revisar despesas")').catch(() => {});
+  await page.click('#folha button:has-text("Ver por categoria")').catch(() => {});
   await page.waitForTimeout(1500);
 }
 let folha = limpo(await page.textContent('#folha').catch(() => ''));
 console.log('folha:', folha.slice(0, 280));
-conferir('2. a folha lista a despesa do GUSTAVO', /GUSTAVO/.test(folha), folha.slice(0, 130));
-conferir('3. e não lista a transferência', !/TRANSF ENVIADA/.test(folha));
+conferir('2. a folha lista a despesa do GUSTAVO, na categoria dela', /Outros · R\$ 2\.277,00/.test(folha) && /GUSTAVO/.test(folha) && /R\$ 1\.138,50 por vez · em 2 meses/.test(folha), folha.slice(0, 330));
+conferir('3. e não lista a transferência nem o pagamento de fatura', !/TRANSF ENVIADA/.test(folha) && !/PAGAMENTO DE FATURA/.test(folha));
+conferir('3b. separadas por categoria, a que mais leva primeiro', folha.indexOf('Outros · R$ 2.277,00') >= 0 && folha.indexOf('Lazer · R$ 91,80') > folha.indexOf('Outros · R$ 2.277,00'), (folha.match(/Outros · .{0,20}|Assinaturas · .{0,20}/g) || []).join(' | ') + ' || ' + folha.slice(300, 700));
 
 // --- A e B: "Ver lançamentos" tem de achar ---
-await page.click('#folha button:has-text("Ver lançamentos")'); await page.waitForTimeout(2500);
+await page.click('#folha .recorrente:has-text("GUSTAVO") button:has-text("Ver lançamentos")'); await page.waitForTimeout(2500);
 const tela = limpo(await page.textContent('#telaTransacoes').catch(() => ''));
 console.log('transacoes:', tela.slice(0, 220));
 conferir('4. "Ver lançamentos" acha as duas, apesar do espaço duplo e do mês',
