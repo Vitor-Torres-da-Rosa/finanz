@@ -2946,7 +2946,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.127.0';
+  var VERSAO = '5.128.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2955,6 +2955,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.128.0',
+      data: '2026-12-11',
+      itens: [
+        { r: "Investir: simulador de juros compostos. Você preenche quanto tem, quanto guarda por mês, quanto rende e por quanto tempo, e ele mostra quanto junta.", d: "Cartão \"Simular juros compostos\" em Investir (cartaoSimuladorJuros) abre a folha abrirSimuladorJuros: valor inicial, quanto guardar por mês, como rende (% do CDI com o CDI de hoje do Banco Central, % ao ano ou % ao mês), rentabilidade, prazo em anos ou meses e imposto (sem desconto, ou a tabela regressiva da renda fixa pelo prazo, sobre os juros do fim). simularJuros: mês a mês, saldo × (1 + taxa do mês) + aporte, com a taxa do mês = (1 + taxa do ano)^(1/12) − 1. Mostra o valor final, o seu dinheiro, os juros, o imposto, o valor em dinheiro de hoje (tirando o IPCA de 12 meses, a partir de 1 ano) e o ano a ano (até 10 linhas). Recalcula a cada tecla; lembra os últimos valores enquanto o app está aberto. O \"i\" (invest.juros) explica." }
+      ]
+    },
     {
       versao: '5.127.0',
       data: '2026-12-10',
@@ -28810,6 +28817,126 @@
     });
   }
 
+  // ---------- Simulador de juros compostos (pedido de 11/12/2026) ----------
+  //
+  // Valor inicial, aporte por mês, rentabilidade e prazo: o app mostra
+  // quanto junta no fim, quanto foi seu e quanto foram juros. A taxa pode
+  // ser % do CDI (com o CDI de hoje, do Banco Central), % ao ano ou % ao
+  // mês. O aporte entra no fim de cada mês, depois do rendimento.
+  var simulacaoJuros = null;
+
+  function simularJuros(inicial, aporte, taxaMes, meses) {
+    var saldo = inicial, porAno = [];
+    for (var m = 1; m <= meses; m++) {
+      saldo = saldo * (1 + taxaMes) + aporte;
+      if (m % 12 === 0 || m === meses) porAno.push({ mes: m, saldo: saldo, investido: inicial + aporte * m });
+    }
+    return { final: saldo, investido: inicial + aporte * meses, porAno: porAno };
+  }
+
+  function cartaoSimuladorJuros() {
+    var c = cartao('cartao-simulador');
+    c.appendChild(topoDeCartao('Simular juros compostos', null, null, null, { chave: 'invest.juros', titulo: 'Simular juros compostos', itens: [
+      'Preencha quanto você tem para começar, quanto vai guardar por mês, quanto rende e por quanto tempo: o app mostra quanto junta no fim, quanto foi seu e quanto foram juros.',
+      'A rentabilidade pode ser em % do CDI (com o CDI de hoje), em % ao ano ou em % ao mês. Os juros rendem sobre os juros, mês a mês, e o aporte entra no fim de cada mês.',
+      '"Descontar o imposto" usa a tabela da renda fixa (de 22,5% até 15%, pelo prazo) sobre os juros do fim. LCI e LCA são isentas: aí deixe sem desconto.',
+      '"Em dinheiro de hoje" tira a inflação (o IPCA dos últimos 12 meses) para mostrar o que o valor final compra hoje.',
+      'É uma estimativa: a taxa de verdade muda com o tempo.'] }));
+    c.appendChild(no('p', 'linha-nota', 'Quanto junta guardando todo mês, com os juros rendendo sobre os juros.'));
+    var b = botao('btn btn-ouro', 'Simular', function () { abrirSimuladorJuros(); });
+    b.style.marginTop = '12px';
+    c.appendChild(b);
+    return c;
+  }
+
+  function abrirSimuladorJuros() {
+    var cdi = ultimaTaxa('cdi'), ipca = ultimaTaxa('ipca');
+    var s = simulacaoJuros || { inicial: 100000, aporte: 50000, tipo: cdi ? 'cdi' : 'ano', taxa: cdi ? 100 : 10, prazo: 5, unidade: 'anos', imposto: false };
+    abrirFolha('Juros compostos', function (folha) {
+      var forma = no('div', 'forma');
+      var inicial = entradaValor(s.inicial, false);
+      forma.appendChild(campo('Valor inicial', inicial));
+      var aporte = entradaValor(s.aporte, false);
+      forma.appendChild(campo('Quanto guardar por mês', aporte));
+      var opTaxa = [{ valor: 'ano', rotulo: '% ao ano' }, { valor: 'mes', rotulo: '% ao mês' }];
+      if (cdi) opTaxa.unshift({ valor: 'cdi', rotulo: '% do CDI' });
+      if (s.tipo === 'cdi' && !cdi) s.tipo = 'ano';
+      forma.appendChild(campo('Como rende', grupoChips(opTaxa, s.tipo, function (v) { s.tipo = v; pintar(); })));
+      var taxa = entradaDecimal(s.taxa, 2, 'Ex.: 100');
+      forma.appendChild(campo('Rentabilidade', taxa));
+      var notaTaxa = no('p', 'ajuda ajuda-campo');
+      forma.appendChild(notaTaxa);
+      var prazo = entradaDecimal(s.prazo, 0, 'Ex.: 5');
+      prazo.inputMode = 'numeric';
+      forma.appendChild(campo('Por quanto tempo', prazo));
+      var chipsPrazo = grupoChips([{ valor: 'anos', rotulo: 'anos' }, { valor: 'meses', rotulo: 'meses' }], s.unidade, function (v) { s.unidade = v; pintar(); });
+      chipsPrazo.style.margin = '-6px 0 18px';
+      forma.appendChild(chipsPrazo);
+      forma.appendChild(campo('Imposto de renda', grupoChips([{ valor: 'nao', rotulo: 'Sem desconto' }, { valor: 'sim', rotulo: 'Descontar (tabela da renda fixa)' }],
+        s.imposto ? 'sim' : 'nao', function (v) { s.imposto = v === 'sim'; pintar(); })));
+      folha.appendChild(forma);
+      var res = cartao('resultado-juros');
+      folha.appendChild(res);
+
+      [inicial, aporte, taxa, prazo].forEach(function (el) { el.addEventListener('input', pintar); });
+
+      function pintar() {
+        s.inicial = digitosParaCentavos(inicial.value);
+        s.aporte = digitosParaCentavos(aporte.value);
+        s.taxa = lerDecimal(taxa.value);
+        s.prazo = Math.max(0, Math.round(lerDecimal(prazo.value)));
+        simulacaoJuros = s;
+        var anoPct = s.tipo === 'cdi' ? cdi.valor * s.taxa / 100 : s.tipo === 'ano' ? s.taxa : (Math.pow(1 + s.taxa / 100, 12) - 1) * 100;
+        var taxaMes = Math.pow(1 + anoPct / 100, 1 / 12) - 1;
+        notaTaxa.textContent = s.tipo === 'cdi'
+          ? s.taxa ? 'Com o CDI de hoje (' + pctBr(cdi.valor, 2) + ' ao ano), dá ' + pctBr(anoPct, 2) + ' ao ano, ' + pctBr(taxaMes * 100, 2) + ' ao mês.' : 'Ex.: 100 para 100% do CDI.'
+          : s.tipo === 'ano' ? (s.taxa ? 'Dá ' + pctBr(taxaMes * 100, 2) + ' ao mês.' : '')
+          : (s.taxa ? 'Dá ' + pctBr(anoPct, 2) + ' ao ano.' : '');
+        var meses = s.unidade === 'anos' ? s.prazo * 12 : s.prazo;
+        res.textContent = '';
+        if (!meses || (!s.inicial && !s.aporte)) {
+          res.appendChild(no('div', 'linha-nota', 'Preencha o valor inicial ou o quanto guardar por mês, e o prazo.'));
+          return;
+        }
+        var r = simularJuros(s.inicial, s.aporte, taxaMes, meses);
+        var juros = r.final - r.investido;
+        var ir = s.imposto && juros > 0 ? aliquotaIR('CDB', meses * 30) : 0;
+        var imposto = Math.round(juros * ir / 100);
+        var final = Math.round(r.final) - imposto;
+        var tempo = s.unidade === 'anos' ? s.prazo + (s.prazo === 1 ? ' ano' : ' anos') : s.prazo + (s.prazo === 1 ? ' mês' : ' meses');
+        res.appendChild(no('div', 'rotulo', 'Em ' + tempo + ' você teria'));
+        res.appendChild(no('div', 'valorao num ouro', emReais(final)));
+        res.appendChild(linhaDeCartaoFixa('Seu dinheiro (investido)', emReais(r.investido)));
+        var lj = linhaDeCartaoFixa('Juros ganhos', emReais(Math.round(juros)));
+        lj.lastChild.classList.add('verde');
+        res.appendChild(lj);
+        if (imposto) {
+          var li = linhaDeCartaoFixa('Imposto de renda (' + decimalBr(ir, 1).replace(',0', '') + '%)', '− ' + emReais(imposto));
+          li.lastChild.classList.add('vermelho');
+          res.appendChild(li);
+        }
+        if (ipca && meses >= 12) {
+          var hoje = Math.round(final / Math.pow(1 + ipca.valor / 100, meses / 12));
+          res.appendChild(linhaDeCartaoFixa('Em dinheiro de hoje (IPCA ' + pctBr(ipca.valor, 2) + ')', emReais(hoje)));
+        }
+        if (r.porAno.length > 1) {
+          var tab = no('div', 'tabela-juros');
+          tab.appendChild(no('div', 'secao-rotulo', 'Ano a ano'));
+          var passo = Math.ceil(r.porAno.length / 10);
+          r.porAno.forEach(function (p, k) {
+            if (k % passo && k !== r.porAno.length - 1) return;
+            var rot = p.mes % 12 === 0 ? 'Ano ' + (p.mes / 12) : p.mes + ' meses';
+            tab.appendChild(juntar(no('div', 'parcela-linha'), no('span', 'q', rot),
+              no('span', 'v num', emReais(Math.round(p.saldo)) + '  ·  seu ' + emReais(p.investido))));
+          });
+          res.appendChild(tab);
+        }
+        res.appendChild(no('div', 'linha-nota', 'Estimativa com a taxa fixa o tempo todo. Juros sobre juros, mês a mês; o aporte entra no fim de cada mês.'));
+      }
+      pintar();
+    });
+  }
+
   function desenharInvestimentos() {
     var tela = $('telaInvestimentos');
     tela.textContent = '';
@@ -28826,6 +28953,8 @@
     } else {
       tela.appendChild(cartaoOfertasRf());
     }
+    // Simulador de juros compostos (pedido de 11/12/2026).
+    tela.appendChild(cartaoSimuladorJuros());
 
     var total = totalInvestido(null);
     var aplicado = totalAplicado();
