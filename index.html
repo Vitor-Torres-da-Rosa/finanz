@@ -2134,6 +2134,13 @@
   .tile-rotulo { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--suave);
     letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile-rotulo svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--ouro); }
+  .tile-agora .tile-valor { font-size: 30px; }
+  .tile-agora-nota { font-size: 11px; color: var(--fraco); margin-top: 2px; }
+  .ponto-ao-vivo { width: 8px; height: 8px; border-radius: 50%; background: var(--verde, #34d399); flex: 0 0 auto;
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: pulsoAoVivo 1.8s ease-out infinite; }
+  @keyframes pulsoAoVivo { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); } }
+  @media (prefers-reduced-motion: reduce) { .ponto-ao-vivo { animation: none; } }
+  .staff-rotulos-longos .tile-rotulo { white-space: normal; }
   .tile-valor { font-size: 15px; font-weight: 700; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .entrada.calculado { color: var(--ouro); }
   .mes-seletor .rotulo-periodo { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 0 2px; white-space: nowrap; }
@@ -9170,7 +9177,7 @@
     if (!NUVEM.ligada || !sessaoNuvem || !eu() || faltaNoBanco['funcao:atividade']) {
       return mudar ? Promise.reject(new Error('sem a nuvem')) : Promise.resolve();
     }
-    if (!mudar && Date.now() - ultimaAtividade < 10 * 60 * 1000) return Promise.resolve();
+    if (!mudar && Date.now() - ultimaAtividade < 2 * 60 * 1000) return Promise.resolve();
     ultimaAtividade = Date.now();
     var quem = eu();
     var antes = souStaff();
@@ -9198,12 +9205,22 @@
     });
   }
 
+  // "Ativos agora" do Staff: com o app aberto e na tela, avisa o servidor a
+  // cada 2 minutos (só a hora, como ao abrir). Fora da tela, não avisa.
+  setInterval(function () {
+    if (document.visibilityState === 'visible') marcarAtividade().catch(function () {});
+  }, 60 * 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') marcarAtividade().catch(function () {});
+  });
+
   function abrirStaff() {
     abrirFolha('Staff', function (folha) {
       var c = cartao('cartao-staff');
       c.appendChild(topoDeCartao('Usuários', null, null, null, { chave: 'staff.usuarios', titulo: 'Staff', itens: [
         'Só aparece para a sua conta. Quem decide é o servidor: para qualquer outra conta, ele recusa os números, mesmo que alguém force o botão.',
         'Cadastrados: todas as contas criadas no Finanz. Embaixo, quantas já confirmaram o e-mail.',
+        'Ativos agora: contas com o app aberto e na tela nos últimos 5 minutos. Aberto, o app avisa o servidor a cada 2 minutos; minimizado ou fechado, para de avisar e sai do número em até 5 minutos. Com a folha aberta, o número se atualiza sozinho a cada minuto.',
         'Ativos: contas que abriram o app nos últimos 7 dias. Só abrir para olhar já conta, não precisa mexer em nada. Hoje e 30 dias usam a mesma regra, em outro prazo.',
         'Como o app sabe: ao abrir, ele anota no servidor a hora da última abertura daquela conta (só a última, sem histórico e sem nada do que a pessoa viu). O último login também conta.',
         'Contas que não abriram o app desde a versão 5.109.0 só contam pelo último login.',
@@ -9219,8 +9236,8 @@
       var atualizar = botao('btn btn-fantasma', 'Atualizar', function () { buscar(); });
       folha.appendChild(atualizar);
 
-      function buscar() {
-        corpo.textContent = 'Buscando os números…';
+      function buscar(quieto) {
+        if (!quieto) corpo.textContent = 'Buscando os números…';
         atualizar.disabled = true;
         comTokenValido().then(function () {
           return pedirNuvem('/rest/v1/rpc/staff_resumo', { metodo: 'POST', corpo: {} });
@@ -9229,10 +9246,17 @@
           if (!r || typeof r !== 'object') throw new Error('resposta vazia');
           var n = function (k) { return String(Number(r[k]) || 0); };
           corpo.textContent = '';
-          corpo.appendChild(gradeDeTiles([
+          var agoraT = tile('Ativos agora', r.ativos_agora == null ? '—' : n('ativos_agora'), 'verde');
+          agoraT.classList.add('tile-agora');
+          agoraT.firstChild.insertBefore(no('span', 'ponto-ao-vivo'), agoraT.firstChild.firstChild);
+          agoraT.appendChild(no('div', 'tile-agora-nota', 'com o app aberto nos últimos 5 minutos'));
+          corpo.appendChild(agoraT);
+          var g1 = gradeDeTiles([
             tile('Cadastrados', n('cadastrados')),
             tile('Ativos (7 dias)', n('ativos_7'), 'verde')
-          ], 2));
+          ], 2);
+          g1.style.marginTop = '12px';
+          corpo.appendChild(g1);
           corpo.appendChild(no('div', 'linha-nota', n('confirmados') + ' com e-mail confirmado'));
           var g2 = gradeDeTiles([
             tile('Ativos hoje', n('ativos_1')),
@@ -9243,9 +9267,10 @@
           g2.style.marginTop = '12px';
           corpo.appendChild(g2);
           var g3 = gradeDeTiles([tile('Com a senha dos dados', n('com_senha')), tile('Pediram para não contar', n('sem_contar'))], 2);
+          g3.classList.add('staff-rotulos-longos');
           g3.style.marginTop = '12px';
           corpo.appendChild(g3);
-          nota.textContent = 'Atualizado às ' + horaDe(r.agora ? Date.parse(r.agora) : Date.now()) + '. Ativo = abriu o app nos últimos 7 dias.';
+          nota.textContent = 'Atualizado às ' + horaDe(r.agora ? Date.parse(r.agora) : Date.now()) + '. Agora = app aberto nos últimos 5 minutos. Ativo = abriu o app nos últimos 7 dias.';
         }).catch(function (e) {
           atualizar.disabled = false;
           var proibido = /42501|403|equipe/.test(String((e && (e.codigo || e.status)) || '') + ' ' + String((e && e.message) || ''));
@@ -9257,6 +9282,11 @@
         });
       }
       buscar();
+      // Com a folha aberta, "Ativos agora" se atualiza sozinho a cada minuto.
+      var relogioStaff = setInterval(function () {
+        if (!corpo.isConnected) { clearInterval(relogioStaff); return; }
+        if (document.visibilityState === 'visible' && !atualizar.disabled) buscar(true);
+      }, 60 * 1000);
     });
   }
 
