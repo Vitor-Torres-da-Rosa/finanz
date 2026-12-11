@@ -64,6 +64,7 @@ conferir('6. tocando, oferece criar a senha para ligar', /Ligar a sincronizaçã
 await page.click('#dialogoAcoes button:has-text("Criar a senha")'); await page.waitForTimeout(900);
 await page.fill('#folha .campo-senha-dados', 'segredo-205');
 await page.fill('#folha .campo-senha-dados2', 'segredo-205');
+await page.check('#folha .confirmo-senha-anotada input');
 await page.click('#folha .botao-criar-cofre');
 await page.waitForFunction(() => /Seus dados estão cifrados/.test((document.querySelector('#dialogoFundo.aberta') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
 await page.click('#dialogoAcoes button').catch(() => {}); await page.waitForTimeout(500);
