@@ -52,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -75,8 +75,9 @@ jobs:
           if [ -z "${APK_SENHA:-}" ]; then
             echo "::warning::Falta o segredo APK_SENHA. Vou montar um APK de TESTE, com chave descartável, e não vou publicar nada. Como ligar está no começo de .github/workflows/apk.yml."
             SENHA_TESTE="teste-$(openssl rand -hex 16)"
+            export APK_SENHA="$SENHA_TESTE"
             keytool -genkeypair -keystore "$CHAVE" -storetype PKCS12 \
-              -storepass "$SENHA_TESTE" -keypass "$SENHA_TESTE" -alias finanz \
+              -storepass:env APK_SENHA -keypass:env APK_SENHA -alias finanz \
               -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Finanz teste" >/dev/null
             echo "::add-mask::$SENHA_TESTE"
             echo "APK_SENHA=$SENHA_TESTE" >> "$GITHUB_ENV"
