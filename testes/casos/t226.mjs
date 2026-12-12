@@ -56,6 +56,11 @@ await pc.click('#navegacao button:has-text("Invest")'); await pc.waitForTimeout(
 const posAviso = await pc.evaluate(() => { const e = document.querySelector('.quadro-rf.quadro-aviso'); return e ? getComputedStyle(e).position : 'sem aviso'; });
 conferir('10. sem as taxas do Banco Central, o aviso fica no lugar dele (não flutua por cima)', posAviso !== 'fixed' && await pc.locator('#telaInvestimentos .quadro-rf.aviso').count() === 0, posAviso);
 
+// ---- "Site para computador" do Chrome no celular: 980px ----
+const meio = await contaNova(980, 1800);
+const navMeio = await caixa(meio, '#navegacao');
+conferir('10b. com 980px (o modo computador do Chrome no celular), já vem o menu na lateral', navMeio && navMeio.x === 0 && navMeio.y === 0 && navMeio.w < 300, JSON.stringify(navMeio));
+
 // ---- celular: nada muda ----
 const cel = await contaNova(390, 844);
 const navCel = await caixa(cel, '#navegacao');
