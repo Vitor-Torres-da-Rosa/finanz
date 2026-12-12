@@ -737,7 +737,7 @@
   .quadro-rf .q-selo { position: absolute; top: 10px; right: 10px; font-size: 10px; color: var(--fraco); border: 1px solid var(--borda);
     border-radius: 999px; padding: 0 6px; }
   .quadro-rf.anotar { align-items: center; justify-content: center; text-align: center; border-style: dashed; color: var(--ouro); font-weight: 600; }
-  .quadro-rf.aviso { flex-basis: 260px; }
+  .quadro-rf.quadro-aviso { flex-basis: 260px; }
   .vitrine-fonte { margin: 4px 16px 0; font-size: 11px; color: var(--fraco); line-height: 1.4; }
   .tipos-invest { margin: 10px 0 12px; }
   .tipos-invest .chip { white-space: nowrap; }
@@ -2934,6 +2934,89 @@
   .sub-periodo, .sub-quantos { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
   .sub-periodo { color: var(--texto); }
   .variacao-contra { font-size: 10.5px; font-weight: 500; color: var(--fraco); margin-top: 1px; letter-spacing: .01em; white-space: nowrap; }
+
+  /* =====================================================================
+     Versão para computador (pedido de 12/12/2026). Só em tela larga: o
+     menu vai para a lateral, com a marca e o "Novo lançamento"; o
+     conteúdo usa a largura em duas colunas; as folhas abrem como janela
+     no meio. No celular, nada disto vale.
+     ===================================================================== */
+  .nav-marca, .fab-rotulo { display: none; }
+  @media (min-width: 1024px) {
+    :root { --lateral: 248px; }
+    main { margin-left: var(--lateral); padding-bottom: 56px; }
+    .tela { max-width: 1160px; margin-left: auto; margin-right: auto; padding: 8px 40px 0; }
+    .tela.ativa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; align-items: start; align-content: start; }
+    .tela.ativa > * { grid-column: 1 / -1; min-width: 0; }
+    .tela.ativa > .cartao, .tela.ativa > .kpis { grid-column: auto; }
+    .tela.ativa > .cartao-faltam-dados, .tela.ativa > .cartao-tempo, .tela.ativa > .cartao.recado { grid-column: 1 / -1; }
+    /* Cartão sem par (sem outro cartão antes nem depois) ocupa a linha toda */
+    .tela.ativa > :is(.cartao, .kpis):not(.cartao-faltam-dados, .cartao-tempo, .recado):not(:is(.cartao, .kpis):not(.cartao-faltam-dados, .cartao-tempo, .recado) + *):not(:has(+ :is(.cartao, .kpis):not(.cartao-faltam-dados, .cartao-tempo, .recado))) { grid-column: 1 / -1; }
+    #telaTransacoes.ativa { display: block; max-width: 980px; }
+    #telaTransacoes.ativa > .cartao { grid-column: auto; }
+
+    /* Menu na lateral */
+    nav, nav#navegacao {
+      top: 0; bottom: 0; left: 0; right: auto; width: var(--lateral); height: auto; max-width: none;
+      transform: none; flex-direction: column; justify-content: flex-start; gap: 4px;
+      padding: 22px 14px 24px; border-radius: 0; border: 0;
+      border-right: 1px solid rgba(233,180,76,.20); border-image: none;
+      background: linear-gradient(180deg, rgba(14,11,7,.94), rgba(5,5,6,.94));
+    }
+    .nav-marca { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 6px; margin-bottom: 76px; }
+    .nav-marca img { width: 46px; height: auto; filter: drop-shadow(0 4px 14px rgba(233,180,76,.25)); }
+    .nav-marca .marca-nome { font-size: 18px; letter-spacing: .32em; text-indent: 0; }
+    .nav-marca img { mix-blend-mode: screen; }
+    .nav-marca .marca-sub { font-size: 8px; letter-spacing: .12em; color: var(--ouro); margin-top: 4px; white-space: nowrap; text-align: left; }
+    .nav-marca .marca-sub::before, .nav-marca .marca-sub::after { display: none; }
+    nav button {
+      flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 14px;
+      padding: 12px 14px; border-radius: 12px; font-size: 14.5px; font-weight: 600;
+    }
+    nav button:hover { background: rgba(255,255,255,.04); color: var(--texto); }
+    nav button[aria-selected="true"] { background: rgba(233,180,76,.10); }
+    nav button[aria-selected="true"] svg { transform: none; }
+    nav button[aria-selected="true"]::after { left: 0; right: auto; top: 10px; bottom: 10px; width: 3px; height: auto;
+      background: linear-gradient(180deg, rgba(233,180,76,0), #F7E2A8, rgba(233,180,76,0)); }
+
+    /* "+" vira o botão "Novo lançamento" da lateral */
+    .fab {
+      left: 14px; top: 96px; bottom: auto; transform: none; width: calc(var(--lateral) - 28px); height: 46px;
+      border-radius: 14px; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.45), 0 0 18px rgba(233,180,76,.18);
+    }
+    .fab:hover { filter: brightness(1.06); }
+    .fab:active { transform: scale(.98); }
+    .fab .fab-mais { font-size: 24px; font-weight: 400; line-height: 1; transition: transform .16s ease; }
+    .fab .fab-rotulo { display: inline; }
+    .fab.girado { transform: none; }
+    .fab.girado .fab-mais { transform: rotate(45deg); }
+    .fab.fab-oculto { transform: none; }
+    .menu-novo { left: 14px; top: 152px; bottom: auto; transform: translateY(-6px) scale(.98); transform-origin: top left; }
+    .menu-novo-fundo.aberto .menu-novo { transform: none; }
+    .menu-novo-item:hover { background: var(--cartao-2); }
+
+    /* A marca já está na lateral: no topo do Início ficam só os botões */
+    .marca-topo .marca-esquerda { visibility: hidden; }
+
+    /* Folhas como janela no meio do conteúdo */
+    .folha {
+      left: calc(50% + var(--lateral) / 2); right: auto; top: 50%; bottom: auto;
+      width: min(680px, calc(100vw - var(--lateral) - 64px)); max-height: 86vh;
+      border-radius: 22px; border: 1px solid rgba(233,180,76,.30); padding: 8px 26px 26px;
+      transform: translate(-50%, -47%) scale(.98); opacity: 0; visibility: hidden;
+      transition: transform .2s ease, opacity .2s ease, visibility 0s linear .2s;
+      box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 0 1px rgba(233,180,76,.08);
+    }
+    .folha.aberta { transform: translate(-50%, -50%); opacity: 1; visibility: visible; transition: transform .2s ease, opacity .2s ease; }
+
+    /* Mouse: o que é tocável acende ao passar */
+    button.linha:hover, .kpi:hover, .chip:hover, .segmentos button:hover, .btn:hover { filter: brightness(1.12); }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(233,180,76,.22); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: rgba(233,180,76,.38); }
+  }
 </style>
 </head>
 <body>
@@ -2948,7 +3031,7 @@
   <section class="tela" id="telaMais"></section>
 </main>
 
-<button class="fab" id="fab" aria-label="Novo lançamento">+</button>
+<button class="fab" id="fab" aria-label="Novo lançamento"><span class="fab-mais">+</span><span class="fab-rotulo">Novo lançamento</span></button>
 
 <nav id="navegacao" role="tablist"></nav>
 
@@ -2989,7 +3072,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.131.0';
+  var VERSAO = '5.132.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -2998,6 +3081,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.132.0',
+      data: '2026-12-12',
+      itens: [
+        { r: "Versão para computador: no navegador de tela larga, menu na lateral, cartões em duas colunas e as folhas abrem como janela no meio.", d: "Só CSS em @media (min-width: 1024px); no celular nada muda. #navegacao vira lateral fixa (248px) com a marca (.nav-marca) e o botão \"Novo lançamento\" (o #fab ganhou .fab-mais e .fab-rotulo; o menu do + abre embaixo dele). .tela.ativa vira grade de 2 colunas: cartões e kpis lado a lado, o resto (cabeçalho, abas, avisos) na largura toda; cartão sem par ocupa a linha (:has). Transações seguem numa coluna de 980px. .folha abre centralizada no conteúdo (máx. 680px), fecha clicando fora ou no Esc. A marca do topo do Início some (já está na lateral), ficam o olho, o sino e a engrenagem. Hover nos itens tocáveis e barra de rolagem fina. Conserto que vale também no celular: o quadro \"Taxas do Banco Central\" sem internet usava a classe .aviso (dos avisos do topo, position: fixed) e flutuava por cima da tela; virou .quadro-aviso." }
+      ]
+    },
     {
       versao: '5.131.0',
       data: '2026-12-11',
@@ -12330,6 +12420,12 @@
   function desenharNavegacao() {
     var nav = $('navegacao');
     nav.textContent = '';
+    // A marca da lateral: só aparece na versão para computador.
+    var marca = no('div', 'nav-marca');
+    marca.setAttribute('aria-hidden', 'true');
+    marca.appendChild(imagemDaMarca('selo.webp', 'nav-selo', 256, 200, ''));
+    juntar(marca, juntar(no('div', 'marca-letras'), no('div', 'marca-nome', 'FINANZ'), no('div', 'marca-sub', 'Inteligência financeira')));
+    nav.appendChild(marca);
     TELAS.forEach(function (t) {
       var b = botao(null, null, function () { irPara(t.id); });
       b.setAttribute('role', 'tab');
@@ -28805,7 +28901,7 @@
     });
 
     if (!temTaxas) {
-      var av = no('div', 'quadro-rf aviso');
+      var av = no('div', 'quadro-rf quadro-aviso');
       juntar(av, no('span', 'q-tipo', 'Taxas do Banco Central'),
         no('span', 'q-sub', buscandoTaxasBC || !(taxasBC && taxasBC.falhou)
           ? 'Buscando Selic, CDI e IPCA…' : 'Não consegui buscar as taxas agora. Confira a internet; tento de novo quando você voltar aqui.'));
