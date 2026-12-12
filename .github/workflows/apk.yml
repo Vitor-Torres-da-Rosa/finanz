@@ -1,0 +1,170 @@
+# Monta o APK do Finanz para Android e publica para baixar.
+#
+# Por que existe: pedido do Vitor em 12/12/2026, "Baixar o app para
+# Android" no menu Mais. O APK é uma Trusted Web Activity: abre o site
+# do Finanz pelo Chrome do celular, em tela cheia, então se atualiza
+# junto com o site. Só precisa gerar de novo se mudar o próprio APK
+# (ícone, nome, cores), não a cada versão do app.
+#
+# Onde fica: em Releases, como finanz.apk. O link fixo para baixar é
+#   https://github.com/Vitor-Torres-da-Rosa/finanz/releases/latest/download/finanz.apk
+#
+# ---------------------------------------------------------------------
+# PARA LIGAR (uma vez só):
+#
+# O APK precisa de uma chave de assinatura. Ela é criada aqui mesmo, na
+# primeira vez, e fica guardada CIFRADA numa release chamada "apk-chave".
+# Quem abre a chave é a senha que fica nos segredos do repositório:
+#
+#   GitHub > Settings > Secrets and variables > Actions >
+#   New repository secret. Nome: APK_SENHA. Valor: uma senha longa
+#   (pelo menos 16 caracteres; uma frase de 4 ou 5 palavras serve).
+#
+# Anote essa senha num lugar seguro. Ela não passa por conversa nenhuma
+# e não pode ser trocada depois: sem ela, um APK novo não instala por
+# cima do antigo (é preciso desinstalar e instalar de novo; os dados
+# ficam, porque moram no Chrome).
+#
+# Sem o segredo, o agendamento monta um APK de teste (com chave
+# descartável), não publica nada e avisa que falta a senha.
+# ---------------------------------------------------------------------
+
+name: Gerar o APK do Finanz
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Nome da versão do APK (ex.: 1.0.0)'
+        type: string
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Abrir (ou criar) a chave de assinatura
+        id: chave
+        env:
+          APK_SENHA: ${{ secrets.APK_SENHA }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          PASTA="$RUNNER_TEMP/chave"
+          mkdir -p "$PASTA"
+          CHAVE="$PASTA/chave.p12"
+
+          if [ -z "${APK_SENHA:-}" ]; then
+            echo "::warning::Falta o segredo APK_SENHA. Vou montar um APK de TESTE, com chave descartável, e não vou publicar nada. Como ligar está no começo de .github/workflows/apk.yml."
+            SENHA_TESTE="teste-$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$CHAVE" -storetype PKCS12 \
+              -storepass "$SENHA_TESTE" -keypass "$SENHA_TESTE" -alias finanz \
+              -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Finanz teste" >/dev/null
+            echo "::add-mask::$SENHA_TESTE"
+            echo "APK_SENHA=$SENHA_TESTE" >> "$GITHUB_ENV"
+            echo "modo=teste" >> "$GITHUB_OUTPUT"
+          else
+            if [ "${#APK_SENHA}" -lt 16 ]; then
+              echo "A senha em APK_SENHA tem menos de 16 caracteres. Troque por uma mais longa antes da primeira vez."
+              exit 1
+            fi
+            if gh release download apk-chave -p chave.p12.enc -D "$PASTA" 2>/dev/null; then
+              echo "Achei a chave guardada. Abrindo com a senha..."
+              if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+                   -in "$PASTA/chave.p12.enc" -out "$CHAVE" -pass env:APK_SENHA 2>/dev/null; then
+                echo "A senha em APK_SENHA não abre a chave guardada. Confira o segredo (precisa ser a mesma da primeira vez)."
+                exit 1
+              fi
+            else
+              echo "Primeira vez: criando a chave de assinatura."
+              keytool -genkeypair -keystore "$CHAVE" -storetype PKCS12 \
+                -storepass:env APK_SENHA -keypass:env APK_SENHA -alias finanz \
+                -keyalg RSA -keysize 4096 -validity 36500 \
+                -dname "CN=Finanz, O=Finanz, C=BR" >/dev/null
+              openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 \
+                -in "$CHAVE" -out "$PASTA/chave.p12.enc" -pass env:APK_SENHA
+              gh release create apk-chave "$PASTA/chave.p12.enc" \
+                --target "$GITHUB_SHA" --prerelease \
+                --title "Chave do APK (cifrada)" \
+                --notes "Chave de assinatura do APK do Finanz, cifrada (AES-256, PBKDF2 600 mil rodadas) com a senha do segredo APK_SENHA. Sem a senha, não abre. Não apague: sem ela, os próximos APKs não instalam por cima do atual."
+            fi
+            echo "modo=valendo" >> "$GITHUB_OUTPUT"
+          fi
+
+          keytool -list -v -keystore "$CHAVE" -storepass:env APK_SENHA -alias finanz \
+            | grep -E '^\s*SHA256:' | head -1 | sed -E 's/^\s*SHA256:\s*//' > "$PASTA/digital.txt"
+          echo "Impressão digital (SHA-256) do certificado: $(cat "$PASTA/digital.txt")"
+          echo "APK_CHAVE=$CHAVE" >> "$GITHUB_ENV"
+
+      - name: Montar o APK
+        working-directory: apk
+        env:
+          APK_VERSAO_NOME: ${{ inputs.versao }}
+          APK_VERSAO_CODIGO: ${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Separar o APK e o assetlinks.json
+        run: |
+          set -euo pipefail
+          mkdir -p saida
+          cp apk/app/build/outputs/apk/release/app-release.apk saida/finanz.apk
+          DIGITAL=$(cat "$RUNNER_TEMP/chave/digital.txt")
+          cat > saida/assetlinks.json <<JSON
+          [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+              "namespace": "android_app",
+              "package_name": "io.github.vitortorresdarosa.finanz",
+              "sha256_cert_fingerprints": ["$DIGITAL"]
+            }
+          }]
+          JSON
+          ls -l saida
+          sha256sum saida/finanz.apk
+
+      - name: Guardar para conferir (teste)
+        if: steps.chave.outputs.modo == 'teste'
+        uses: actions/upload-artifact@v4
+        with:
+          name: finanz-apk-teste
+          path: saida/
+          retention-days: 3
+
+      - name: Publicar em Releases
+        if: steps.chave.outputs.modo == 'valendo'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          set -euo pipefail
+          TAG="apk-v${VERSAO}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" saida/finanz.apk saida/assetlinks.json \
+            --target "$GITHUB_SHA" --latest \
+            --title "Finanz para Android ${VERSAO}" \
+            --notes "Baixe o finanz.apk no celular Android e toque para instalar. O app abre o Finanz em tela cheia e se atualiza sozinho junto com o site."
+          echo "Publicado: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/finanz.apk"
+
+      - name: Falta a senha
+        if: steps.chave.outputs.modo == 'teste'
+        run: |
+          echo "O APK de teste montou (está nos artefatos desta execução), mas nada foi publicado."
+          echo "Falta o segredo APK_SENHA. Como ligar está no começo de .github/workflows/apk.yml."
+          exit 1

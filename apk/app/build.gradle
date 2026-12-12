@@ -1,0 +1,47 @@
+// O APK do Finanz: uma Trusted Web Activity (TWA). Ele não tem o app dentro:
+// abre o site do Finanz pelo Chrome do celular, em tela cheia. Por isso o
+// app se atualiza junto com o site, sem baixar o APK de novo.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.vitortorresdarosa.finanz'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.vitortorresdarosa.finanz'
+        minSdk 21
+        targetSdk 34
+        versionCode((System.getenv('APK_VERSAO_CODIGO') ?: '1') as int)
+        versionName(System.getenv('APK_VERSAO_NOME') ?: '1.0.0')
+    }
+
+    // A chave vem do agendamento "Gerar o APK" (.github/workflows/apk.yml),
+    // aberta com a senha que está nos segredos do GitHub. Nunca no repositório.
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('APK_CHAVE') ?: 'sem-chave.p12')
+            storeType 'pkcs12'
+            storePassword System.getenv('APK_SENHA')
+            keyAlias 'finanz'
+            keyPassword System.getenv('APK_SENHA')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
