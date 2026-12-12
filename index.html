@@ -2941,8 +2941,12 @@
      conteúdo usa a largura em duas colunas; as folhas abrem como janela
      no meio. No celular, nada disto vale.
      ===================================================================== */
+  .apk-passos { margin: 10px 0 4px; padding-left: 20px; font-size: 14px; color: var(--suave); line-height: 1.5; }
+  .apk-passos li { margin-bottom: 6px; }
+  .apk-texto { margin: 6px 0 0; }
+  .btn-baixar-apk { margin-top: 14px; width: 100%; }
   .nav-marca, .fab-rotulo { display: none; }
-  @media (min-width: 1024px) {
+  @media (min-width: 960px) {
     :root { --lateral: 248px; }
     main { margin-left: var(--lateral); padding-bottom: 56px; }
     .tela { max-width: 1160px; margin-left: auto; margin-right: auto; padding: 8px 40px 0; }
@@ -3072,7 +3076,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.132.0';
+  var VERSAO = '5.133.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3081,6 +3085,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.133.0',
+      data: '2026-12-12',
+      itens: [
+        { r: "A versão para computador também aparece no modo \"Site para computador\" do Chrome no celular e em janelas menores.", d: "O @media da versão para computador desceu de 1024px para 960px: o modo \"Site para computador\" do Chrome no Android usa uma tela de 980px e caía no layout do celular, miniaturizado. Também ficou pronta (desligada por APK_PUBLICADO até o primeiro APK sair) a linha \"Baixar o app para Android\" em Mais, só no navegador do Android e nunca dentro do próprio APK (referrer android-app://)." }
+      ]
+    },
     {
       versao: '5.132.0',
       data: '2026-12-12',
@@ -31351,6 +31362,55 @@
 
   // ---------- Tela: Mais ----------
 
+  // ---------- App para Android (APK) ----------
+  // Pedido de 12/12/2026. O APK é uma Trusted Web Activity: abre este
+  // mesmo site pelo Chrome, em tela cheia. É montado e assinado pelo
+  // agendamento "Gerar o APK do Finanz" (.github/workflows/apk.yml) e fica
+  // em Releases, num endereço que não muda.
+  var ENDERECO_APK = 'https://github.com/Vitor-Torres-da-Rosa/finanz/releases/latest/download/finanz.apk';
+  // Dentro do APK, o Chrome abre o site com o referrer "android-app://".
+  // Guardado na sessão, vale também depois de recarregar.
+  function abertoPeloApk() {
+    var veioDoApp = /^android-app:\/\//.test(document.referrer || '');
+    try {
+      if (veioDoApp) sessionStorage.setItem('finanz.noApk', '1');
+      return sessionStorage.getItem('finanz.noApk') === '1';
+    } catch (e) { return veioDoApp; }
+  }
+  abertoPeloApk(); // anota já ao abrir: depois de recarregar, o referrer some
+  // Liga quando o primeiro finanz.apk estiver publicado em Releases.
+  var APK_PUBLICADO = false;
+  function mostrarApk() {
+    return APK_PUBLICADO && /Android/i.test(navigator.userAgent || '') && !abertoPeloApk();
+  }
+  var INFO_APK = [
+    'O app para Android é o mesmo Finanz deste site, com ícone na tela inicial e aberto em tela cheia, sem a barra do navegador.',
+    'Ele abre pelo Chrome do celular, então usa a mesma conta e os mesmos dados que você tem no Chrome. E se atualiza sozinho junto com o site: não precisa baixar de novo a cada versão.',
+    'Como não vem da Play Store, o Android pede para permitir a instalação e o Play Protect pode avisar que o app é desconhecido. É o aviso normal para apps instalados por fora da loja.'
+  ];
+  function abrirBaixarApk() {
+    abrirFolha('App para Android', function (folha) {
+      var c = cartao('liso cartao-apk');
+      c.appendChild(topoDeCartao('Finanz no seu Android', null, null, null, { chave: 'mais.apk', titulo: 'App para Android', itens: INFO_APK }));
+      c.appendChild(no('p', 'linha-nota apk-texto', 'Ícone na tela inicial, tela cheia e a mesma conta. O app se atualiza sozinho junto com o site.'));
+      var passos = no('ol', 'apk-passos');
+      [
+        'Toque em "Baixar o APK" e espere o download terminar.',
+        'Abra o arquivo finanz.apk (pela notificação ou na pasta Downloads).',
+        'Se o Android pedir, permita instalar apps desta fonte (o Chrome).',
+        'Se o Play Protect avisar que o app é desconhecido, toque em "Mais detalhes" e "Instalar mesmo assim".'
+      ].forEach(function (t) { passos.appendChild(no('li', null, t)); });
+      c.appendChild(passos);
+      folha.appendChild(c);
+      folha.appendChild(botao('btn btn-ouro btn-baixar-apk', 'Baixar o APK', function () {
+        window.location.href = ENDERECO_APK;
+      }));
+      var nota = no('p', 'linha-nota', 'Já usa o Finanz pelo ícone que o Chrome pôs na tela inicial? Ele continua funcionando; o APK é só outra forma de abrir.');
+      nota.style.margin = '12px 4px 0';
+      folha.appendChild(nota);
+    });
+  }
+
   function desenharMais() {
     var tela = $('telaMais');
     tela.textContent = '';
@@ -31368,6 +31428,18 @@
     }
 
     tela.appendChild(blocoDeAnalise());
+
+    // App para Android: só no navegador do Android (dentro do APK, não).
+    if (mostrarApk()) {
+      var cApk = cartao('liso cartao-apk-mais');
+      var lApk = botao('linha botao-apk', null, abrirBaixarApk);
+      juntar(lApk, selo('#3DDC84', '⬇'),
+        juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', 'Baixar o app para Android'),
+          no('div', 'linha-sub', 'Ícone na tela inicial e tela cheia')),
+        no('div', 'linha-nota', 'APK ›'));
+      cApk.appendChild(lApk);
+      tela.appendChild(cApk);
+    }
 
     // Relatórios
     var cRel = cartao('liso');
