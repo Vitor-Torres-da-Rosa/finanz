@@ -95,6 +95,8 @@ create table if not exists public.contas (
   fechamento    smallint    not null default 0,
   vencimento    smallint    not null default 0,
   limite        bigint      not null default 0,
+  -- Cartão: partes de faturas pagas por outra pessoa (pagamento parcial).
+  pagos_por_outros jsonb    not null default '[]'::jsonb,
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
   excluido_em   timestamptz
@@ -128,6 +130,9 @@ create table if not exists public.lancamentos (
   -- Parcelas de uma compra, ou as repetições de uma despesa fixa: o mesmo
   -- valor aqui junta todas, para dar para apagar o conjunto de uma vez.
   grupo             text        not null default '',
+  -- Pagamento parcial de fatura: "idDoCartão|AAAA-MM" da fatura que esta
+  -- saída ajudou a pagar.
+  paga_fatura       text        not null default '',
   criado_em         timestamptz not null default now(),
   atualizado_em     timestamptz not null default now(),
   excluido_em       timestamptz,
