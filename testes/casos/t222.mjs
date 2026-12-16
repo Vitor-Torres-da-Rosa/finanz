@@ -45,8 +45,10 @@ await page.click('#navegacao button:has-text("Início")').catch(() => {}); await
 const ini = limpo(await page.textContent('#telaInicio'));
 conferir('1. total a pagar nos cartões: dezembro (R$ 2.966,96) + janeiro aberta (R$ 2.474,09), sem a paga e sem a parcela futura',
   /Total a pagar nos cartões\s*R\$ 5\.441,05/.test(ini), (ini.match(/Total a pagar nos cartões.{0,30}/) || [''])[0]);
-conferir('2. o patrimônio desconta: R$ 5.000,00 − R$ 1.000,00 − R$ 2.787,30 nas contas − R$ 5.441,05 nos cartões = −R$ 4.228,35',
-  /Patrimônio líquido\s*-R\$ 4\.228,35/.test(ini), (ini.match(/Patrimônio líquido.{0,30}/) || [''])[0]);
+// Desde 15/12/2026 o patrimônio só desconta a fatura que vence no mês (a
+// de dezembro); a de janeiro fica de fora até o mês virar.
+conferir('2. o patrimônio desconta só a fatura de dezembro: R$ 5.000,00 − R$ 1.000,00 − R$ 2.787,30 − R$ 2.966,96 = −R$ 1.754,26',
+  /Patrimônio líquido\s*i?\s*-R\$ 1\.754,26/.test(ini), (ini.match(/Patrimônio líquido.{0,30}/) || [''])[0]);
 await page.screenshot({ path: dir + '/z222-inicio.png', fullPage: true });
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
 await browser.close();
