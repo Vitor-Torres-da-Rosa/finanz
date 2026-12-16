@@ -2563,6 +2563,7 @@
   .cartao-heroi { position: relative; overflow: hidden; padding: 20px 20px 18px; min-height: 176px; }
   .heroi-topo { display: flex; align-items: center; gap: 10px; font-size: 16.5px; font-weight: 600; position: relative; z-index: 1; }
   .heroi-topo .titulo-icone svg { width: 26px; height: 26px; }
+  .heroi-topo .info-heroi { margin-left: auto; }
   .heroi-valor { font-size: 36px; font-weight: 700; letter-spacing: -.03em; margin: 14px 0 12px; position: relative; z-index: 1;
     text-shadow: 0 2px 18px rgba(0,0,0,.6); }
   .pilula-variacao {
@@ -2605,6 +2606,7 @@
   .kpi.kpi-tile .rotulo { font-size: 13.5px; text-transform: none; letter-spacing: 0; color: var(--texto); font-weight: 600; flex: 1; }
   .kpi-seta { position: absolute; top: 15px; right: 13px; color: var(--ouro); font-size: 20px; line-height: 1; }
   .kpi-cabeca { padding-right: 16px; }
+  .kpi-cabeca .dica-i-botao { flex: 0 0 auto; }
   .kpi.kpi-tile .n { font-size: 18px; margin: 2px 0 4px; }
   .kpi.kpi-tile:active { transform: scale(.985); }
   .kpi.kpi-tile .kpi-extra { border-top-color: rgba(233,180,76,.16); }
@@ -3099,7 +3101,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.135.0';
+  var VERSAO = '5.136.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3108,6 +3110,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.136.0',
+      data: '2026-12-16',
+      itens: [
+        { r: "Patrimônio líquido desconta só a fatura do cartão que vence no mês e não foi paga, e ganhou um \"i\" que explica cada número do Início.", d: "patrimonio() chama dividaDeCartoes(ate, true): fatura com vencimento num mês depois do dia não entra (em dezembro, a que vence em janeiro fica de fora; virando o mês ela passa a descontar até ser paga). Vencida sem pagamento continua descontando. \"Total a pagar nos cartões\" continua com todas as faturas que já começaram. Um \"i\" só, no Patrimônio líquido (inicio.numeros), explica em linguagem simples Patrimônio, Receitas, Despesas, porcentagem, Estimativa, Investido e Análises. O \"i\" de Cartões foi para a versão 5." }
+      ]
+    },
     {
       versao: '5.135.0',
       data: '2026-12-12',
@@ -10323,8 +10332,12 @@
   // de faturas que nunca foram importadas zeravam o total ("Total a pagar
   // nos cartões R$ 0,00" com duas faturas abertas). As parcelas futuras já
   // lançadas não entram: elas ainda não são devidas.
-  function dividaDeCartoes(ate) {
+  // soDoMes (pedido de 15/12/2026): para o patrimônio, só a fatura que
+  // vence no mês do dia (ou antes, se ficou sem pagar). A de janeiro ainda
+  // não pesa em dezembro; vira o mês, passa a pesar até ser paga.
+  function dividaDeCartoes(ate, soDoMes) {
     var dia = ate || hojeTexto();
+    var mesDoDia = dia.slice(0, 7);
     var total = 0;
     estado.contas.forEach(function (c) {
       if (!ehCartao(c)) return;
@@ -10332,6 +10345,7 @@
       total -= c.saldoInicial || 0;
       situacaoDoCartaoEmCache(c.id).faturas.forEach(function (f) {
         if (f.de && f.de > dia) return;
+        if (soDoMes && String(f.vence || f.ate || f.chave || '').slice(0, 7) > mesDoDia) return;
         if (f.situacao === 'paga' && (!f.pagaEm || f.pagaEm <= dia)) return;
         if (!ate) { total += Math.max(f.resta || 0, 0); return; }
         // No passado: o que já tinha sido comprado até aquele dia.
@@ -10377,7 +10391,7 @@
   }
 
   function patrimonio(ate) {
-    return totalEmContas(ate) + totalInvestido(ate) - dividaDeCartoes(ate);
+    return totalEmContas(ate) + totalInvestido(ate) - dividaDeCartoes(ate, true);
   }
 
   // ---------- Aposentadoria ----------
@@ -13435,6 +13449,18 @@
     var icPat = no('span', 'titulo-icone');
     icPat.appendChild(icone('grafico'));
     juntar(topoPat, icPat, no('span', null, 'Patrimônio líquido'));
+    // Um "i" só, aqui, explicando todos os números do topo do Início
+    // (pedido de 15/12/2026).
+    var infoPat = botaoDeInfo('inicio.numeros', 'O que cada número quer dizer', [
+      'Patrimônio líquido: o dinheiro que você tem (contas, Carteira e investimentos) menos a fatura do cartão que vence neste mês e ainda não foi paga. A fatura do mês que vem só entra quando o mês virar.',
+      'Receitas: tudo o que entrou no mês. Dinheiro passado de uma conta sua para outra não conta.',
+      'Despesas: tudo o que você gastou no mês. As compras do cartão entram quando você paga a fatura.',
+      'A porcentagem compara com o mês passado.',
+      'Estimativa: quanto o mês deve fechar, pelo que já aconteceu e pela média dos últimos 3 meses.',
+      'Investido: quanto valem hoje os seus investimentos.',
+      'Análises: para onde foi o seu dinheiro no mês. Toque em qualquer quadro para ver os detalhes.']);
+    infoPat.classList.add('info-heroi');
+    topoPat.appendChild(infoPat);
     cPat.appendChild(topoPat);
     cPat.appendChild(graficoHeroi(seriePatrimonio(30)));
     cPat.appendChild(no('div', 'heroi-valor valorao num', emReais(patrimonio(null))));
@@ -14301,11 +14327,11 @@
 
   function cartaoDeCartoes() {
     var c = cartao('liso');
-    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 4, itens: [
+    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 5, itens: [
         'Cada cartão mostra a fatura que tem de ser paga primeiro: a mais antiga que já fechou e não consta paga. Só depois de paga aparece a aberta, sempre por ordem. Embaixo do nome, o vencimento; embaixo do valor, quanto do limite já está usado.',
         'Toque no cartão para ver as faturas, os gastos e importar a fatura do banco em PDF.',
         'A fatura conta como gasto quando o pagamento dela aparece no extrato de uma conta (no mês do vencimento). Aí os dois ficam ligados, em dourado, e as compras da fatura contam no mês do pagamento, no lugar dele. Antes de pagar, a compra mostra "conta quando a fatura for paga".',
-        '"Total a pagar nos cartões" soma o que falta pagar nas faturas que já começaram (a aberta, a fechada e a vencida); as parcelas futuras ainda não entram. Esse valor desconta do seu patrimônio.'] });
+        '"Total a pagar nos cartões" soma o que falta pagar nas faturas que já começaram (a aberta, a fechada e a vencida); as parcelas futuras ainda não entram. No patrimônio só desconta a fatura que vence neste mês (ou já venceu) e não foi paga; a do mês que vem fica de fora até o mês virar.'] });
     topo.style.padding = '16px 16px 0';
     topo.style.marginBottom = '8px';
     c.appendChild(topo);
