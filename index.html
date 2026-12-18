@@ -3104,7 +3104,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.138.0';
+  var VERSAO = '5.139.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3113,6 +3113,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.139.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Link do cliente: os pagamentos ficam no mês da parcela que pagaram (pago em setembro a de agosto, conta em agosto), com dia pago e vencimento, e aparece a data do acordo.", d: "dadosDoLinkCliente manda, por pagamento, o vencimento, o número e o total da parcela ligada (parcelaId), e a lista de acordos (registros com parcelas: nome e data). cliente.html e o PDF agrupam por mês do vencimento (sem parcela, pela data do pagamento), com o título \"Referente a agosto de 2026\" e o detalhe \"Pago em 02/09/2026 · Parcela 1 de 13 · vencimento 17/08/2026\". \"Acordo feito em 17/07/2026 · Nome\" aparece logo depois do resumo. O \"i\" do link foi para a versão 3." }
+      ]
+    },
     {
       versao: '5.138.0',
       data: '2026-12-18',
@@ -22387,6 +22394,10 @@
       d.pagamentos = pagamentosDoCliente(id).map(function (p) {
         var x = { data: p.data, valor: p.valor };
         if (mostrar.obs && p.obs) x.obs = p.obs;
+        // A parcela a que o pagamento se refere (pedido de 18/12/2026): o
+        // de setembro pode ser o de agosto. O cliente vê pelo vencimento.
+        var parc = p.parcelaId ? achar(estado.parcelas, p.parcelaId) : null;
+        if (parc) { x.venc = parc.vencimento; x.numero = parc.numero; x.total = parc.total; }
         return x;
       });
     }
@@ -22395,6 +22406,13 @@
       d.proximas = parcelasDoCliente(id).filter(function (p) { return !p.quitadaEm; }).map(function (p) {
         return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
       });
+    }
+    // A data em que cada acordo (registro com parcelas) foi feito.
+    if (mostrar.pagamentos || mostrar.proximas) {
+      var comParcelas = {};
+      parcelasDoCliente(id).forEach(function (p) { if (p.servicoId) comParcelas[p.servicoId] = true; });
+      d.acordos = servicosDoCliente(id).filter(function (s) { return comParcelas[s.id]; })
+        .map(function (s) { return { nome: s.nome, data: s.data }; });
     }
     if (mostrar.registros) {
       d.registros = servicosDoCliente(id).map(function (s) { return { nome: s.nome, data: s.data, valor: s.valor }; });
@@ -22500,6 +22518,12 @@
       if (d.resumo.total != null) linha('Total combinado', '', emReais(d.resumo.total));
       if (d.resumo.pago != null) linha('Já pago', '', emReais(d.resumo.pago), VERDE);
       if (d.resumo.falta != null) linha('Falta pagar', '', emReais(d.resumo.falta));
+      (d.acordos || []).forEach(function (a) { linha('Acordo feito em ' + dataBr(a.data), a.nome || '', ''); });
+      y += 8;
+    }
+    if (!d.resumo && d.acordos && d.acordos.length) {
+      titulo('ACORDO');
+      d.acordos.forEach(function (a) { linha('Acordo feito em ' + dataBr(a.data), a.nome || '', ''); });
       y += 8;
     }
     if (d.pagamentos) {
@@ -22508,13 +22532,19 @@
       // Mês a mês, do mais antigo ao mais recente, com o total do mês e os
       // pagamentos dele embaixo (pedido de 18/12/2026; no PDF vai tudo aberto).
       var porMesPdf = {};
-      d.pagamentos.forEach(function (p) { var k = String(p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
+      d.pagamentos.forEach(function (p) { var k = String(p.venc || p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
       Object.keys(porMesPdf).sort().forEach(function (k) {
-        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
+        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.venc || '') + String(a.data) < String(b.venc || '') + String(b.data) ? -1 : 1; });
         var soma = itens.reduce(function (t, p) { return t + (p.valor || 0); }, 0);
         var nomeMes = /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data';
-        linha(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
-        itens.forEach(function (p) { linha('    ' + dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+        var temRef = itens.some(function (p) { return p.venc; });
+        linha(temRef && nomeMes !== 'Sem data' ? 'Referente a ' + nomeMes : nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
+        itens.forEach(function (p) {
+          var subPg = [];
+          if (p.numero) subPg.push('Parcela ' + p.numero + ' de ' + p.total + ' · vencimento ' + dataBr(p.venc));
+          if (p.obs) subPg.push(p.obs);
+          linha('    Pago em ' + dataBr(p.data), subPg.join(' · '), emReais(p.valor), VERDE);
+        });
       });
       y += 8;
     }
@@ -22570,12 +22600,14 @@
     abrirFolha('Para o cliente', function (folha) {
       folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
       var cOp = cartao('liso cartao-link-cliente');
-      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 2, titulo: 'Link e PDF para o cliente', itens: [
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 3, titulo: 'Link e PDF para o cliente', itens: [
         'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
         'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
         'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
         '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
-        'Os pagamentos recebidos aparecem mês a mês, do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês. No link, "Mostrar detalhes" abre o dia e o valor de cada pagamento; no PDF vai tudo aberto.',
+        'Os pagamentos recebidos são separados pelo mês de referência, o vencimento da parcela que pagaram: pago em setembro a parcela de agosto, ele entra em agosto. Vão do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês.',
+        'Em "Mostrar detalhes" aparece o dia em que foi pago, a parcela e o vencimento dela. No PDF vai tudo aberto.',
+        'Aparece também a data em que o acordo foi feito: a data do registro (por exemplo, o dia do investimento).',
         'O PDF usa as mesmas escolhas e não precisa de internet.'] });
       topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
       cOp.appendChild(topo);

@@ -48,6 +48,8 @@
   .verde { color: var(--verde); } .ouro { color: var(--ouro); } .vermelho { color: var(--vermelho); }
   .mes-pago { border-bottom: 1px solid rgba(198,158,78,.12); padding-bottom: 8px; margin-bottom: 4px; }
   .mes-pago:last-child { border-bottom: 0; }
+  .acordos { margin: 10px 0 2px; font-size: 13px; color: #b9ad94; }
+  .acordos .acordo + .acordo { margin-top: 4px; }
   .mes-cabeca { border-bottom: 0; padding-bottom: 4px; }
   .mes-cabeca .t { font-weight: 700; }
   .mostrar-detalhes { background: transparent; border: 0; color: var(--ouro); font-size: 13.5px; font-weight: 600;
@@ -154,6 +156,14 @@
       c.appendChild(g);
       pagina.appendChild(c);
     }
+    // Quando o acordo foi feito (a data do registro, pedido de 18/12/2026).
+    if (d.acordos && d.acordos.length) {
+      var ca = no('div', 'acordos');
+      d.acordos.forEach(function (a) {
+        ca.appendChild(no('div', 'acordo', 'Acordo feito em ' + dataBr(a.data) + (a.nome ? ' · ' + a.nome : '')));
+      });
+      if (c) c.appendChild(ca); else pagina.appendChild(ca);
+    }
 
     if (d.pagamentos) {
       var cp = no('section', 'cartao');
@@ -163,9 +173,12 @@
       // valor de cada pagamento (pedido de 18/12/2026).
       var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
       var meses = [], porMes = {};
+      // Separa pelo mês de referência (o vencimento da parcela que o
+      // pagamento quitou): pago em setembro a parcela de agosto, conta em agosto.
       d.pagamentos.forEach(function (p) {
-        var k = String(p.data || '').slice(0, 7);
-        if (!porMes[k]) { porMes[k] = { total: 0, itens: [] }; meses.push(k); }
+        var k = String(p.venc || p.data || '').slice(0, 7);
+        if (!porMes[k]) { porMes[k] = { total: 0, itens: [], ref: false }; meses.push(k); }
+        if (p.venc) porMes[k].ref = true;
         porMes[k].total += p.valor || 0;
         porMes[k].itens.push(p);
       });
@@ -173,11 +186,15 @@
       meses.sort();
       meses.forEach(function (k) {
         var m = porMes[k];
-        m.itens.sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : String(a.data) > String(b.data) ? 1 : 0; });
+        m.itens.sort(function (a, b) {
+          var x = String(a.venc || '') + String(a.data), y = String(b.venc || '') + String(b.data);
+          return x < y ? -1 : x > y ? 1 : 0;
+        });
         var bloco = no('div', 'mes-pago');
         var cab = no('div', 'linha mes-cabeca');
         var q = no('div', 'q');
-        q.appendChild(no('div', 't', /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data'));
+        var nomeMes = /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data';
+        q.appendChild(no('div', 't', m.ref && nomeMes !== 'Sem data' ? 'Referente a ' + nomeMes.charAt(0).toLowerCase() + nomeMes.slice(1) : nomeMes));
         q.appendChild(no('div', 's', m.itens.length === 1 ? '1 pagamento' : m.itens.length + ' pagamentos'));
         cab.appendChild(q);
         cab.appendChild(no('div', 'v verde', emReais(m.total)));
@@ -187,8 +204,11 @@
         m.itens.forEach(function (p) {
           var l = no('div', 'linha');
           var qq = no('div', 'q');
-          qq.appendChild(no('div', 't', dataBr(p.data)));
-          if (p.obs) qq.appendChild(no('div', 's', p.obs));
+          qq.appendChild(no('div', 't', 'Pago em ' + dataBr(p.data)));
+          var sub = [];
+          if (p.numero) sub.push('Parcela ' + p.numero + ' de ' + p.total + ' · vencimento ' + dataBr(p.venc));
+          if (p.obs) sub.push(p.obs);
+          if (sub.length) qq.appendChild(no('div', 's', sub.join(' · ')));
           l.appendChild(qq);
           l.appendChild(no('div', 'v verde', emReais(p.valor)));
           det.appendChild(l);
