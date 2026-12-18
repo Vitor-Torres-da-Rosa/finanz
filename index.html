@@ -2643,7 +2643,10 @@
   .conferencia-saldo { margin-top: 6px; font-size: 13px; }
   .linha-sub-2.azul-claro { color: #38BDF8; }
   .lista-parcelas.com-rolagem {
-    max-height: 430px; overflow-y: auto; overscroll-behavior: contain;
+    /* Chegando ao fim da lista, o dedo continua rolando a folha (pedido de
+       18/12/2026: com "contain" a última parcela ficava presa embaixo da
+       tela). A altura cabe em celular baixo. */
+    max-height: min(430px, 55vh); overflow-y: auto; overscroll-behavior-y: auto;
     scrollbar-width: thin; scrollbar-color: var(--ouro) rgba(255,255,255,.06);
     border-top: 1px solid rgba(198,158,78,.14); border-bottom: 1px solid rgba(198,158,78,.14);
   }
@@ -3101,7 +3104,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.137.0';
+  var VERSAO = '5.138.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3110,6 +3113,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.138.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Parcelas: a lista comprida rola até a última, e na parcela paga em parte dá para lançar o outro pagamento direto do pagamento dela.", d: "lista-parcelas.com-rolagem: tirei o overscroll-behavior contain (chegando ao fim, o dedo continua rolando a folha; antes a última parcela ficava presa embaixo da tela) e a altura passou a min(430px, 55vh). Em \"Editar pagamento\" de uma parcela que ainda deve, o botão \"+ Outro pagamento nesta parcela · falta R$ X\" abre o Registrar pagamento da mesma parcela, já com o valor que falta." }
+      ]
+    },
     {
       versao: '5.137.0',
       data: '2026-12-18',
@@ -25891,7 +25901,7 @@
     });
   }
 
-  function abrirFolhaPagamento(clienteId, pagamentoId, parcelaId) {
+  function abrirFolhaPagamento(clienteId, pagamentoId, parcelaId, valorInicial) {
     var existente = pagamentoId ? achar(estado.pagamentos, pagamentoId) : null;
     var parcela = parcelaId ? achar(estado.parcelas, parcelaId) : null;
     if (!parcela && existente && existente.parcelaId) parcela = achar(estado.parcelas, existente.parcelaId);
@@ -25921,7 +25931,7 @@
     abrirFolha(existente ? 'Editar pagamento' : 'Registrar pagamento', function (folha) {
       var forma = no('div');
 
-      var campoValorEl = entradaValor(existente ? existente.valor : 0, true);
+      var campoValorEl = entradaValor(existente ? existente.valor : (valorInicial || 0), true);
       campoValorEl.style.color = 'var(--verde)';
       forma.appendChild(campo('Valor recebido', campoValorEl));
 
@@ -26408,6 +26418,18 @@
         voltarNavegacao();
         avisar(existente ? 'Pagamento atualizado.' : 'Pagamento registrado.');
       }));
+
+      // Parcela paga em partes (pedido de 18/12/2026): daqui mesmo dá para
+      // lançar o outro pagamento dela, já com o que falta.
+      var parcelaDoPg = existente && existente.parcelaId ? achar(estado.parcelas, existente.parcelaId) : null;
+      if (parcelaDoPg && faltaNaParcela(parcelaDoPg) > 0) {
+        var faltaPg = faltaNaParcela(parcelaDoPg);
+        acoes.appendChild(botao('btn btn-fantasma btn-outro-pg-parcela',
+          '+ Outro pagamento nesta parcela · falta ' + emReais(faltaPg), function () {
+            voltarNavegacao();
+            setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaDoPg.id, faltaPg); }, 60);
+          }));
+      }
 
       if (existente) {
         acoes.appendChild(botao('btn btn-perigo', 'Excluir pagamento', function () {
