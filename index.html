@@ -3101,7 +3101,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.136.0';
+  var VERSAO = '5.137.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3110,6 +3110,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.137.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Link e PDF do cliente: os pagamentos recebidos aparecem com o total de cada mês, do mais antigo ao mais recente, e \"Mostrar detalhes\" abre os dias e valores.", d: "cliente.html agrupa d.pagamentos por mês (AAAA-MM), em ordem crescente, com o nome do mês, quantos pagamentos e o total; cada mês tem \"Mostrar detalhes\" / \"Esconder detalhes\" com a data, a observação e o valor de cada pagamento, também em ordem de data. Na impressão os detalhes vão abertos. O PDF (pdfDoCliente) segue a mesma ordem, com a linha do mês e os pagamentos embaixo. O \"i\" do Link e PDF (clientes.link) foi para a versão 2." }
+      ]
+    },
     {
       versao: '5.136.0',
       data: '2026-12-16',
@@ -22488,7 +22495,17 @@
     if (d.pagamentos) {
       titulo('PAGAMENTOS RECEBIDOS');
       if (!d.pagamentos.length) linha('Nenhum pagamento ainda.', '', '');
-      d.pagamentos.forEach(function (p) { linha(dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      // Mês a mês, do mais antigo ao mais recente, com o total do mês e os
+      // pagamentos dele embaixo (pedido de 18/12/2026; no PDF vai tudo aberto).
+      var porMesPdf = {};
+      d.pagamentos.forEach(function (p) { var k = String(p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
+      Object.keys(porMesPdf).sort().forEach(function (k) {
+        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
+        var soma = itens.reduce(function (t, p) { return t + (p.valor || 0); }, 0);
+        var nomeMes = /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data';
+        linha(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
+        itens.forEach(function (p) { linha('    ' + dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      });
       y += 8;
     }
     if (d.proximas) {
@@ -22543,11 +22560,12 @@
     abrirFolha('Para o cliente', function (folha) {
       folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
       var cOp = cartao('liso cartao-link-cliente');
-      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', titulo: 'Link e PDF para o cliente', itens: [
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 2, titulo: 'Link e PDF para o cliente', itens: [
         'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
         'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
         'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
         '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
+        'Os pagamentos recebidos aparecem mês a mês, do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês. No link, "Mostrar detalhes" abre o dia e o valor de cada pagamento; no PDF vai tudo aberto.',
         'O PDF usa as mesmas escolhas e não precisa de internet.'] });
       topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
       cOp.appendChild(topo);

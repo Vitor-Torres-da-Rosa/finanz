@@ -46,6 +46,14 @@
   .linha .s { font-size: 12.5px; color: var(--fraco); margin-top: 2px; overflow-wrap: anywhere; }
   .linha .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .verde { color: var(--verde); } .ouro { color: var(--ouro); } .vermelho { color: var(--vermelho); }
+  .mes-pago { border-bottom: 1px solid rgba(198,158,78,.12); padding-bottom: 8px; margin-bottom: 4px; }
+  .mes-pago:last-child { border-bottom: 0; }
+  .mes-cabeca { border-bottom: 0; padding-bottom: 4px; }
+  .mes-cabeca .t { font-weight: 700; }
+  .mostrar-detalhes { background: transparent; border: 0; color: var(--ouro); font-size: 13.5px; font-weight: 600;
+    padding: 4px 0 6px; cursor: pointer; }
+  .mes-detalhes { margin: 2px 0 4px 12px; padding-left: 12px; border-left: 2px solid rgba(233,180,76,.3); }
+  .mes-detalhes .linha .t { font-size: 14px; color: var(--suave); }
   .vazio { color: var(--fraco); font-size: 14px; padding: 6px 0; }
   .rodape { color: var(--fraco); font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.5; }
   .botao { display: block; width: 100%; margin: 18px 0 0; padding: 13px; border-radius: 14px; border: 1px solid var(--borda);
@@ -55,7 +63,8 @@
     :root { --fundo: #fff; --cartao: #fff; --texto: #111; --suave: #555; --fraco: #666; --borda: #ccc; --ouro: #9a6a10; --verde: #11784f; }
     body { padding: 0; }
     .cartao { background: #fff; break-inside: avoid; }
-    .botao { display: none; }
+    .botao, .mostrar-detalhes { display: none; }
+    .mes-detalhes[hidden] { display: block; }
   }
 </style>
 </head>
@@ -150,14 +159,51 @@
       var cp = no('section', 'cartao');
       cp.appendChild(no('h2', null, 'Pagamentos recebidos'));
       if (!d.pagamentos.length) cp.appendChild(no('div', 'vazio', 'Nenhum pagamento ainda.'));
+      // Um total por mês e, embaixo, "Mostrar detalhes" com o dia e o
+      // valor de cada pagamento (pedido de 18/12/2026).
+      var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      var meses = [], porMes = {};
       d.pagamentos.forEach(function (p) {
-        var l = no('div', 'linha');
+        var k = String(p.data || '').slice(0, 7);
+        if (!porMes[k]) { porMes[k] = { total: 0, itens: [] }; meses.push(k); }
+        porMes[k].total += p.valor || 0;
+        porMes[k].itens.push(p);
+      });
+      // Do mês mais antigo, em cima, para o mais recente, embaixo.
+      meses.sort();
+      meses.forEach(function (k) {
+        var m = porMes[k];
+        m.itens.sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : String(a.data) > String(b.data) ? 1 : 0; });
+        var bloco = no('div', 'mes-pago');
+        var cab = no('div', 'linha mes-cabeca');
         var q = no('div', 'q');
-        q.appendChild(no('div', 't', dataBr(p.data)));
-        if (p.obs) q.appendChild(no('div', 's', p.obs));
-        l.appendChild(q);
-        l.appendChild(no('div', 'v verde', emReais(p.valor)));
-        cp.appendChild(l);
+        q.appendChild(no('div', 't', /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data'));
+        q.appendChild(no('div', 's', m.itens.length === 1 ? '1 pagamento' : m.itens.length + ' pagamentos'));
+        cab.appendChild(q);
+        cab.appendChild(no('div', 'v verde', emReais(m.total)));
+        bloco.appendChild(cab);
+        var det = no('div', 'mes-detalhes');
+        det.hidden = true;
+        m.itens.forEach(function (p) {
+          var l = no('div', 'linha');
+          var qq = no('div', 'q');
+          qq.appendChild(no('div', 't', dataBr(p.data)));
+          if (p.obs) qq.appendChild(no('div', 's', p.obs));
+          l.appendChild(qq);
+          l.appendChild(no('div', 'v verde', emReais(p.valor)));
+          det.appendChild(l);
+        });
+        var b = no('button', 'mostrar-detalhes', 'Mostrar detalhes ▾');
+        b.type = 'button';
+        b.setAttribute('aria-expanded', 'false');
+        b.addEventListener('click', function () {
+          det.hidden = !det.hidden;
+          b.textContent = det.hidden ? 'Mostrar detalhes ▾' : 'Esconder detalhes ▴';
+          b.setAttribute('aria-expanded', det.hidden ? 'false' : 'true');
+        });
+        bloco.appendChild(b);
+        bloco.appendChild(det);
+        cp.appendChild(bloco);
       });
       pagina.appendChild(cp);
     }
