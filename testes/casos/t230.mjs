@@ -1,0 +1,47 @@
+// Pedido do Vitor em 18/12/2026: no link do cliente, os pagamentos
+// recebidos mostram o total de cada mês, do mais antigo (em cima) ao mais
+// recente (embaixo), e "Mostrar detalhes" abre o dia e o valor de cada um.
+// Dados fictícios.
+import { chromium, dir, ENDERECO } from '../comum.mjs';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2 })).newPage();
+page.on('pageerror', e => console.log('PAGEERROR:', e.message));
+let falhas = 0;
+const conferir = (rotulo, ok, achado) => { if (!ok) falhas++; console.log((ok ? 'ok   ' : 'FALHA') + ' · ' + rotulo + (achado === undefined ? '' : ' · ' + achado)); };
+const limpo = (t) => (t || '').replace(/\s+/g, ' ').trim();
+const base = ENDERECO.replace(/index\.html.*$/, '');
+
+// Monta o conteúdo cifrado do jeito que o app manda.
+await page.goto(base + 'cliente.html', { waitUntil: 'domcontentloaded' });
+const link = await page.evaluate(async () => {
+  const b64 = (u) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const id = b64(crypto.getRandomValues(new Uint8Array(16)));
+  const chave = crypto.getRandomValues(new Uint8Array(32));
+  const d = { cliente: 'Cliente Exemplo', de: 'Fulana de Tal', pagamentos: [
+    { data: '2026-12-15', valor: 50000, obs: 'Sander' }, { data: '2026-12-10', valor: 100000, obs: 'Sander' },
+    { data: '2026-12-12', valor: 30000, obs: 'Edison' }, { data: '2026-11-17', valor: 50000 },
+    { data: '2026-11-01', valor: 50000 }, { data: '2026-09-02', valor: 300000 }] };
+  const k = await crypto.subtle.importKey('raw', chave, { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cif = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(id) }, k, new TextEncoder().encode(JSON.stringify(d))));
+  const tudo = new Uint8Array(12 + cif.length); tudo.set(iv); tudo.set(cif, 12);
+  return { id, chave: b64(chave), dados: 'link1:' + b64(tudo) };
+});
+await page.route('**/rpc/ver_link_cliente', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ dados: link.dados }) }));
+await page.goto('about:blank');
+await page.goto(base + 'cliente.html#' + link.id + '.' + link.chave, { waitUntil: 'networkidle' }); await page.waitForTimeout(800);
+
+const meses = await page.evaluate(() => [...document.querySelectorAll('.mes-cabeca')].map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+conferir('1. um total por mês, do mais antigo para o mais recente', meses.length === 3 &&
+  /^Setembro de 2026\s*1 pagamento\s*R\$ 3\.000,00$/.test(meses[0]) && /^Novembro de 2026\s*2 pagamentos\s*R\$ 1\.000,00$/.test(meses[1]) &&
+  /^Dezembro de 2026\s*3 pagamentos\s*R\$ 1\.800,00$/.test(meses[2]), meses.join(' | '));
+conferir('2. os detalhes começam fechados', await page.evaluate(() => [...document.querySelectorAll('.mes-detalhes')].every(e => e.hidden)));
+await page.locator('.mes-pago').nth(2).locator('.mostrar-detalhes').click(); await page.waitForTimeout(300);
+const det = limpo(await page.locator('.mes-pago').nth(2).locator('.mes-detalhes').textContent());
+conferir('3. "Mostrar detalhes" abre o dia e o valor de cada pagamento, em ordem de data', /10\/12\/2026\s*Sander\s*R\$ 1\.000,00\s*12\/12\/2026\s*Edison\s*R\$ 300,00\s*15\/12\/2026\s*Sander\s*R\$ 500,00/.test(det), det);
+conferir('4. o botão vira "Esconder detalhes"', /Esconder detalhes/.test(await page.locator('.mes-pago').nth(2).locator('.mostrar-detalhes').textContent()));
+await page.locator('.cartao:has(.mes-pago)').screenshot({ path: dir + '/z230-cliente-meses.png' });
+
+console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
+await browser.close();
+process.exit(falhas ? 1 : 0);
