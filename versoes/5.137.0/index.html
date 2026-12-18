@@ -2563,6 +2563,7 @@
   .cartao-heroi { position: relative; overflow: hidden; padding: 20px 20px 18px; min-height: 176px; }
   .heroi-topo { display: flex; align-items: center; gap: 10px; font-size: 16.5px; font-weight: 600; position: relative; z-index: 1; }
   .heroi-topo .titulo-icone svg { width: 26px; height: 26px; }
+  .heroi-topo .info-heroi { margin-left: auto; }
   .heroi-valor { font-size: 36px; font-weight: 700; letter-spacing: -.03em; margin: 14px 0 12px; position: relative; z-index: 1;
     text-shadow: 0 2px 18px rgba(0,0,0,.6); }
   .pilula-variacao {
@@ -2605,6 +2606,7 @@
   .kpi.kpi-tile .rotulo { font-size: 13.5px; text-transform: none; letter-spacing: 0; color: var(--texto); font-weight: 600; flex: 1; }
   .kpi-seta { position: absolute; top: 15px; right: 13px; color: var(--ouro); font-size: 20px; line-height: 1; }
   .kpi-cabeca { padding-right: 16px; }
+  .kpi-cabeca .dica-i-botao { flex: 0 0 auto; }
   .kpi.kpi-tile .n { font-size: 18px; margin: 2px 0 4px; }
   .kpi.kpi-tile:active { transform: scale(.985); }
   .kpi.kpi-tile .kpi-extra { border-top-color: rgba(233,180,76,.16); }
@@ -2757,6 +2759,29 @@
   .painel-fatura .dica-arrastar { font-size: 11.5px; color: var(--fraco); text-align: center; margin: 8px 0 2px; }
   .subtitulo-fatura { font-size: 13px; font-weight: 700; color: var(--suave); padding: 14px 16px 4px;
     text-transform: uppercase; letter-spacing: .05em; }
+  /* Pagamento parcial de fatura (12/12/2026). */
+  .situacao-grande .vinculo-fatura.parcial { color: var(--ouro); border-color: rgba(233,180,76,.4); border-style: dashed; }
+  .parcela-linha.parte-paga { align-items: center; }
+  .parcela-linha.parte-paga .q { flex: 1 1 auto; min-width: 0; }
+  .parcela-linha.parte-paga .v { white-space: nowrap; }
+  .tirar-parte { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--borda);
+    background: transparent; color: var(--suave); font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+  .btn-parcial { width: 100%; margin: 12px 0 8px; }
+  .resumo-parcial { margin-top: 6px; }
+  .formas-parcial .forma-parcial { margin-top: 12px; }
+  .forma-cabeca { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 28px; }
+  .forma-numero { font-size: 13px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
+  .forma-parcial .segmentos { margin-bottom: 12px; }
+  .forma-extrato { font-size: 13px; color: var(--ouro); font-weight: 600; }
+  .campos-parcial { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .campos-parcial > .campo { min-width: 0; }
+  .achei-parcial { margin: 10px 0 0; padding: 12px 14px; border-radius: 14px;
+    border: 1px dashed rgba(233,180,76,.55); background: rgba(233,180,76,.06); }
+  .achei-parcial strong { display: block; font-size: 14px; margin-bottom: 4px; }
+  .achei-parcial p { margin: 0 0 8px; font-size: 13px; color: var(--suave); line-height: 1.4; }
+  .achei-botoes { display: flex; gap: 8px; }
+  .btn-mais-forma { width: 100%; margin-top: 12px; }
+  .btn-salvar-parcial { width: 100%; margin-top: 10px; }
   .parcelas-faltando { margin: 6px 16px 12px; padding: 12px 14px; border-radius: 14px;
     border: 1px dashed rgba(233,180,76,.55); background: rgba(233,180,76,.06); }
   .parcelas-faltando strong { display: block; font-size: 14px; margin-bottom: 4px; }
@@ -2941,8 +2966,12 @@
      conteúdo usa a largura em duas colunas; as folhas abrem como janela
      no meio. No celular, nada disto vale.
      ===================================================================== */
+  .apk-passos { margin: 10px 0 4px; padding-left: 20px; font-size: 14px; color: var(--suave); line-height: 1.5; }
+  .apk-passos li { margin-bottom: 6px; }
+  .apk-texto { margin: 6px 0 0; }
+  .btn-baixar-apk { margin-top: 14px; width: 100%; }
   .nav-marca, .fab-rotulo { display: none; }
-  @media (min-width: 1024px) {
+  @media (min-width: 960px) {
     :root { --lateral: 248px; }
     main { margin-left: var(--lateral); padding-bottom: 56px; }
     .tela { max-width: 1160px; margin-left: auto; margin-right: auto; padding: 8px 40px 0; }
@@ -3072,7 +3101,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.132.0';
+  var VERSAO = '5.137.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3081,6 +3110,41 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.137.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Link e PDF do cliente: os pagamentos recebidos aparecem com o total de cada mês, do mais antigo ao mais recente, e \"Mostrar detalhes\" abre os dias e valores.", d: "cliente.html agrupa d.pagamentos por mês (AAAA-MM), em ordem crescente, com o nome do mês, quantos pagamentos e o total; cada mês tem \"Mostrar detalhes\" / \"Esconder detalhes\" com a data, a observação e o valor de cada pagamento, também em ordem de data. Na impressão os detalhes vão abertos. O PDF (pdfDoCliente) segue a mesma ordem, com a linha do mês e os pagamentos embaixo. O \"i\" do Link e PDF (clientes.link) foi para a versão 2." }
+      ]
+    },
+    {
+      versao: '5.136.0',
+      data: '2026-12-16',
+      itens: [
+        { r: "Patrimônio líquido desconta só a fatura do cartão que vence no mês e não foi paga, e ganhou um \"i\" que explica cada número do Início.", d: "patrimonio() chama dividaDeCartoes(ate, true): fatura com vencimento num mês depois do dia não entra (em dezembro, a que vence em janeiro fica de fora; virando o mês ela passa a descontar até ser paga). Vencida sem pagamento continua descontando. \"Total a pagar nos cartões\" continua com todas as faturas que já começaram. Um \"i\" só, no Patrimônio líquido (inicio.numeros), explica em linguagem simples Patrimônio, Receitas, Despesas, porcentagem, Estimativa, Investido e Análises. O \"i\" de Cartões foi para a versão 5." }
+      ]
+    },
+    {
+      versao: '5.135.0',
+      data: '2026-12-12',
+      itens: [
+        { r: "Pagamento parcial de fatura: diga de onde veio cada parte (sua conta, Carteira ou outra pessoa), veja quanto falta e o app acha o resto no extrato do banco do cartão.", d: "Botão \"Pagamento parcial\" na fatura que ainda deve. Cada forma é \"Eu (titular)\" — conta de onde saiu, valor e data; vira uma despesa Financeiro · Pagamento de fatura e desconta do saldo, ou usa a saída que já está no extrato daquela conta, sem duplicar — ou \"Outra pessoa\", só nome e valor, guardado no cartão. Junta quantas formas quiser e mostra o que falta. Se o cartão é de um banco com conta aqui, procura no extrato desse banco uma saída do valor exato que falta (entre o fechamento e 20 dias depois do vencimento) e pergunta; depois de salvar procura mais uma vez e para. Sem fechar o valor a fatura fica pendente (\"Paga em parte\"), devendo só o resto, e o limite do cartão acompanha; fechou, fica paga e vinculada. Cada parte tem o × para desfazer. Campos novos: lancamentos.paga_fatura e contas.pagos_por_outros (migração 28). \"i\" novo (fatura.parcial) e o das Faturas na versão 7." }
+      ]
+    },
+    {
+      versao: '5.134.0',
+      data: '2026-12-12',
+      itens: [
+        { r: "App para Android: em Mais, \"Baixar o app para Android\" instala o Finanz com ícone na tela inicial e em tela cheia.", d: "APK_PUBLICADO ligado: o primeiro finanz.apk saiu em Releases (apk-v1.0.0-4), montado e assinado pelo agendamento Gerar o APK do Finanz. É uma Trusted Web Activity (androidbrowserhelper 2.5.0, pacote io.github.vitortorresdarosa.finanz): abre o site pelo Chrome, então usa a mesma conta e os mesmos dados do Chrome e se atualiza junto com o site. A linha aparece só no navegador do Android e some dentro do próprio APK (referrer android-app://, guardado na sessão). A folha explica a instalação por fora da loja e o aviso do Play Protect; ganhou o \"i\" (mais.apk). Até o assetlinks.json estar na raiz de vitor-torres-da-rosa.github.io, o Chrome mostra uma barrinha com o endereço no topo do app." }
+      ]
+    },
+    {
+      versao: '5.133.0',
+      data: '2026-12-12',
+      itens: [
+        { r: "A versão para computador também aparece no modo \"Site para computador\" do Chrome no celular e em janelas menores.", d: "O @media da versão para computador desceu de 1024px para 960px: o modo \"Site para computador\" do Chrome no Android usa uma tela de 980px e caía no layout do celular, miniaturizado. Também ficou pronta (desligada por APK_PUBLICADO até o primeiro APK sair) a linha \"Baixar o app para Android\" em Mais, só no navegador do Android e nunca dentro do próprio APK (referrer android-app://)." }
+      ]
+    },
     {
       versao: '5.132.0',
       data: '2026-12-12',
@@ -6051,7 +6115,8 @@
           banco: texto(c.banco).slice(0, 20),
           fechamento: Math.min(Math.max(inteiro(c.fechamento), 0), 31),
           vencimento: Math.min(Math.max(inteiro(c.vencimento), 0), 31),
-          limite: Math.max(inteiro(c.limite), 0)
+          limite: Math.max(inteiro(c.limite), 0),
+          pagosPorOutros: limparPagosPorOutros(c.pagosPorOutros)
         };
       });
     }
@@ -6079,6 +6144,9 @@
           // A fatura do cartão em que a compra entra (a chave, mês do
           // fechamento), quando a data é a do vencimento (01/12/2026).
           fatura: /^\d{4}-\d{2}$/.test(texto(l.fatura)) ? texto(l.fatura) : '',
+          // Pagamento parcial (12/12/2026): "idDoCartão|AAAA-MM", a fatura
+          // que esta saída ajudou a pagar.
+          pagaFatura: chaveDePagaFatura(l.pagaFatura),
           criadoEm: inteiro(l.criadoEm) || Date.now()
         };
       });
@@ -8402,7 +8470,8 @@
         return vivo({ id: c.id, user_id: uid, nome: c.nome, tipo: c.tipo,
                  saldo_inicial: c.saldoInicial, cor: c.cor, banco: c.banco || '',
                  fechamento: c.fechamento || 0, vencimento: c.vencimento || 0,
-                 limite: c.limite || 0 });
+                 limite: c.limite || 0,
+                 pagos_por_outros: c.pagosPorOutros || [] });
       }),
       lancamentos: estado.lancamentos.map(function (l) {
         return vivo({
@@ -8413,6 +8482,7 @@
           par_transferencia: l.parTransferencia || '',
           grupo: l.grupo || '',
           fatura: l.fatura || '',
+          paga_fatura: l.pagaFatura || '',
           conta_id: ouNulo(l.contaId), conta_destino_id: ouNulo(l.contaDestinoId)
         });
       }),
@@ -9002,11 +9072,15 @@
       novo.orcamentos.geral = perfil.orcamento_geral || 0;
     }
 
+    var contaLocal = {};
+    (estado.contas || []).forEach(function (c) { contaLocal[c.id] = c; });
     novo.contas = (r.contas || []).map(function (c) {
       return { id: c.id, nome: c.nome, tipo: c.tipo, saldoInicial: c.saldo_inicial,
                cor: c.cor, banco: c.banco || '',
                fechamento: c.fechamento || 0, vencimento: c.vencimento || 0,
-               limite: c.limite || 0 };
+               limite: c.limite || 0,
+               pagosPorOutros: limparPagosPorOutros('pagos_por_outros' in c ? c.pagos_por_outros
+                 : (contaLocal[c.id] || {}).pagosPorOutros) };
     });
 
     // Campo novo que o servidor ainda não tem (a migração não rodou) não
@@ -9027,6 +9101,7 @@
         grupo: 'grupo' in l ? (l.grupo || '') : ((lancLocal[l.id] || {}).grupo || ''),
         importacaoId: l.importacao_id || '',
         fatura: l.fatura || '',
+        pagaFatura: chaveDePagaFatura('paga_fatura' in l ? l.paga_fatura : (lancLocal[l.id] || {}).pagaFatura),
         criadoEm: Date.parse(l.criado_em) || Date.now()
       };
     });
@@ -10264,8 +10339,12 @@
   // de faturas que nunca foram importadas zeravam o total ("Total a pagar
   // nos cartões R$ 0,00" com duas faturas abertas). As parcelas futuras já
   // lançadas não entram: elas ainda não são devidas.
-  function dividaDeCartoes(ate) {
+  // soDoMes (pedido de 15/12/2026): para o patrimônio, só a fatura que
+  // vence no mês do dia (ou antes, se ficou sem pagar). A de janeiro ainda
+  // não pesa em dezembro; vira o mês, passa a pesar até ser paga.
+  function dividaDeCartoes(ate, soDoMes) {
     var dia = ate || hojeTexto();
+    var mesDoDia = dia.slice(0, 7);
     var total = 0;
     estado.contas.forEach(function (c) {
       if (!ehCartao(c)) return;
@@ -10273,6 +10352,7 @@
       total -= c.saldoInicial || 0;
       situacaoDoCartaoEmCache(c.id).faturas.forEach(function (f) {
         if (f.de && f.de > dia) return;
+        if (soDoMes && String(f.vence || f.ate || f.chave || '').slice(0, 7) > mesDoDia) return;
         if (f.situacao === 'paga' && (!f.pagaEm || f.pagaEm <= dia)) return;
         if (!ate) { total += Math.max(f.resta || 0, 0); return; }
         // No passado: o que já tinha sido comprado até aquele dia.
@@ -10318,7 +10398,7 @@
   }
 
   function patrimonio(ate) {
-    return totalEmContas(ate) + totalInvestido(ate) - dividaDeCartoes(ate);
+    return totalEmContas(ate) + totalInvestido(ate) - dividaDeCartoes(ate, true);
   }
 
   // ---------- Aposentadoria ----------
@@ -10462,6 +10542,11 @@
       situacaoDasFaturas(c.id).faturas.forEach(function (f) {
         if (!f.ligada || !f.pagamento || lig.pagamentos[f.pagamento.id]) return;
         lig.pagamentos[f.pagamento.id] = { cartao: c, fatura: f };
+        // Paga em partes: todas as partes que saíram das contas dão lugar às
+        // compras; só a principal (a última) traz as compras de outro mês.
+        (f.pagamentosLigados || []).forEach(function (pg) {
+          if (!lig.pagamentos[pg.id]) lig.pagamentos[pg.id] = { cartao: c, fatura: f, parte: true };
+        });
         f.itens.forEach(function (i) { lig.itens[i.id] = f; });
       });
     });
@@ -10504,7 +10589,7 @@
       var pago = lig.pagamentos[l.id];
       if (pago) {
         faturas.push(l); valor += l.valor;
-        pago.fatura.itens.forEach(function (i) { if (i.tipo === 'saida' && !mesmoMes(i, l)) trazidas.push(i); });
+        if (!pago.parte) pago.fatura.itens.forEach(function (i) { if (i.tipo === 'saida' && !mesmoMes(i, l)) trazidas.push(i); });
         return false;
       }
       // Compra no cartão só conta quando a fatura dela está ligada, e no
@@ -13371,6 +13456,18 @@
     var icPat = no('span', 'titulo-icone');
     icPat.appendChild(icone('grafico'));
     juntar(topoPat, icPat, no('span', null, 'Patrimônio líquido'));
+    // Um "i" só, aqui, explicando todos os números do topo do Início
+    // (pedido de 15/12/2026).
+    var infoPat = botaoDeInfo('inicio.numeros', 'O que cada número quer dizer', [
+      'Patrimônio líquido: o dinheiro que você tem (contas, Carteira e investimentos) menos a fatura do cartão que vence neste mês e ainda não foi paga. A fatura do mês que vem só entra quando o mês virar.',
+      'Receitas: tudo o que entrou no mês. Dinheiro passado de uma conta sua para outra não conta.',
+      'Despesas: tudo o que você gastou no mês. As compras do cartão entram quando você paga a fatura.',
+      'A porcentagem compara com o mês passado.',
+      'Estimativa: quanto o mês deve fechar, pelo que já aconteceu e pela média dos últimos 3 meses.',
+      'Investido: quanto valem hoje os seus investimentos.',
+      'Análises: para onde foi o seu dinheiro no mês. Toque em qualquer quadro para ver os detalhes.']);
+    infoPat.classList.add('info-heroi');
+    topoPat.appendChild(infoPat);
     cPat.appendChild(topoPat);
     cPat.appendChild(graficoHeroi(seriePatrimonio(30)));
     cPat.appendChild(no('div', 'heroi-valor valorao num', emReais(patrimonio(null))));
@@ -14237,11 +14334,11 @@
 
   function cartaoDeCartoes() {
     var c = cartao('liso');
-    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 4, itens: [
+    var topo = topoDeCartao('Cartões', '+ Novo', function () { abrirFolhaConta(null, true); }, 'cartao', { chave: 'inicio.cartoes', versao: 5, itens: [
         'Cada cartão mostra a fatura que tem de ser paga primeiro: a mais antiga que já fechou e não consta paga. Só depois de paga aparece a aberta, sempre por ordem. Embaixo do nome, o vencimento; embaixo do valor, quanto do limite já está usado.',
         'Toque no cartão para ver as faturas, os gastos e importar a fatura do banco em PDF.',
         'A fatura conta como gasto quando o pagamento dela aparece no extrato de uma conta (no mês do vencimento). Aí os dois ficam ligados, em dourado, e as compras da fatura contam no mês do pagamento, no lugar dele. Antes de pagar, a compra mostra "conta quando a fatura for paga".',
-        '"Total a pagar nos cartões" soma o que falta pagar nas faturas que já começaram (a aberta, a fechada e a vencida); as parcelas futuras ainda não entram. Esse valor desconta do seu patrimônio.'] });
+        '"Total a pagar nos cartões" soma o que falta pagar nas faturas que já começaram (a aberta, a fechada e a vencida); as parcelas futuras ainda não entram. No patrimônio só desconta a fatura que vence neste mês (ou já venceu) e não foi paga; a do mês que vem fica de fora até o mês virar.'] });
     topo.style.padding = '16px 16px 0';
     topo.style.marginBottom = '8px';
     c.appendChild(topo);
@@ -14440,6 +14537,26 @@
     porCima(function () { abrirTelaCartao(id); }, function () { abrirFolhaLancamento(null, rasc); });
   }
 
+  // Pagamento parcial de fatura (pedido de 12/12/2026). O que a própria
+  // pessoa pagou é uma saída de uma conta dela (Carteira inclusive) marcada
+  // com pagaFatura; o que outra pessoa pagou não passa por conta nenhuma e
+  // fica no cartão, em pagosPorOutros.
+  function chaveDePagaFatura(v) {
+    v = typeof v === 'string' ? v : '';
+    return /^[^|]{1,80}\|\d{4}-\d{2}$/.test(v) ? v : '';
+  }
+  function limparPagosPorOutros(lista) {
+    if (!Array.isArray(lista)) return [];
+    return lista.filter(function (x) {
+      return x && typeof x === 'object' && /^\d{4}-\d{2}$/.test(String(x.fatura || '')) &&
+        Math.round(+x.valor) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(x.data || ''));
+    }).slice(0, 200).map(function (x) {
+      return { id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : novoId(), fatura: String(x.fatura),
+               nome: String(x.nome || '').trim().slice(0, 40) || 'Outra pessoa',
+               valor: Math.round(+x.valor), data: String(x.data) };
+    });
+  }
+
   function faturasDoCartao(id) {
     var cart = achar(estado.contas, id);
     if (!cart) return [];
@@ -14471,7 +14588,18 @@
     // o valor exato da fatura (pedido de 19/11/2026: "ou outro caso
     // selecionado").
     var proprios = [], outros = [];
+    // Pagamento parcial (12/12/2026): a saída que a pessoa disse que pagou
+    // uma fatura é daquela fatura e de nenhuma outra, e nunca entra na
+    // procura automática.
+    var parciais = {}, prefixo = id + '|';
     estado.lancamentos.forEach(function (l) {
+      if (l.pagaFatura) {
+        if (l.tipo === 'saida' && l.pagaFatura.indexOf(prefixo) === 0) {
+          var ch = l.pagaFatura.slice(prefixo.length);
+          (parciais[ch] = parciais[ch] || []).push(l);
+        }
+        return;
+      }
       if ((l.tipo === 'transferencia' && l.contaDestinoId === id) || ehPagamentoDeFatura(l)) proprios.push(l);
       else if (l.tipo === 'saida' && !l.parTransferencia && !ehCartao(achar(estado.contas, l.contaId))) outros.push(l);
     });
@@ -14479,31 +14607,55 @@
     proprios.sort(porData); outros.sort(porData);
     var usados = {};
     var hoje = hojeTexto();
+    var deOutros = {};
+    ((cart && cart.pagosPorOutros) || []).forEach(function (x) { (deOutros[x.fatura] = deOutros[x.fatura] || []).push(x); });
     todas.forEach(function (f) {
-      var resta = Math.max(f.total - f.pago, 0);
+      var meus = (parciais[f.chave] || []).slice().sort(porData);
+      var deles = (deOutros[f.chave] || []).slice().sort(porData);
+      f.pagamentosLigados = meus;
+      f.pagosPorOutros = deles;
+      f.parcial = meus.concat(deles).reduce(function (t, x) { return t + x.valor; }, 0);
+      f.temParcial = meus.length + deles.length > 0;
+      var resta = Math.max(f.total - f.pago - f.parcial, 0);
       f.resta = resta;
-      if (resta <= 100) { f.situacao = 'paga'; return; }
-      var desde = f.ate || f.de || '';
-      var limiteData = f.vence ? somaDias(f.vence, 20) : (f.ate ? somaDias(f.ate, 40) : '');
-      var achou = null;
-      [[proprios, 100], [outros, 0]].forEach(function (grupo) {
-        if (achou) return;
-        for (var i = 0; i < grupo[0].length; i++) {
-          var pg = grupo[0][i];
-          if (usados[pg.id]) continue;
-          if (desde && pg.data < desde) continue;
-          if (limiteData && pg.data > limiteData) continue;
-          if (Math.abs(pg.valor - resta) <= grupo[1]) { achou = pg; break; }
+      if (f.temParcial) {
+        // Com pagamento parcial não tem procura automática: o que a pessoa
+        // disse é o que vale. Fechou o valor, a fatura está paga; senão
+        // continua pendente, devendo só o que falta.
+        if (resta <= 100) {
+          var ultimo = meus[meus.length - 1] || null;
+          f.situacao = 'paga';
+          f.pagaEm = (ultimo || deles[deles.length - 1]).data;
+          if (ultimo) {
+            f.pagamento = ultimo;
+            f.ligada = ultimo.data.slice(0, 7) === f.chave || (!!f.vence && ultimo.data.slice(0, 7) === f.vence.slice(0, 7));
+          }
+          return;
         }
-      });
-      if (achou) {
-        usados[achou.id] = true; f.situacao = 'paga'; f.pagaEm = achou.data; f.pagamento = achou;
-        // Ligada: o pagamento caiu no mesmo mês da fatura. Só aí as compras
-        // dela contam como gasto, no lugar do pagamento. O mês da fatura é o
-        // do vencimento (01/12/2026); o do fechamento continua valendo, para
-        // não desligar o que já estava ligado.
-        f.ligada = achou.data.slice(0, 7) === f.chave || (!!f.vence && achou.data.slice(0, 7) === f.vence.slice(0, 7));
-        return;
+      } else if (resta <= 100) { f.situacao = 'paga'; return; }
+      if (!f.temParcial) {
+        var desde = f.ate || f.de || '';
+        var limiteData = f.vence ? somaDias(f.vence, 20) : (f.ate ? somaDias(f.ate, 40) : '');
+        var achou = null;
+        [[proprios, 100], [outros, 0]].forEach(function (grupo) {
+          if (achou) return;
+          for (var i = 0; i < grupo[0].length; i++) {
+            var pg = grupo[0][i];
+            if (usados[pg.id]) continue;
+            if (desde && pg.data < desde) continue;
+            if (limiteData && pg.data > limiteData) continue;
+            if (Math.abs(pg.valor - resta) <= grupo[1]) { achou = pg; break; }
+          }
+        });
+        if (achou) {
+          usados[achou.id] = true; f.situacao = 'paga'; f.pagaEm = achou.data; f.pagamento = achou;
+          // Ligada: o pagamento caiu no mesmo mês da fatura. Só aí as compras
+          // dela contam como gasto, no lugar do pagamento. O mês da fatura é o
+          // do vencimento (01/12/2026); o do fechamento continua valendo, para
+          // não desligar o que já estava ligado.
+          f.ligada = achou.data.slice(0, 7) === f.chave || (!!f.vence && achou.data.slice(0, 7) === f.vence.slice(0, 7));
+          return;
+        }
       }
       if (f.ate && f.ate >= hoje) f.situacao = 'aberta';
       else if (f.vence && f.vence < hoje) f.situacao = 'vencida';
@@ -14737,7 +14889,7 @@
       : aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 6, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 7, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
       'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
       'As compras que vêm da fatura do banco (importada ou pelo "Lançar" das parcelas) ficam no dia do vencimento, no mês em que a fatura é paga. Compra lançada à mão fica na data dela.',
@@ -14745,6 +14897,7 @@
       'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor, no mês da fatura. Aí as compras contam nos gastos do mês do pagamento, no lugar dele, mesmo as que têm data do mês anterior.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
       'Paga é a que tem um pagamento do mesmo valor numa conta sua. Enquanto não está paga, ela ocupa o limite.',
+      'Pagou em partes (um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa)? Toque em "Pagamento parcial" embaixo do valor. Cada parte aparece numa linha, com o × para desfazer; a etiqueta vira "Paga em parte" e o "Valor a pagar" fica só com o que falta. Fechou o valor, a fatura fica paga.',
       'Embaixo dos lançamentos de cada mês aparecem as parcelas que deviam cair naquela fatura e ainda não estão lançadas (a 8/9 de uma compra que estava na 7/9 no mês anterior). Toque em "Lançar" e escolha: só a desta fatura, ou esta e as próximas.',
       'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.',
       'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).'] });
@@ -14827,10 +14980,12 @@
     var nomes = { paga: ['✓', 'Fatura paga'], aberta: ['◷', 'Fatura aberta'], fechada: ['▣', 'Fatura fechada'],
       vencida: ['!', 'Fatura vencida, sem pagamento'], futura: ['›', 'Fatura futura'] };
     var n = nomes[f.situacao] || nomes.fechada;
+    if (f.temParcial && f.situacao === 'vencida') n = ['!', 'Fatura vencida'];
     // Vinculada ao extrato ou só a fatura: uma etiqueta pequena do lado da
     // situação (pedido de 25/11/2026). A explicação mora no "i" das Faturas.
     var vinc = f.ligada && f.pagamento ? ['ligada', 'Vinculada ao extrato']
-      : f.pagamento ? ['outro-mes', 'Paga fora do mês'] : ['so-fatura', 'Só a fatura'];
+      : f.pagamento ? ['outro-mes', 'Paga fora do mês']
+      : f.temParcial && f.situacao !== 'paga' ? ['parcial', 'Paga em parte'] : ['so-fatura', 'Só a fatura'];
     var chipVinc = no('span', 'vinculo-fatura ' + vinc[0]);
     chipVinc.appendChild(icone(vinc[0] === 'ligada' ? 'elo' : 'extrato'));
     chipVinc.appendChild(document.createTextNode(vinc[1]));
@@ -14844,23 +14999,357 @@
     linhas.push(['Compras e débitos', emReais(compras), '']);
     if (parceladas) linhas.push(['· das quais parcelas', emReais(parceladas), '']);
     if (f.pago) linhas.push(['Créditos e pagamentos no cartão', '− ' + emReais(f.pago), 'verde']);
-    var aPagar = Math.max(f.total - f.pago, 0);
-    if (f.situacao === 'paga' && f.pagamento) {
+    var aPagar = f.resta != null ? f.resta : Math.max(f.total - f.pago, 0);
+    if (f.situacao === 'paga' && f.pagamento && !f.temParcial) {
       var contaPg = achar(estado.contas, f.pagamento.contaId);
       linhas.push(['Pago em ' + dataBr(f.pagamento.data) + (contaPg ? ' · ' + contaPg.nome : ''), '− ' + emReais(f.pagamento.valor), 'verde']);
     }
+    // Cada parte do pagamento parcial numa linha, com o × para desfazer.
+    (f.pagamentosLigados || []).forEach(function (pg) {
+      var conta = achar(estado.contas, pg.contaId);
+      linhas.push(['Pago em ' + dataBr(pg.data) + (conta ? ' · ' + conta.nome : ''), '− ' + emReais(pg.valor), 'verde',
+        function () { desfazerParteDaFatura(id, pg.id, null); }]);
+    });
+    (f.pagosPorOutros || []).forEach(function (x) {
+      linhas.push(['Pago por ' + x.nome + ' · ' + dataBr(x.data), '− ' + emReais(x.valor), 'verde',
+        function () { desfazerParteDaFatura(id, null, x.id); }]);
+    });
     var resta = f.situacao === 'paga' ? 0 : aPagar;
     linhas.forEach(function (x) {
-      p.appendChild(juntar(no('div', 'parcela-linha'), no('span', 'q', x[0]), no('span', 'v num ' + x[2], x[1])));
+      var linha = juntar(no('div', 'parcela-linha' + (x[3] ? ' parte-paga' : '')), no('span', 'q', x[0]), no('span', 'v num ' + x[2], x[1]));
+      if (x[3]) {
+        var tirar = botao('tirar-parte', '×', x[3]);
+        tirar.setAttribute('aria-label', 'Desfazer este pagamento');
+        linha.appendChild(tirar);
+      }
+      p.appendChild(linha);
     });
-    p.appendChild(juntar(no('div', 'parcela-linha total'), no('span', 'q', 'Valor a pagar'),
+    p.appendChild(juntar(no('div', 'parcela-linha total'), no('span', 'q', f.temParcial && resta > 0 ? 'Ainda falta pagar' : 'Valor a pagar'),
       no('span', 'v num' + (resta > 0 ? ' vermelho' : ''), emReais(resta))));
     var nota = [];
     if (f.de && f.ate) nota.push('compras de ' + dataBr(f.de) + ' a ' + dataBr(f.ate));
     if (f.vence) nota.push((f.vence < hojeTexto() ? 'venceu em ' : 'vence em ') + dataBr(f.vence));
     if (nota.length) p.appendChild(no('div', 'linha-nota', nota.join(' · ')));
+    // Pagamento parcial (12/12/2026): parte de uma conta, parte da Carteira,
+    // parte de outra pessoa. Vale para a fatura que ainda deve alguma coisa.
+    if (f.situacao !== 'paga' && f.situacao !== 'futura' && resta > 100 && f.itens && f.itens.length) {
+      var bParcial = botao('btn btn-fantasma btn-parcial', f.temParcial ? '+ Outro pagamento' : 'Pagamento parcial', function () {
+        porCima(function () { abrirTelaCartao(id); }, function () { abrirPagamentoParcial(id, f.chave); });
+      });
+      p.appendChild(bParcial);
+    }
     p.appendChild(no('div', 'dica-arrastar', '‹ arraste para o lado para ver outro mês ›'));
     return p;
+  }
+
+  // ---------- Pagamento parcial de fatura (pedido de 12/12/2026) ----------
+  //
+  // A fatura do C6 foi paga com R$ 1.000 da Carteira e o resto pelo extrato
+  // do C6: nenhum pagamento tinha o valor da fatura e ela nunca ficava paga.
+  // Aqui a pessoa diz de onde veio cada parte. Parte dela mesma sai de uma
+  // conta (Carteira inclusive) e desconta do saldo; parte de outra pessoa
+  // é só nome e valor. O app soma, mostra quanto falta e procura o que falta
+  // no extrato do banco do cartão, no mesmo valor, para a pessoa confirmar.
+
+  var INFO_PARCIAL = { chave: 'fatura.parcial', versao: 1, titulo: 'Pagamento parcial', itens: [
+    'Use quando a fatura foi paga em partes: um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa.',
+    '"Eu (titular)": escolha a conta de onde saiu o dinheiro. O valor sai do saldo dela, como uma despesa "Pagamento de fatura". Se esse pagamento já está no extrato daquela conta, o app avisa e usa o do extrato, sem lançar de novo.',
+    '"Outra pessoa": só o nome e o valor. Não mexe em nenhuma conta sua.',
+    'Em "+ Outra forma de pagamento" dá para juntar quantas partes precisar. Em cima aparece quanto ainda falta.',
+    'Se o cartão é de um banco que tem conta aqui (C6, Inter…), o app procura no extrato desse banco uma saída com o valor exato que falta e pergunta se é ela. Depois de salvar ele procura mais uma vez e para por aí.',
+    'Não precisa fechar o valor: o que foi pago sai do total e a fatura continua pendente, devendo só o resto. Fechou, ela fica paga.',
+    'Para desfazer uma parte, toque no × do lado dela na fatura.'] };
+
+  // O banco de uma conta: o que foi escolhido nela ou, sem isso, o que o
+  // nome diz ("C6", "Cartão Inter").
+  function bancoDaConta(c) {
+    if (!c) return '';
+    if (c.banco) return c.banco;
+    var nome = semAcentoSimples(c.nome);
+    var lista = Extrato.listaDeBancos();
+    for (var i = 0; i < lista.length; i++) {
+      var b = Extrato.bancoPorChave(lista[i].chave);
+      var testes = (b.apelidos || []).concat(b.pistas || []);
+      for (var k = 0; k < testes.length; k++) if (testes[k].test(nome)) return b.chave;
+    }
+    return '';
+  }
+
+  // Saídas que já pagam alguma fatura, de qualquer cartão: essas não servem.
+  function pagamentosJaUsados() {
+    var usados = {};
+    cartoes().forEach(function (c) {
+      situacaoDoCartaoEmCache(c.id).faturas.forEach(function (f) {
+        if (f.pagamento) usados[f.pagamento.id] = true;
+      });
+    });
+    return usados;
+  }
+
+  // Uma saída de valor exato numa das contas, entre o fechamento da fatura
+  // e uns dias depois do vencimento (as mesmas regras da ligação).
+  function saidaDoValor(contasIds, f, valor, fora) {
+    if (!(valor > 0) || !contasIds.length) return null;
+    var desde = f.ate || f.de || '';
+    var ate = f.vence ? somaDias(f.vence, 20) : (f.ate ? somaDias(f.ate, 40) : '');
+    var usados = pagamentosJaUsados();
+    var achados = estado.lancamentos.filter(function (l) {
+      return l.tipo === 'saida' && contasIds.indexOf(l.contaId) >= 0 && l.valor === valor &&
+        !l.pagaFatura && !l.parTransferencia && !usados[l.id] && !(fora && fora[l.id]) &&
+        (!desde || l.data >= desde) && (!ate || l.data <= ate);
+    }).sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+    return achados[0] || null;
+  }
+
+  function contasDoBancoDoCartao(cart) {
+    var banco = bancoDaConta(cart);
+    if (!banco) return [];
+    return estado.contas.filter(function (c) { return !ehCartao(c) && bancoDaConta(c) === banco; })
+      .map(function (c) { return c.id; });
+  }
+
+  function restoNoExtrato(cart, f, falta, fora) {
+    return saidaDoValor(contasDoBancoDoCartao(cart), f, falta, fora);
+  }
+
+  function faturaComSituacao(id, chave) {
+    var achada = null;
+    situacaoDasFaturas(id).faturas.forEach(function (x) { if (x.chave === chave) achada = x; });
+    return achada;
+  }
+
+  function abrirPagamentoParcial(id, chave) {
+    var cart = achar(estado.contas, id);
+    var f = faturaComSituacao(id, chave);
+    if (!cart || !f) return;
+    var devendo = f.resta;
+    var recusados = {};
+    var formas = [{ quem: 'eu', contaId: '', valor: 0, data: hojeTexto(), nome: '' }];
+    var nomeBanco = (function () { var b = bancoDaConta(cart); var x = b ? Extrato.bancoPorChave(b) : null; return x ? x.nome : ''; })();
+    var opcoesConta = [{ valor: '', rotulo: 'Escolha a conta' }].concat(estado.contas.filter(function (c) { return !ehCartao(c); })
+      .map(function (c) { return { valor: c.id, rotulo: c.nome, detalhe: 'Saldo ' + emReais(saldoConta(c.id)) }; }));
+
+    abrirFolha('Pagamento parcial', function (folha) {
+      var topo = cartao('cartao-parcial');
+      topo.appendChild(topoDeCartao(cart.nome + ' · fatura de ' + f.rotulo, null, null, null, INFO_PARCIAL));
+      var resumo = no('div', 'resumo-parcial');
+      topo.appendChild(resumo);
+      folha.appendChild(topo);
+
+      var lista = no('div', 'formas-parcial');
+      folha.appendChild(lista);
+      var dica = no('div');
+      folha.appendChild(dica);
+
+      var mais = botao('btn btn-fantasma btn-mais-forma', '+ Outra forma de pagamento', function () {
+        formas.push({ quem: 'eu', contaId: '', valor: 0, data: hojeTexto(), nome: '' });
+        desenharFormas();
+      });
+      folha.appendChild(mais);
+      var salvarBtn = botao('btn btn-ouro btn-salvar-parcial', 'Salvar pagamento', function () { salvarParcial(); });
+      folha.appendChild(salvarBtn);
+
+      function soma() { return formas.reduce(function (t, x) { return t + (x.valor > 0 ? x.valor : 0); }, 0); }
+      function falta() { return devendo - soma(); }
+      function usados() { var u = {}; formas.forEach(function (x) { if (x.usarId) u[x.usarId] = true; }); return u; }
+
+      function atualizar() {
+        resumo.textContent = '';
+        var linhasRes = [['Valor da fatura', emReais(Math.max(f.total - f.pago, 0)), '']];
+        if (f.parcial) linhasRes.push(['Já pago antes', '− ' + emReais(f.parcial), 'verde']);
+        if (soma()) linhasRes.push(['Neste pagamento', '− ' + emReais(soma()), 'verde']);
+        linhasRes.forEach(function (x) {
+          resumo.appendChild(juntar(no('div', 'parcela-linha'), no('span', 'q', x[0]), no('span', 'v num ' + x[2], x[1])));
+        });
+        var resto = falta();
+        resumo.appendChild(juntar(no('div', 'parcela-linha total falta-parcial'),
+          no('span', 'q', resto < 0 ? 'Passou do valor' : 'Ainda falta'),
+          no('span', 'v num' + (resto > 0 ? ' vermelho' : resto < 0 ? ' ouro' : ' verde'), emReais(Math.abs(resto)))));
+        // O que falta, procurado no extrato do banco do cartão.
+        dica.textContent = '';
+        if (resto <= 0) return;
+        var fora = usados();
+        Object.keys(recusados).forEach(function (k) { fora[k] = true; });
+        var achado = restoNoExtrato(cart, f, resto, fora);
+        if (!achado) return;
+        var conta = achar(estado.contas, achado.contaId);
+        var cx = no('div', 'achei-parcial');
+        cx.appendChild(no('strong', null, 'Achei no extrato' + (conta ? ' do ' + conta.nome : '')));
+        cx.appendChild(no('p', null, emReais(achado.valor) + ' em ' + dataBr(achado.data) + ' · ' + (achado.descricao || achado.categoria) + '. É o que falta desta fatura?'));
+        cx.appendChild(juntar(no('div', 'achei-botoes'),
+          botao('btn-mini btn-usar-achado', 'Sim, usar', function () {
+            // A forma vazia do começo dá lugar ao achado.
+            formas = formas.filter(function (x) { return x.usarId || x.valor > 0 || x.contaId || x.nome; });
+            formas.push({ quem: 'eu', usarId: achado.id, contaId: achado.contaId, valor: achado.valor, data: achado.data });
+            desenharFormas();
+          }),
+          botao('btn-mini btn-recusar-achado', 'Não é', function () { recusados[achado.id] = true; atualizar(); })));
+        dica.appendChild(cx);
+      }
+
+      function desenharFormas() {
+        lista.textContent = '';
+        formas.forEach(function (fm, i) {
+          var c = cartao('forma-parcial');
+          var cab = no('div', 'forma-cabeca');
+          cab.appendChild(no('span', 'forma-numero', formas.length > 1 ? 'Forma ' + (i + 1) : 'Forma de pagamento'));
+          if (formas.length > 1) {
+            var x = botao('tirar-parte', '×', function () { formas.splice(i, 1); desenharFormas(); });
+            x.setAttribute('aria-label', 'Tirar esta forma');
+            cab.appendChild(x);
+          }
+          c.appendChild(cab);
+          if (fm.usarId) {
+            var l = achar(estado.lancamentos, fm.usarId);
+            var conta = achar(estado.contas, fm.contaId);
+            c.appendChild(no('div', 'forma-extrato', 'Do extrato' + (conta ? ' · ' + conta.nome : '')));
+            c.appendChild(juntar(no('div', 'parcela-linha'), no('span', 'q', dataBr(fm.data) + ' · ' + (l ? l.descricao || l.categoria : '')),
+              no('span', 'v num verde', emReais(fm.valor))));
+            lista.appendChild(c);
+            return;
+          }
+          c.appendChild(segmentosLocais([{ valor: 'eu', rotulo: 'Eu (titular)' }, { valor: 'outro', rotulo: 'Outra pessoa' }], fm.quem, function (v) {
+            fm.quem = v; desenharFormas();
+          }));
+          var aviso = no('div');
+          if (fm.quem === 'eu') {
+            var sel = entradaSelecao(opcoesConta, fm.contaId, 'De qual conta saiu');
+            sel.classList.add('conta-parcial');
+            sel.aoMudar = function (v) { fm.contaId = v; avisoDoExtrato(); };
+            c.appendChild(campo('De qual conta saiu', sel));
+          } else {
+            var nome = entradaTexto(fm.nome, 'Nome de quem pagou', 40);
+            nome.classList.add('nome-parcial');
+            nome.addEventListener('input', function () { fm.nome = nome.value; });
+            c.appendChild(campo('Quem pagou', nome));
+          }
+          var val = entradaValor(fm.valor, false);
+          val.classList.add('valor-parcial');
+          val.addEventListener('input', function () { fm.valor = digitosParaCentavos(val.value); avisoDoExtrato(); atualizar(); });
+          var dataIn = entradaData(fm.data);
+          dataIn.addEventListener('change', function () { fm.data = dataIn.value || hojeTexto(); });
+          c.appendChild(juntar(no('div', 'campos-parcial'), campo('Valor', val), campo('Data', dataIn)));
+          // Esse pagamento já está no extrato da conta? Então é ele, e não
+          // uma despesa nova (senão o dinheiro sairia duas vezes).
+          function avisoDoExtrato() {
+            aviso.textContent = '';
+            if (fm.quem !== 'eu' || !fm.contaId || !(fm.valor > 0)) return;
+            var outrosUsados = usados();
+            var ja = saidaDoValor([fm.contaId], f, fm.valor, outrosUsados);
+            if (!ja) return;
+            var cx = no('div', 'achei-parcial');
+            cx.appendChild(no('p', null, 'Esse pagamento já está no extrato: ' + emReais(ja.valor) + ' em ' + dataBr(ja.data) + ' · ' + (ja.descricao || ja.categoria) + '.'));
+            cx.appendChild(botao('btn-mini btn-usar-do-extrato', 'Usar o do extrato', function () {
+              fm.usarId = ja.id; fm.valor = ja.valor; fm.data = ja.data; fm.contaId = ja.contaId;
+              desenharFormas();
+            }));
+            aviso.appendChild(cx);
+          }
+          c.appendChild(aviso);
+          avisoDoExtrato();
+          lista.appendChild(c);
+        });
+        atualizar();
+      }
+
+      function salvarParcial() {
+        var validas = formas.filter(function (x) { return x.usarId || x.valor > 0; });
+        if (!validas.length) { avisar('Coloque o valor de pelo menos uma forma de pagamento.'); return; }
+        for (var i = 0; i < validas.length; i++) {
+          var x = validas[i];
+          if (x.usarId) continue;
+          if (!(x.valor > 0)) { avisar('Falta o valor de uma das formas.'); return; }
+          if (x.quem === 'eu' && !x.contaId) { avisar('Escolha de qual conta saiu o dinheiro.'); return; }
+          if (x.quem === 'outro' && !String(x.nome || '').trim()) { avisar('Coloque o nome de quem pagou.'); return; }
+        }
+        var passou = -falta();
+        if (passou > 100) {
+          perguntar({ titulo: 'Passou do valor da fatura', texto: 'Somando tudo dá ' + emReais(passou) + ' a mais do que falta pagar. Salvar assim mesmo?',
+            ok: 'Salvar assim' }, function () { gravar(validas); });
+          return;
+        }
+        gravar(validas);
+      }
+
+      function gravar(validas) {
+        var marca = id + '|' + chave;
+        var agora = Date.now();
+        if (!Array.isArray(cart.pagosPorOutros)) cart.pagosPorOutros = [];
+        validas.forEach(function (x, i) {
+          if (x.usarId) {
+            var l = achar(estado.lancamentos, x.usarId);
+            if (l) l.pagaFatura = marca;
+            return;
+          }
+          if (x.quem === 'outro') {
+            cart.pagosPorOutros.push({ id: novoId(), fatura: chave, nome: String(x.nome).trim().slice(0, 40), valor: x.valor, data: x.data || hojeTexto() });
+            return;
+          }
+          estado.lancamentos.push({
+            id: novoId(), tipo: 'saida', valor: x.valor,
+            descricao: ('Pagamento da fatura ' + cart.nome + ' (' + f.rotulo + ')').slice(0, 80),
+            categoria: 'Financeiro', subcategoria: 'Pagamento de fatura',
+            data: x.data || hojeTexto(), contaId: x.contaId, contaDestinoId: '', importacaoId: '', grupo: '',
+            parTransferencia: '', fatura: '', pagaFatura: marca, criadoEm: agora + i
+          });
+        });
+        comMotivo('você lançou um pagamento parcial da fatura de ' + f.rotulo + ' do ' + cart.nome);
+        salvar();
+        mesDaFaturaNaTela[id] = chave;
+        if (topoEh('aba')) voltarNavegacao(); else abrirTelaCartao(id);
+        // Depois de salvar, uma procura só pelo que falta no extrato do
+        // banco do cartão. Achou, pergunta; não achou, fica como está.
+        var agoraF = faturaComSituacao(id, chave);
+        var resto = agoraF && agoraF.situacao !== 'paga' ? agoraF.resta : 0;
+        if (resto <= 100) { avisar('Pagamento salvo. A fatura de ' + f.rotulo + ' está paga.'); return; }
+        var achado = restoNoExtrato(cart, agoraF, resto, recusados);
+        if (!achado) { avisar('Pagamento parcial salvo. Ainda falta ' + emReais(resto) + '.'); return; }
+        var conta = achar(estado.contas, achado.contaId);
+        setTimeout(function () {
+          perguntar({ titulo: 'Achei o resto no extrato', icone: 'extrato',
+            texto: emReais(achado.valor) + ' saiu' + (conta ? ' do ' + conta.nome : '') + ' em ' + dataBr(achado.data) + ' (' + (achado.descricao || achado.categoria) +
+              '). É o que falta da fatura de ' + f.rotulo + '?', ok: 'Sim, é isso' }, function () {
+            var l = achar(estado.lancamentos, achado.id);
+            if (!l) return;
+            l.pagaFatura = marca;
+            comMotivo('o resto da fatura de ' + f.rotulo + ' do ' + cart.nome + ' foi ligado ao extrato');
+            salvar();
+            abrirTelaCartao(id);
+            avisar('Pronto: a fatura de ' + f.rotulo + ' está paga.');
+          });
+        }, 320);
+      }
+
+      desenharFormas();
+    });
+  }
+
+  // O × de uma parte do pagamento parcial.
+  function desfazerParteDaFatura(id, lancId, outroId) {
+    var cart = achar(estado.contas, id);
+    if (!cart) return;
+    if (outroId) {
+      perguntar({ titulo: 'Tirar este pagamento?', texto: 'O valor volta a faltar na fatura.', ok: 'Tirar', tom: 'perigo' }, function () {
+        cart.pagosPorOutros = (cart.pagosPorOutros || []).filter(function (x) { return x.id !== outroId; });
+        comMotivo('você tirou um pagamento parcial da fatura do ' + cart.nome);
+        salvar();
+        abrirTelaCartao(id);
+      });
+      return;
+    }
+    var l = achar(estado.lancamentos, lancId);
+    if (!l) return;
+    var conta = achar(estado.contas, l.contaId);
+    abrirEscolha({ titulo: 'Pagamento de ' + emReais(l.valor), semMarca: true, opcoes: [
+      { valor: 'soltar', rotulo: 'Tirar da fatura', detalhe: 'O lançamento continua' + (conta ? ' no ' + conta.nome : '') + ', só deixa de pagar esta fatura.' },
+      { valor: 'apagar', rotulo: 'Apagar o lançamento', detalhe: 'Some da conta também, e o saldo volta.' }] }, function (v) {
+      if (!v) return;
+      var x = achar(estado.lancamentos, lancId);
+      if (!x) return;
+      if (v === 'soltar') { x.pagaFatura = ''; comMotivo('um pagamento deixou de pagar a fatura do ' + cart.nome); salvar(); }
+      else { comMotivo('você apagou um pagamento da fatura do ' + cart.nome); excluirLancamentos([lancId]); }
+      abrirTelaCartao(id);
+    });
   }
 
   // O nome da compra sem o pedaço "Parcela 4/6", para achar as irmãs.
@@ -22006,7 +22495,17 @@
     if (d.pagamentos) {
       titulo('PAGAMENTOS RECEBIDOS');
       if (!d.pagamentos.length) linha('Nenhum pagamento ainda.', '', '');
-      d.pagamentos.forEach(function (p) { linha(dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      // Mês a mês, do mais antigo ao mais recente, com o total do mês e os
+      // pagamentos dele embaixo (pedido de 18/12/2026; no PDF vai tudo aberto).
+      var porMesPdf = {};
+      d.pagamentos.forEach(function (p) { var k = String(p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
+      Object.keys(porMesPdf).sort().forEach(function (k) {
+        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
+        var soma = itens.reduce(function (t, p) { return t + (p.valor || 0); }, 0);
+        var nomeMes = /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data';
+        linha(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
+        itens.forEach(function (p) { linha('    ' + dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      });
       y += 8;
     }
     if (d.proximas) {
@@ -22061,11 +22560,12 @@
     abrirFolha('Para o cliente', function (folha) {
       folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
       var cOp = cartao('liso cartao-link-cliente');
-      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', titulo: 'Link e PDF para o cliente', itens: [
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 2, titulo: 'Link e PDF para o cliente', itens: [
         'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
         'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
         'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
         '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
+        'Os pagamentos recebidos aparecem mês a mês, do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês. No link, "Mostrar detalhes" abre o dia e o valor de cada pagamento; no PDF vai tudo aberto.',
         'O PDF usa as mesmas escolhas e não precisa de internet.'] });
       topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
       cOp.appendChild(topo);
@@ -31351,6 +31851,55 @@
 
   // ---------- Tela: Mais ----------
 
+  // ---------- App para Android (APK) ----------
+  // Pedido de 12/12/2026. O APK é uma Trusted Web Activity: abre este
+  // mesmo site pelo Chrome, em tela cheia. É montado e assinado pelo
+  // agendamento "Gerar o APK do Finanz" (.github/workflows/apk.yml) e fica
+  // em Releases, num endereço que não muda.
+  var ENDERECO_APK = 'https://github.com/Vitor-Torres-da-Rosa/finanz/releases/latest/download/finanz.apk';
+  // Dentro do APK, o Chrome abre o site com o referrer "android-app://".
+  // Guardado na sessão, vale também depois de recarregar.
+  function abertoPeloApk() {
+    var veioDoApp = /^android-app:\/\//.test(document.referrer || '');
+    try {
+      if (veioDoApp) sessionStorage.setItem('finanz.noApk', '1');
+      return sessionStorage.getItem('finanz.noApk') === '1';
+    } catch (e) { return veioDoApp; }
+  }
+  abertoPeloApk(); // anota já ao abrir: depois de recarregar, o referrer some
+  // Liga quando o primeiro finanz.apk estiver publicado em Releases.
+  var APK_PUBLICADO = true;
+  function mostrarApk() {
+    return APK_PUBLICADO && /Android/i.test(navigator.userAgent || '') && !abertoPeloApk();
+  }
+  var INFO_APK = [
+    'O app para Android é o mesmo Finanz deste site, com ícone na tela inicial e aberto em tela cheia, sem a barra do navegador.',
+    'Ele abre pelo Chrome do celular, então usa a mesma conta e os mesmos dados que você tem no Chrome. E se atualiza sozinho junto com o site: não precisa baixar de novo a cada versão.',
+    'Como não vem da Play Store, o Android pede para permitir a instalação e o Play Protect pode avisar que o app é desconhecido. É o aviso normal para apps instalados por fora da loja.'
+  ];
+  function abrirBaixarApk() {
+    abrirFolha('App para Android', function (folha) {
+      var c = cartao('cartao-apk');
+      c.appendChild(topoDeCartao('Finanz no seu Android', null, null, null, { chave: 'mais.apk', titulo: 'App para Android', itens: INFO_APK }));
+      c.appendChild(no('p', 'linha-nota apk-texto', 'Ícone na tela inicial, tela cheia e a mesma conta. O app se atualiza sozinho junto com o site.'));
+      var passos = no('ol', 'apk-passos');
+      [
+        'Toque em "Baixar o APK" e espere o download terminar.',
+        'Abra o arquivo finanz.apk (pela notificação ou na pasta Downloads).',
+        'Se o Android pedir, permita instalar apps desta fonte (o Chrome).',
+        'Se o Play Protect avisar que o app é desconhecido, toque em "Mais detalhes" e "Instalar mesmo assim".'
+      ].forEach(function (t) { passos.appendChild(no('li', null, t)); });
+      c.appendChild(passos);
+      folha.appendChild(c);
+      folha.appendChild(botao('btn btn-ouro btn-baixar-apk', 'Baixar o APK', function () {
+        window.location.href = ENDERECO_APK;
+      }));
+      var nota = no('p', 'linha-nota', 'Já usa o Finanz pelo ícone que o Chrome pôs na tela inicial? Ele continua funcionando; o APK é só outra forma de abrir.');
+      nota.style.margin = '12px 4px 0';
+      folha.appendChild(nota);
+    });
+  }
+
   function desenharMais() {
     var tela = $('telaMais');
     tela.textContent = '';
@@ -31368,6 +31917,18 @@
     }
 
     tela.appendChild(blocoDeAnalise());
+
+    // App para Android: só no navegador do Android (dentro do APK, não).
+    if (mostrarApk()) {
+      var cApk = cartao('liso cartao-apk-mais');
+      var lApk = botao('linha botao-apk', null, abrirBaixarApk);
+      juntar(lApk, selo('#3DDC84', '⬇'),
+        juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', 'Baixar o app para Android'),
+          no('div', 'linha-sub', 'Ícone na tela inicial e tela cheia')),
+        no('div', 'linha-nota', 'APK ›'));
+      cApk.appendChild(lApk);
+      tela.appendChild(cApk);
+    }
 
     // Relatórios
     var cRel = cartao('liso');
