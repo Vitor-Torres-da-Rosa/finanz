@@ -22407,12 +22407,13 @@
         return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
       });
     }
-    // A data em que cada acordo (registro com parcelas) foi feito.
+    // A data em que cada acordo (registro com parcelas) foi feito; o nome
+    // do registro só vai se "O que foi contratado" estiver ligado.
     if (mostrar.pagamentos || mostrar.proximas) {
       var comParcelas = {};
       parcelasDoCliente(id).forEach(function (p) { if (p.servicoId) comParcelas[p.servicoId] = true; });
       d.acordos = servicosDoCliente(id).filter(function (s) { return comParcelas[s.id]; })
-        .map(function (s) { return { nome: s.nome, data: s.data }; });
+        .map(function (s) { return mostrar.registros ? { nome: s.nome, data: s.data } : { data: s.data }; });
     }
     if (mostrar.registros) {
       d.registros = servicosDoCliente(id).map(function (s) { return { nome: s.nome, data: s.data, valor: s.valor }; });
