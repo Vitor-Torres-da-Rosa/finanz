@@ -3104,7 +3104,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.139.0';
+  var VERSAO = '5.140.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3113,6 +3113,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.140.0',
+      data: '2026-12-20',
+      itens: [
+        { r: "Parcelas: tocar numa parcela já paga abre a lista dos pagamentos dela, com as datas e a soma, e o botão \"+ Acrescentar pagamento\".", d: "linhaDeParcela: parcela paga sempre abre abrirPagamentosDaParcela (antes, com um pagamento só, abria direto o Editar pagamento dele). A folha mostra vencimento, valor, recebido, falta ou paga em, o cartão \"Pagamentos desta parcela\" (com \"i\" novo, clientes.pagamentosParcela) e \"+ Acrescentar pagamento\", que abre o Registrar pagamento na mesma parcela. Parcelas antigas com pagamentoId também listam o pagamento." }
+      ]
+    },
     {
       versao: '5.139.0',
       data: '2026-12-18',
@@ -21609,7 +21616,8 @@
       'Cada cliente mostra quanto ainda falta receber dele e a situação: atrasado, em aberto, cai hoje ou quitado. Quem está atrasado sobe para o topo.',
       'Com 4 clientes ou mais aparece a busca, pelo nome ou por um pedaço do telefone.',
       'O botão de filtros mostra só uma situação, uma faixa de valor ou a data do último registro, e muda a ordem da lista. Com filtro ligado, ele mostra quantos estão ligados; "Limpar" volta tudo.',
-      'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.']));
+      'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.',
+      'Tocando numa parcela já paga, abre a lista dos pagamentos dela, com as datas, e o botão "+ Acrescentar pagamento".']));
     if (comBusca || nFiltros) {
       var bFiltro = botao('botao-info botao-filtro' + (nFiltros ? ' ligado' : ''), null, function () { abrirFiltroClientes(); });
       bFiltro.setAttribute('aria-label', nFiltros ? 'Filtros dos clientes (' + nFiltros + ' ligado(s))' : 'Filtrar e ordenar clientes');
@@ -22890,14 +22898,12 @@
             if (paga && !comDinheiro) sub2.push('coberta por outro pagamento');
             if (jurosP > 0) sub2.push(emReais(jurosP) + ' de juros');
 
+            // Parcela paga abre a lista dos pagamentos dela, com as datas e
+            // "+ Acrescentar pagamento" (pedido de 19/12/2026: o valor da
+            // linha é a soma deles, e abrir direto um só escondia o resto).
             var linha = botao('linha' + (vencida ? ' atrasada' : ''), null, function () {
               if (!paga) { abrirFolhaParcela(id, p.id); return; }
-              var daParcela = estado.pagamentos.filter(function (g) { return g.parcelaId === p.id; });
-              if (daParcela.length > 1) { abrirPagamentosDaParcela(id, p.id); return; }
-              var recibo = p.pagamentoId || pagamentoDaParcela(p);
-              if (recibo) { abrirFolhaPagamento(id, recibo); return; }
-              avisarCaixa('Parcela ' + p.numero + ' de ' + p.total,
-                'Ela foi quitada com o que sobrou de outro pagamento, então não tem um recebimento próprio para abrir.');
+              abrirPagamentosDaParcela(id, p.id);
             });
             juntar(linha,
               selo(paga ? '#3DDC84' : vencida ? '#FF6B6B' : parcial ? '#38BDF8' : '#E9B44C',
@@ -25573,12 +25579,18 @@
   }
 
   // Os pagamentos de uma parcela, discriminados: data, valor e observação.
-  function linhasDePagamentosDaParcela(clienteId, parcela, reabrir) {
-    var lista = estado.pagamentos.filter(function (g) { return g.parcelaId === parcela.id; })
+  function linhasDePagamentosDaParcela(clienteId, parcela, reabrir, info) {
+    var lista = estado.pagamentos.filter(function (g) { return g.parcelaId === parcela.id; });
+    // Parcelas antigas apontavam para um pagamento só.
+    if (!lista.length && parcela.pagamentoId) {
+      var antigo = achar(estado.pagamentos, parcela.pagamentoId);
+      if (antigo) lista = [antigo];
+    }
+    lista = lista
       .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.criadoEm || 0) - (b.criadoEm || 0); });
     if (!lista.length) return null;
     var c = cartao('liso pagamentos-da-parcela');
-    var t = topoDeCartao('Pagamentos desta parcela', null);
+    var t = topoDeCartao('Pagamentos desta parcela', null, null, null, info);
     t.style.padding = '16px 16px 0'; t.style.marginBottom = '8px';
     c.appendChild(t);
     var soma = 0;
@@ -25600,11 +25612,30 @@
     empilhar({ tipo: 'aba', voltar: function () { montarFichaCliente(clienteId); } });
     abrirFolha('Parcela ' + parcela.numero + ' de ' + parcela.total, function (folha) {
       var c = cartao();
+      var paga = parcelaPaga(parcela);
+      var recebido = pagoNaParcela(parcela);
+      var falta = faltaNaParcela(parcela);
+      c.appendChild(linhaDeCartaoFixa('Vencimento', dataBr(parcela.vencimento)));
       c.appendChild(linhaDeCartaoFixa('Valor da parcela', emReais(parcela.valor)));
-      c.appendChild(linhaDeCartaoFixa('Recebido', emReais(pagoNaParcela(parcela))));
+      c.appendChild(linhaDeCartaoFixa('Recebido', emReais(recebido)));
+      if (falta > 0) c.appendChild(linhaDeCartaoFixa('Falta', emReais(falta)));
+      else if (paga) c.appendChild(linhaDeCartaoFixa('Paga em', dataBr(dataDaParcelaPaga(parcela))));
       folha.appendChild(c);
-      var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); });
+      var info = { chave: 'clientes.pagamentosParcela', versao: 1, titulo: 'Pagamentos desta parcela', itens: [
+        'Aqui ficam todos os pagamentos que entraram nesta parcela, com o dia de cada um e a soma até ali. O valor verde da parcela na lista é a soma deles.',
+        'Toque num pagamento para corrigir o valor, a data ou apagar.',
+        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela já estava paga, o que entrar a mais abate as próximas parcelas.'] };
+      var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); }, info);
       if (lp) folha.appendChild(lp);
+      else if (paga) {
+        folha.appendChild(no('p', 'ajuda', 'Ela foi quitada com o que sobrou de outro pagamento, então não tem um pagamento próprio.'));
+      }
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-ouro btn-acrescentar-pg', '+ Acrescentar pagamento', function () {
+        voltarNavegacao();
+        setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaId, falta > 0 ? falta : undefined); }, 250);
+      }));
+      folha.appendChild(acoes);
     });
   }
 
