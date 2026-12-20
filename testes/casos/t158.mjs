@@ -105,7 +105,7 @@ const ficha = limpo(await folha().textContent());
 const lp = await page.$$eval('#folha .lista-parcelas .linha', ns => ns.map(n => n.textContent.replace(/\s+/g, ' ').trim()));
 conferir('9. na ficha: a entrada paga como parcela 1, e falta R$ 6.000,00',
   /^✓Parcela 1 de 5/.test(lp[0] || '') && /Parcela 2 de 5.*R\$ 2\.000,00/.test(lp[1] || '') && /falta R\$ 6\.000,00/.test(ficha), JSON.stringify(lp.slice(0, 3)));
-await page.click('#folha .linha:has-text("Parcela 1 de 5")'); await page.waitForTimeout(900);
+await page.click('#folha .linha:has-text("Parcela 1 de 5")'); await page.waitForTimeout(900); await page.click('#folha .pagamentos-da-parcela .linha'); await page.waitForTimeout(1000);
 const obsPag = await folha().getByLabel('Observação (opcional)').inputValue();
 const valPag = limpo(await folha().locator('.valor-grande').inputValue());
 conferir('10. com o pagamento da entrada registrado', /Editar pagamento/.test(await page.textContent('#folhaTitulo')) && obsPag === 'Entrada' && valPag === 'R$ 10.000,00', obsPag + ' | ' + valPag);

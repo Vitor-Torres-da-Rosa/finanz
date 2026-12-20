@@ -19,7 +19,7 @@ const link = await page.evaluate(async () => {
   const b64 = (u) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const id = b64(crypto.getRandomValues(new Uint8Array(16)));
   const chave = crypto.getRandomValues(new Uint8Array(32));
-  const d = { cliente: 'Cliente Exemplo', de: 'Fulana de Tal', pagamentos: [
+  const d = { cliente: 'Cliente Exemplo', de: 'Fulana de Tal', resumo: { total: 4500000, pago: 1173500, falta: 3326500 }, pagamentos: [
     { data: '2026-12-15', valor: 50000, obs: 'Sander' }, { data: '2026-12-10', valor: 100000, obs: 'Sander' },
     { data: '2026-12-12', valor: 30000, obs: 'Edison' }, { data: '2026-11-17', valor: 50000 },
     { data: '2026-11-01', valor: 50000 }, { data: '2026-09-02', valor: 300000, venc: '2026-08-17', numero: 1, total: 13 }],
@@ -48,6 +48,9 @@ const detRef = limpo(await page.locator('.mes-pago').nth(0).locator('.mes-detalh
 conferir('5. pago em setembro, conta em agosto: mostra o dia pago, a parcela e o vencimento', /^Pago em 02\/09\/2026\s*Parcela 1 de 13 · vencimento 17\/08\/2026\s*R\$ 3\.000,00$/.test(detRef), detRef);
 const acordo = limpo(await page.locator('.acordos').textContent().catch(() => ''));
 conferir('6. aparece a data em que o acordo foi feito', acordo === 'Acordo feito em 17/07/2026 · Investimento Exemplo', acordo);
+const vaza = await page.evaluate(() => [...document.querySelectorAll('.grade > div')].filter(b => { const v = b.querySelector('.v'); return v.getBoundingClientRect().right > b.getBoundingClientRect().right - 4 || v.scrollWidth > v.clientWidth; }).length);
+conferir('7. no resumo, R$ 45.000,00 cabe na caixa (a caixa cresce com o número)', vaza === 0, vaza);
+await page.locator('.cartao').first().screenshot({ path: dir + '/z230-cliente-resumo.png' });
 await page.locator('.cartao:has(.mes-pago)').screenshot({ path: dir + '/z230-cliente-meses.png' });
 
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
