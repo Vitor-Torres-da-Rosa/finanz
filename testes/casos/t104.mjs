@@ -121,7 +121,7 @@ await page.evaluate(() => {
   if (l) l.scrollIntoView({ block: 'center' });
 });
 await page.waitForTimeout(600);
-await page.click('#folha .linha:has-text("Parcela 1 de 3")'); await page.waitForTimeout(1800);
+await page.click('#folha .linha:has-text("Parcela 1 de 3")'); await page.waitForTimeout(1800); await page.click('#folha .pagamentos-da-parcela .linha'); await page.waitForTimeout(1000);
 
 const naEdicao = limpo(await page.textContent('#folha'));
 console.log('EDITAR:', naEdicao.slice(0, 300));
@@ -170,7 +170,7 @@ conferir('9. a lista mostra as duas datas na parcela paga',
   (listaParcelas.match(/Vencimento[^R]*/) || ['(não achei)'])[0]);
 
 // E a prova de que gravou mesmo: reabrir e ler o campo.
-await page.click('#folha .linha:has-text("Paga em")'); await page.waitForTimeout(1600);
+await page.click('#folha .linha:has-text("Paga em")'); await page.waitForTimeout(1600); await page.click('#folha .pagamentos-da-parcela .linha'); await page.waitForTimeout(1000);
 const vencGravado = await page.evaluate(() => {
   const cs = document.querySelectorAll('#folha .parcela-linha.edita input[type=date]');
   return cs.length ? cs[0].value : '(sem campo)';

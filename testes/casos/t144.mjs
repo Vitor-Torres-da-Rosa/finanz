@@ -135,7 +135,7 @@ const aberto = limpo(await page.textContent('#folha .cartao.liso'));
 conferir('11. tocando no nome, abrem as parcelas e os pagamentos recebidos',
   (aberto.match(/✓Parcela \d de 4Vencimento \d\d\/\d\d\/\d{4}Paga/g) || []).length === 4 && /Pagamentos recebidos/.test(aberto) &&
   (aberto.match(/\+ R\$ 425,00/g) || []).length === 4, aberto.slice(0, 120));
-await page.click('#folha .linha:has-text("Parcela 2 de 4")'); await page.waitForTimeout(1000);
+await page.click('#folha .linha:has-text("Parcela 2 de 4")'); await page.waitForTimeout(1000); await page.click('#folha .pagamentos-da-parcela .linha'); await page.waitForTimeout(1000);
 conferir('12. a parcela paga abre o pagamento dela', /Editar pagamento/.test(limpo(await page.textContent('#folha'))));
 await page.goBack(); await page.waitForTimeout(900);
 

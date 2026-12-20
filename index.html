@@ -3117,7 +3117,8 @@
       versao: '5.140.0',
       data: '2026-12-20',
       itens: [
-        { r: "Parcelas: tocar numa parcela já paga abre a lista dos pagamentos dela, com as datas e a soma, e o botão \"+ Acrescentar pagamento\".", d: "linhaDeParcela: parcela paga sempre abre abrirPagamentosDaParcela (antes, com um pagamento só, abria direto o Editar pagamento dele). A folha mostra vencimento, valor, recebido, falta ou paga em, o cartão \"Pagamentos desta parcela\" (com \"i\" novo, clientes.pagamentosParcela) e \"+ Acrescentar pagamento\", que abre o Registrar pagamento na mesma parcela. Parcelas antigas com pagamentoId também listam o pagamento." }
+        { r: "Parcelas: tocar numa parcela já paga abre a lista dos pagamentos dela, com as datas e a soma, e o botão \"+ Acrescentar pagamento\".", d: "linhaDeParcela: parcela paga sempre abre abrirPagamentosDaParcela (antes, com um pagamento só, abria direto o Editar pagamento dele). A folha mostra vencimento, valor, recebido, falta ou paga em, o cartão \"Pagamentos desta parcela\" (com \"i\" novo, clientes.pagamentosParcela) e \"+ Acrescentar pagamento\", que abre o Registrar pagamento na mesma parcela. Parcelas antigas com pagamentoId também listam o pagamento." },
+        { r: "Link do cliente: os números do resumo não saem mais da caixa, e os pagamentos de parcelas antigas também ficam no mês do vencimento.", d: "cliente.html: o resumo virou flex com wrap (cada caixa cresce com o valor e desce de linha sem espaço); antes o estilo .grade div pegava também os textos de dentro e o valor vazava. dadosDoLinkCliente acha a parcela também pelo pagamentoId antigo. O link se refaz depois de cada sincronia ao abrir o app, e não só ao salvar: o link que já existia continuava com o conteúdo da versão anterior, sem as referências." }
       ]
     },
     {
@@ -9662,6 +9663,11 @@
     if (!NUVEM.ligada || !sessaoNuvem || !sessaoNuvem.usuario.id) return Promise.resolve(false);
     if (sincronizando) return Promise.resolve(false);
     sincronizando = true;
+    // O link do cliente também se refaz depois de abrir o app, e não só
+    // quando se salva algo: assim uma versão nova que muda o que o cliente
+    // vê (pedido de 20/12/2026) chega ao link sem precisar mexer em nada.
+    // Ele compara com o que já subiu e só manda se mudou.
+    setTimeout(agendarLinksDeCliente, 4000);
     var marcaAoEnviar = marcaDoEstado;
     var mudouLa = true;
     var mandei = false;
@@ -22399,12 +22405,16 @@
       if (mostrar.falta) d.resumo.falta = Math.max(r.restante, 0);
     }
     if (mostrar.pagamentos) {
+      // Parcelas antigas apontavam para o pagamento (pagamentoId), e o
+      // pagamento não sabia a parcela: os dois jeitos contam.
+      var parcelaDoPagamento = {};
+      parcelasDoCliente(id).forEach(function (pc) { if (pc.pagamentoId) parcelaDoPagamento[pc.pagamentoId] = pc; });
       d.pagamentos = pagamentosDoCliente(id).map(function (p) {
         var x = { data: p.data, valor: p.valor };
         if (mostrar.obs && p.obs) x.obs = p.obs;
         // A parcela a que o pagamento se refere (pedido de 18/12/2026): o
         // de setembro pode ser o de agosto. O cliente vê pelo vencimento.
-        var parc = p.parcelaId ? achar(estado.parcelas, p.parcelaId) : null;
+        var parc = (p.parcelaId ? achar(estado.parcelas, p.parcelaId) : null) || parcelaDoPagamento[p.id] || null;
         if (parc) { x.venc = parc.vencimento; x.numero = parc.numero; x.total = parc.total; }
         return x;
       });
