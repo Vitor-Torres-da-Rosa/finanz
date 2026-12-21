@@ -2643,7 +2643,10 @@
   .conferencia-saldo { margin-top: 6px; font-size: 13px; }
   .linha-sub-2.azul-claro { color: #38BDF8; }
   .lista-parcelas.com-rolagem {
-    max-height: 430px; overflow-y: auto; overscroll-behavior: contain;
+    /* Chegando ao fim da lista, o dedo continua rolando a folha (pedido de
+       18/12/2026: com "contain" a última parcela ficava presa embaixo da
+       tela). A altura cabe em celular baixo. */
+    max-height: min(430px, 55vh); overflow-y: auto; overscroll-behavior-y: auto;
     scrollbar-width: thin; scrollbar-color: var(--ouro) rgba(255,255,255,.06);
     border-top: 1px solid rgba(198,158,78,.14); border-bottom: 1px solid rgba(198,158,78,.14);
   }
@@ -3101,7 +3104,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.136.0';
+  var VERSAO = '5.142.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3110,6 +3113,49 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.142.0',
+      data: '2026-12-22',
+      itens: [
+        { r: "Parcelas: as em aberto ficam sempre cheias e só a última fica quebrada. Ao abrir a ficha do cliente, o app arruma sozinho, sem mudar o total.", d: "O fim do combinado ficava em pedaços (4.500, 4.015, 1.500) porque o acertarParcelas não mexia quando a soma das abertas já batia. arrumarPontaDoPlano(abertas, teto) refaz as abertas: todas no valor cheio (o maior do combinado) e a sobra na última, apagando as que não precisam mais. Não mexe se alguma parcela ficaria menor do que o que já recebeu. Roda no acertarParcelas quando a soma bate e, uma vez, ao abrir a ficha do cliente (arrumarPontasDoCliente), salvando só se mexeu." }
+      ]
+    },
+    {
+      versao: '5.141.0',
+      data: '2026-12-21',
+      itens: [
+        { r: "Parcelas: pagamento acrescentado numa parcela fechada com menos soma nela até o valor dela. Só o que passar do valor da parcela abate o restante.", d: "Antes, uma parcela já fechada (por exemplo 2.250 de 4.500) era vista como sem dívida: todo pagamento acrescentado virava sobra e abatia outra parcela. cabeNaParcelaFechada(p) = valor − já pago (0 quando foi coberta pela sobra de outro pagamento). devidoAgora usa isso para parcela paga; a tela mostra \"Já pago nela\" e \"Soma nesta parcela, que fica com X de Y\"; ao salvar, parcela já fechada não reabre nem empurra falta, e só o excedente chama abaterSobra. A folha da parcela mostra \"Falta para completar\" e o \"+ Acrescentar pagamento\" já vem com esse valor. \"i\" clientes.pagamentosParcela na versão 2." }
+      ]
+    },
+    {
+      versao: '5.140.0',
+      data: '2026-12-20',
+      itens: [
+        { r: "Parcelas: tocar numa parcela já paga abre a lista dos pagamentos dela, com as datas e a soma, e o botão \"+ Acrescentar pagamento\".", d: "linhaDeParcela: parcela paga sempre abre abrirPagamentosDaParcela (antes, com um pagamento só, abria direto o Editar pagamento dele). A folha mostra vencimento, valor, recebido, falta ou paga em, o cartão \"Pagamentos desta parcela\" (com \"i\" novo, clientes.pagamentosParcela) e \"+ Acrescentar pagamento\", que abre o Registrar pagamento na mesma parcela. Parcelas antigas com pagamentoId também listam o pagamento." },
+        { r: "Link do cliente: os números do resumo não saem mais da caixa, e os pagamentos de parcelas antigas também ficam no mês do vencimento.", d: "cliente.html: o resumo virou flex com wrap (cada caixa cresce com o valor e desce de linha sem espaço); antes o estilo .grade div pegava também os textos de dentro e o valor vazava. dadosDoLinkCliente acha a parcela também pelo pagamentoId antigo. O link se refaz depois de cada sincronia ao abrir o app, e não só ao salvar: o link que já existia continuava com o conteúdo da versão anterior, sem as referências." }
+      ]
+    },
+    {
+      versao: '5.139.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Link do cliente: os pagamentos ficam no mês da parcela que pagaram (pago em setembro a de agosto, conta em agosto), com dia pago e vencimento, e aparece a data do acordo.", d: "dadosDoLinkCliente manda, por pagamento, o vencimento, o número e o total da parcela ligada (parcelaId), e a lista de acordos (registros com parcelas: nome e data). cliente.html e o PDF agrupam por mês do vencimento (sem parcela, pela data do pagamento), com o título \"Referente a agosto de 2026\" e o detalhe \"Pago em 02/09/2026 · Parcela 1 de 13 · vencimento 17/08/2026\". \"Acordo feito em 17/07/2026 · Nome\" aparece logo depois do resumo. O \"i\" do link foi para a versão 3." }
+      ]
+    },
+    {
+      versao: '5.138.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Parcelas: a lista comprida rola até a última, e na parcela paga em parte dá para lançar o outro pagamento direto do pagamento dela.", d: "lista-parcelas.com-rolagem: tirei o overscroll-behavior contain (chegando ao fim, o dedo continua rolando a folha; antes a última parcela ficava presa embaixo da tela) e a altura passou a min(430px, 55vh). Em \"Editar pagamento\" de uma parcela que ainda deve, o botão \"+ Outro pagamento nesta parcela · falta R$ X\" abre o Registrar pagamento da mesma parcela, já com o valor que falta." }
+      ]
+    },
+    {
+      versao: '5.137.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Link e PDF do cliente: os pagamentos recebidos aparecem com o total de cada mês, do mais antigo ao mais recente, e \"Mostrar detalhes\" abre os dias e valores.", d: "cliente.html agrupa d.pagamentos por mês (AAAA-MM), em ordem crescente, com o nome do mês, quantos pagamentos e o total; cada mês tem \"Mostrar detalhes\" / \"Esconder detalhes\" com a data, a observação e o valor de cada pagamento, também em ordem de data. Na impressão os detalhes vão abertos. O PDF (pdfDoCliente) segue a mesma ordem, com a linha do mês e os pagamentos embaixo. O \"i\" do Link e PDF (clientes.link) foi para a versão 2." }
+      ]
+    },
     {
       versao: '5.136.0',
       data: '2026-12-16',
@@ -9631,6 +9677,11 @@
     if (!NUVEM.ligada || !sessaoNuvem || !sessaoNuvem.usuario.id) return Promise.resolve(false);
     if (sincronizando) return Promise.resolve(false);
     sincronizando = true;
+    // O link do cliente também se refaz depois de abrir o app, e não só
+    // quando se salva algo: assim uma versão nova que muda o que o cliente
+    // vê (pedido de 20/12/2026) chega ao link sem precisar mexer em nada.
+    // Ele compara com o que já subiu e só manda se mudou.
+    setTimeout(agendarLinksDeCliente, 4000);
     var marcaAoEnviar = marcaDoEstado;
     var mudouLa = true;
     var mandei = false;
@@ -12710,6 +12761,16 @@
     return soma > 0 && soma >= p.valor - 1;
   }
 
+  // Quanto ainda cabe numa parcela que já foi fechada, até o valor dela
+  // (pedido de 21/12/2026). Fechada com menos (2.250 de 4.500), um
+  // pagamento novo soma nela até os 4.500; só o que passar abate as
+  // próximas. Fechada sem dinheiro próprio (coberta pela sobra de outro
+  // pagamento), não cabe nada: senão o mesmo dinheiro contaria duas vezes.
+  function cabeNaParcelaFechada(p) {
+    var pago = pagoNaParcela(p);
+    return pago > 0 && pago < p.valor ? p.valor - pago : 0;
+  }
+
   function parcelaParcial(p) {
     return !parcelaPaga(p) && pagoNaParcela(p) > 0;
   }
@@ -12939,6 +13000,80 @@
     return criadas;
   }
 
+  // Parcelas sempre cheias (pedido de 21/12/2026): as abertas somavam
+  // certo, mas ficavam "4.500, 4.015, 1.500". Agora todas as abertas ficam
+  // no valor cheio do combinado e só a última fica quebrada: "4.500,
+  // 4.500, 1.015". O total não muda; o que sobra de parcela é apagado.
+  // Devolve se mexeu.
+  // O valor cheio de um combinado: o que mais se repete entre as parcelas
+  // dele (e não o maior: juros lançados numa parcela não viram o padrão).
+  function valorCheioDoPlano(todas) {
+    var conta = {}, melhor = 0, vezes = 0;
+    todas.forEach(function (p) {
+      var n = (conta[p.valor] = (conta[p.valor] || 0) + 1);
+      if (n > vezes || (n === vezes && p.valor > melhor)) { vezes = n; melhor = p.valor; }
+    });
+    return melhor;
+  }
+
+  function arrumarPontaDoPlano(abertas, padrao) {
+    if (!padrao || abertas.length < 2) return false;
+    // Parcela acima do valor cheio foi mexida de propósito (juros, multa,
+    // valor combinado à mão): o combinado fica como está.
+    if (abertas.some(function (p) { return p.valor > padrao + 1; })) return false;
+    var lista = abertas.slice().sort(function (a, b) {
+      if (a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1;
+      return (a.numero || 0) - (b.numero || 0);
+    });
+    // Só o desenho que vem dos acertos: parcelas cheias e, no fim, pedaços
+    // menores (a primeira aberta também pode ter sido abatida). Um
+    // combinado montado à mão com valores diferentes (300, 300, 400, 400)
+    // fica como está.
+    var i = 1;
+    while (i < lista.length && Math.abs(lista[i].valor - padrao) <= 1) i++;
+    for (var j = i; j < lista.length - 1; j++) {
+      if (lista[j].valor >= padrao - 1) return false;
+    }
+    var soma = lista.reduce(function (t, p) { return t + p.valor; }, 0);
+    var precisa = Math.max(1, Math.ceil((soma - 1) / padrao));
+    if (precisa > lista.length) return false;
+    var alvo = lista.map(function (p, j) {
+      if (j >= precisa) return 0;
+      return j === precisa - 1 ? soma - padrao * (precisa - 1) : padrao;
+    });
+    // Parcela com dinheiro dentro não pode ficar menor do que já recebeu.
+    if (lista.some(function (p, j) { return pagoNaParcela(p) > alvo[j]; })) return false;
+    if (lista.every(function (p, j) { return Math.abs(p.valor - alvo[j]) < 1; })) return false;
+    var fora = {};
+    lista.forEach(function (p, j) {
+      if (j < precisa) p.valor = alvo[j];
+      else { fora[p.id] = true; marcarExcluido('parcelas', p.id); }
+    });
+    estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+    return true;
+  }
+
+  // Passa a arrumação acima em todos os combinados do cliente. Roda ao
+  // abrir a ficha dele, uma vez, e salva só se mexeu.
+  function arrumarPontasDoCliente(clienteId) {
+    var porServico = {};
+    parcelasDoCliente(clienteId).forEach(function (p) {
+      (porServico[p.servicoId || ''] = porServico[p.servicoId || ''] || []).push(p);
+    });
+    var mexeu = false;
+    Object.keys(porServico).forEach(function (k) {
+      var todas = porServico[k];
+      var abertas = todas.filter(function (p) { return !parcelaPaga(p); });
+      if (arrumarPontaDoPlano(abertas, valorCheioDoPlano(todas))) mexeu = true;
+    });
+    if (mexeu) {
+      renumerarCliente(clienteId);
+      comMotivo('o app deixou as parcelas cheias, com só a última quebrada');
+      salvar();
+    }
+    return mexeu;
+  }
+
   function acertarParcelas(clienteId, parcelaBase, fixaId, focoServicoId) {
     var todasDoCliente = parcelasDoCliente(clienteId);
     if (!todasDoCliente.length) return;
@@ -13029,7 +13164,11 @@
       // Já bate: não mexo. Refazer aqui desfazia o abatimento da sobra na
       // parcela seguinte (ela voltava ao valor cheio e a última encolhia).
       var somaAbertas = abertas.reduce(function (t, p) { return t + p.valor; }, 0);
-      if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) return;
+      if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) {
+        // Com parcela mexida à mão agora (fixas), o desenho é o da pessoa.
+        if (!fixas.length) arrumarPontaDoPlano(abertas, valorCheioDoPlano(todas));
+        return;
+      }
 
       if (restante <= 0) {
         apagar(abertas);
@@ -21585,7 +21724,9 @@
       'Cada cliente mostra quanto ainda falta receber dele e a situação: atrasado, em aberto, cai hoje ou quitado. Quem está atrasado sobe para o topo.',
       'Com 4 clientes ou mais aparece a busca, pelo nome ou por um pedaço do telefone.',
       'O botão de filtros mostra só uma situação, uma faixa de valor ou a data do último registro, e muda a ordem da lista. Com filtro ligado, ele mostra quantos estão ligados; "Limpar" volta tudo.',
-      'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.']));
+      'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.',
+      'Tocando numa parcela já paga, abre a lista dos pagamentos dela, com as datas, e o botão "+ Acrescentar pagamento".',
+      'As parcelas em aberto ficam sempre no valor cheio, e só a última fica quebrada. Ao abrir a ficha do cliente, o app confere isso e arruma sozinho, sem mudar o total.']));
     if (comBusca || nFiltros) {
       var bFiltro = botao('botao-info botao-filtro' + (nFiltros ? ' ligado' : ''), null, function () { abrirFiltroClientes(); });
       bFiltro.setAttribute('aria-label', nFiltros ? 'Filtros dos clientes (' + nFiltros + ' ligado(s))' : 'Filtrar e ordenar clientes');
@@ -22367,9 +22508,17 @@
       if (mostrar.falta) d.resumo.falta = Math.max(r.restante, 0);
     }
     if (mostrar.pagamentos) {
+      // Parcelas antigas apontavam para o pagamento (pagamentoId), e o
+      // pagamento não sabia a parcela: os dois jeitos contam.
+      var parcelaDoPagamento = {};
+      parcelasDoCliente(id).forEach(function (pc) { if (pc.pagamentoId) parcelaDoPagamento[pc.pagamentoId] = pc; });
       d.pagamentos = pagamentosDoCliente(id).map(function (p) {
         var x = { data: p.data, valor: p.valor };
         if (mostrar.obs && p.obs) x.obs = p.obs;
+        // A parcela a que o pagamento se refere (pedido de 18/12/2026): o
+        // de setembro pode ser o de agosto. O cliente vê pelo vencimento.
+        var parc = (p.parcelaId ? achar(estado.parcelas, p.parcelaId) : null) || parcelaDoPagamento[p.id] || null;
+        if (parc) { x.venc = parc.vencimento; x.numero = parc.numero; x.total = parc.total; }
         return x;
       });
     }
@@ -22378,6 +22527,14 @@
       d.proximas = parcelasDoCliente(id).filter(function (p) { return !p.quitadaEm; }).map(function (p) {
         return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
       });
+    }
+    // A data em que cada acordo (registro com parcelas) foi feito; o nome
+    // do registro só vai se "O que foi contratado" estiver ligado.
+    if (mostrar.pagamentos || mostrar.proximas) {
+      var comParcelas = {};
+      parcelasDoCliente(id).forEach(function (p) { if (p.servicoId) comParcelas[p.servicoId] = true; });
+      d.acordos = servicosDoCliente(id).filter(function (s) { return comParcelas[s.id]; })
+        .map(function (s) { return mostrar.registros ? { nome: s.nome, data: s.data } : { data: s.data }; });
     }
     if (mostrar.registros) {
       d.registros = servicosDoCliente(id).map(function (s) { return { nome: s.nome, data: s.data, valor: s.valor }; });
@@ -22483,12 +22640,34 @@
       if (d.resumo.total != null) linha('Total combinado', '', emReais(d.resumo.total));
       if (d.resumo.pago != null) linha('Já pago', '', emReais(d.resumo.pago), VERDE);
       if (d.resumo.falta != null) linha('Falta pagar', '', emReais(d.resumo.falta));
+      (d.acordos || []).forEach(function (a) { linha('Acordo feito em ' + dataBr(a.data), a.nome || '', ''); });
+      y += 8;
+    }
+    if (!d.resumo && d.acordos && d.acordos.length) {
+      titulo('ACORDO');
+      d.acordos.forEach(function (a) { linha('Acordo feito em ' + dataBr(a.data), a.nome || '', ''); });
       y += 8;
     }
     if (d.pagamentos) {
       titulo('PAGAMENTOS RECEBIDOS');
       if (!d.pagamentos.length) linha('Nenhum pagamento ainda.', '', '');
-      d.pagamentos.forEach(function (p) { linha(dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+      // Mês a mês, do mais antigo ao mais recente, com o total do mês e os
+      // pagamentos dele embaixo (pedido de 18/12/2026; no PDF vai tudo aberto).
+      var porMesPdf = {};
+      d.pagamentos.forEach(function (p) { var k = String(p.venc || p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
+      Object.keys(porMesPdf).sort().forEach(function (k) {
+        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.venc || '') + String(a.data) < String(b.venc || '') + String(b.data) ? -1 : 1; });
+        var soma = itens.reduce(function (t, p) { return t + (p.valor || 0); }, 0);
+        var nomeMes = /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data';
+        var temRef = itens.some(function (p) { return p.venc; });
+        linha(temRef && nomeMes !== 'Sem data' ? 'Referente a ' + nomeMes : nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
+        itens.forEach(function (p) {
+          var subPg = [];
+          if (p.numero) subPg.push('Parcela ' + p.numero + ' de ' + p.total + ' · vencimento ' + dataBr(p.venc));
+          if (p.obs) subPg.push(p.obs);
+          linha('    Pago em ' + dataBr(p.data), subPg.join(' · '), emReais(p.valor), VERDE);
+        });
+      });
       y += 8;
     }
     if (d.proximas) {
@@ -22543,11 +22722,14 @@
     abrirFolha('Para o cliente', function (folha) {
       folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
       var cOp = cartao('liso cartao-link-cliente');
-      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', titulo: 'Link e PDF para o cliente', itens: [
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 3, titulo: 'Link e PDF para o cliente', itens: [
         'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
         'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
         'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
         '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
+        'Os pagamentos recebidos são separados pelo mês de referência, o vencimento da parcela que pagaram: pago em setembro a parcela de agosto, ele entra em agosto. Vão do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês.',
+        'Em "Mostrar detalhes" aparece o dia em que foi pago, a parcela e o vencimento dela. No PDF vai tudo aberto.',
+        'Aparece também a data em que o acordo foi feito: a data do registro (por exemplo, o dia do investimento).',
         'O PDF usa as mesmas escolhas e não precisa de internet.'] });
       topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
       cOp.appendChild(topo);
@@ -22627,6 +22809,8 @@
   function montarFichaCliente(id) {
     var cliente = achar(estado.clientes, id);
     if (!cliente) { fecharFolha(); return; }
+    // Uma vez por abertura da ficha: arruma o fim das parcelas.
+    if (fichaClienteAberta !== id) arrumarPontasDoCliente(id);
     var r = resumoCliente(id);
     var atraso = atrasoDoCliente(id);
     var soTroca = fichaClienteAberta === id;
@@ -22829,14 +23013,12 @@
             if (paga && !comDinheiro) sub2.push('coberta por outro pagamento');
             if (jurosP > 0) sub2.push(emReais(jurosP) + ' de juros');
 
+            // Parcela paga abre a lista dos pagamentos dela, com as datas e
+            // "+ Acrescentar pagamento" (pedido de 19/12/2026: o valor da
+            // linha é a soma deles, e abrir direto um só escondia o resto).
             var linha = botao('linha' + (vencida ? ' atrasada' : ''), null, function () {
               if (!paga) { abrirFolhaParcela(id, p.id); return; }
-              var daParcela = estado.pagamentos.filter(function (g) { return g.parcelaId === p.id; });
-              if (daParcela.length > 1) { abrirPagamentosDaParcela(id, p.id); return; }
-              var recibo = p.pagamentoId || pagamentoDaParcela(p);
-              if (recibo) { abrirFolhaPagamento(id, recibo); return; }
-              avisarCaixa('Parcela ' + p.numero + ' de ' + p.total,
-                'Ela foi quitada com o que sobrou de outro pagamento, então não tem um recebimento próprio para abrir.');
+              abrirPagamentosDaParcela(id, p.id);
             });
             juntar(linha,
               selo(paga ? '#3DDC84' : vencida ? '#FF6B6B' : parcial ? '#38BDF8' : '#E9B44C',
@@ -25512,12 +25694,18 @@
   }
 
   // Os pagamentos de uma parcela, discriminados: data, valor e observação.
-  function linhasDePagamentosDaParcela(clienteId, parcela, reabrir) {
-    var lista = estado.pagamentos.filter(function (g) { return g.parcelaId === parcela.id; })
+  function linhasDePagamentosDaParcela(clienteId, parcela, reabrir, info) {
+    var lista = estado.pagamentos.filter(function (g) { return g.parcelaId === parcela.id; });
+    // Parcelas antigas apontavam para um pagamento só.
+    if (!lista.length && parcela.pagamentoId) {
+      var antigo = achar(estado.pagamentos, parcela.pagamentoId);
+      if (antigo) lista = [antigo];
+    }
+    lista = lista
       .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.criadoEm || 0) - (b.criadoEm || 0); });
     if (!lista.length) return null;
     var c = cartao('liso pagamentos-da-parcela');
-    var t = topoDeCartao('Pagamentos desta parcela', null);
+    var t = topoDeCartao('Pagamentos desta parcela', null, null, null, info);
     t.style.padding = '16px 16px 0'; t.style.marginBottom = '8px';
     c.appendChild(t);
     var soma = 0;
@@ -25539,11 +25727,35 @@
     empilhar({ tipo: 'aba', voltar: function () { montarFichaCliente(clienteId); } });
     abrirFolha('Parcela ' + parcela.numero + ' de ' + parcela.total, function (folha) {
       var c = cartao();
+      var paga = parcelaPaga(parcela);
+      var recebido = pagoNaParcela(parcela);
+      var falta = faltaNaParcela(parcela);
+      var cabe = paga ? cabeNaParcelaFechada(parcela) : 0;
+      c.appendChild(linhaDeCartaoFixa('Vencimento', dataBr(parcela.vencimento)));
       c.appendChild(linhaDeCartaoFixa('Valor da parcela', emReais(parcela.valor)));
-      c.appendChild(linhaDeCartaoFixa('Recebido', emReais(pagoNaParcela(parcela))));
+      c.appendChild(linhaDeCartaoFixa('Recebido', emReais(recebido)));
+      if (falta > 0) c.appendChild(linhaDeCartaoFixa('Falta', emReais(falta)));
+      else if (paga) {
+        c.appendChild(linhaDeCartaoFixa('Paga em', dataBr(dataDaParcelaPaga(parcela))));
+        if (cabe > 0) c.appendChild(linhaDeCartaoFixa('Falta para completar', emReais(cabe)));
+      }
       folha.appendChild(c);
-      var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); });
+      var info = { chave: 'clientes.pagamentosParcela', versao: 3, titulo: 'Pagamentos desta parcela', itens: [
+        'Aqui ficam todos os pagamentos que entraram nesta parcela, com o dia de cada um e a soma até ali. O valor verde da parcela na lista é a soma deles.',
+        'Toque num pagamento para corrigir o valor, a data ou apagar.',
+        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela foi fechada com menos do que o valor dela, o pagamento soma nela até completar; só o que passar do valor da parcela abate o resto do combinado.',
+        'As parcelas em aberto ficam sempre no valor cheio e só a última fica quebrada. O que entra a mais sai do fim do combinado.'] };
+      var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); }, info);
       if (lp) folha.appendChild(lp);
+      else if (paga) {
+        folha.appendChild(no('p', 'ajuda', 'Ela foi quitada com o que sobrou de outro pagamento, então não tem um pagamento próprio.'));
+      }
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-ouro btn-acrescentar-pg', '+ Acrescentar pagamento', function () {
+        voltarNavegacao();
+        setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaId, (falta || cabe) > 0 ? (falta || cabe) : undefined); }, 250);
+      }));
+      folha.appendChild(acoes);
     });
   }
 
@@ -25873,7 +26085,7 @@
     });
   }
 
-  function abrirFolhaPagamento(clienteId, pagamentoId, parcelaId) {
+  function abrirFolhaPagamento(clienteId, pagamentoId, parcelaId, valorInicial) {
     var existente = pagamentoId ? achar(estado.pagamentos, pagamentoId) : null;
     var parcela = parcelaId ? achar(estado.parcelas, parcelaId) : null;
     if (!parcela && existente && existente.parcelaId) parcela = achar(estado.parcelas, existente.parcelaId);
@@ -25903,7 +26115,7 @@
     abrirFolha(existente ? 'Editar pagamento' : 'Registrar pagamento', function (folha) {
       var forma = no('div');
 
-      var campoValorEl = entradaValor(existente ? existente.valor : 0, true);
+      var campoValorEl = entradaValor(existente ? existente.valor : (valorInicial || 0), true);
       campoValorEl.style.color = 'var(--verde)';
       forma.appendChild(campo('Valor recebido', campoValorEl));
 
@@ -26000,7 +26212,8 @@
 
       // Quanto esta parcela deve hoje, já com o que foi lançado agora.
       function devidoAgora(p) {
-        return p ? faltaNaParcela(p) + acrescimos() : 0;
+        if (!p) return 0;
+        return (parcelaPaga(p) ? cabeNaParcelaFechada(p) : faltaNaParcela(p)) + acrescimos();
       }
 
       function pintarAtalhos() {
@@ -26100,7 +26313,9 @@
         if (existente) {
           if (p.valor !== recebido) linhas.push(['Valor da parcela', emReais(p.valor)]);
         } else {
-          if (faltaNaParcela(p) !== recebido) linhas.push(['Falta na parcela', emReais(faltaNaParcela(p))]);
+          var faltaNela = parcelaPaga(p) ? cabeNaParcelaFechada(p) : faltaNaParcela(p);
+          if (parcelaPaga(p)) linhas.push(['Já pago nela', emReais(pagoNaParcela(p)) + ' de ' + emReais(p.valor)]);
+          if (faltaNela !== recebido) linhas.push(['Falta na parcela', emReais(faltaNela)]);
           if (extra > 0) linhas.push(['Acréscimos agora', emReais(extra)]);
           if (devido !== recebido) linhas.push(['Devido', emReais(devido)]);
         }
@@ -26126,6 +26341,18 @@
         }
 
         if (existente) return;   // na edição o cartão para nas datas
+
+        // Parcela que já estava fechada: o dinheiro soma nela até o valor
+        // dela, e só o que passar abate as próximas.
+        if (parcelaPaga(p)) {
+          var ficaCom = pagoNaParcela(p) + Math.min(recebido, devido);
+          resumoParcela.appendChild(no('div', 'linha-nota verde nota-fechada',
+            sobra > 0
+              ? (devido > 0 ? 'A parcela chega a ' + emReais(p.valor) + ' e os ' : 'Esta parcela já está completa: os ') +
+                emReais(sobra) + (devido > 0 ? ' que passaram' : '') + ' abatem as próximas.'
+              : 'Soma nesta parcela, que fica com ' + emReais(ficaCom) + ' de ' + emReais(p.valor) + '. O que falta do combinado diminui junto.'));
+          return;
+        }
 
         if (falta > 0) {
           var teto = tetoDoPlano(planoDaParcela(p)) || falta;
@@ -26359,6 +26586,7 @@
 
           // Na parcela escolhida pelo app ninguém viu juros de atraso na
           // tela, então eles não entram na conta do que faltou.
+          var jaFechada = !!alvo && parcelaPaga(alvo);
           var devido = !alvo ? 0
             : semJuros ? Math.max(alvo.valor - pagoNaParcela(alvo), 0) + extra
             : devidoAgora(alvo);
@@ -26372,7 +26600,12 @@
           if (alvo) {
             var falta = Math.max(devido - valor, 0);
             var sobra = Math.max(valor - devido, 0);
-            if (falta > 0 && modoFalta === 'aberta') {
+            if (jaFechada) {
+              // Já estava fechada: soma nela até o valor dela; só o que
+              // passar abate as próximas. O resto do combinado o
+              // acertarParcelas de baixo ajusta.
+              if (sobra > 0) abaterSobra(alvo, sobra, campoData.value);
+            } else if (falta > 0 && modoFalta === 'aberta') {
               // Fica aberta: o que entrou soma nela, e o resto espera o
               // próximo pagamento.
             } else {
@@ -26390,6 +26623,18 @@
         voltarNavegacao();
         avisar(existente ? 'Pagamento atualizado.' : 'Pagamento registrado.');
       }));
+
+      // Parcela paga em partes (pedido de 18/12/2026): daqui mesmo dá para
+      // lançar o outro pagamento dela, já com o que falta.
+      var parcelaDoPg = existente && existente.parcelaId ? achar(estado.parcelas, existente.parcelaId) : null;
+      if (parcelaDoPg && faltaNaParcela(parcelaDoPg) > 0) {
+        var faltaPg = faltaNaParcela(parcelaDoPg);
+        acoes.appendChild(botao('btn btn-fantasma btn-outro-pg-parcela',
+          '+ Outro pagamento nesta parcela · falta ' + emReais(faltaPg), function () {
+            voltarNavegacao();
+            setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaDoPg.id, faltaPg); }, 60);
+          }));
+      }
 
       if (existente) {
         acoes.appendChild(botao('btn btn-perigo', 'Excluir pagamento', function () {
