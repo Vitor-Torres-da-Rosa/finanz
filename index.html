@@ -3104,7 +3104,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.140.0';
+  var VERSAO = '5.141.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3113,6 +3113,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.141.0',
+      data: '2026-12-21',
+      itens: [
+        { r: "Parcelas: pagamento acrescentado numa parcela fechada com menos soma nela até o valor dela. Só o que passar do valor da parcela abate o restante.", d: "Antes, uma parcela já fechada (por exemplo 2.250 de 4.500) era vista como sem dívida: todo pagamento acrescentado virava sobra e abatia outra parcela. cabeNaParcelaFechada(p) = valor − já pago (0 quando foi coberta pela sobra de outro pagamento). devidoAgora usa isso para parcela paga; a tela mostra \"Já pago nela\" e \"Soma nesta parcela, que fica com X de Y\"; ao salvar, parcela já fechada não reabre nem empurra falta, e só o excedente chama abaterSobra. A folha da parcela mostra \"Falta para completar\" e o \"+ Acrescentar pagamento\" já vem com esse valor. \"i\" clientes.pagamentosParcela na versão 2." }
+      ]
+    },
     {
       versao: '5.140.0',
       data: '2026-12-20',
@@ -12745,6 +12752,16 @@
     var soma = 0;
     estado.pagamentos.forEach(function (g) { if (g.parcelaId === p.id) soma += g.valor; });
     return soma > 0 && soma >= p.valor - 1;
+  }
+
+  // Quanto ainda cabe numa parcela que já foi fechada, até o valor dela
+  // (pedido de 21/12/2026). Fechada com menos (2.250 de 4.500), um
+  // pagamento novo soma nela até os 4.500; só o que passar abate as
+  // próximas. Fechada sem dinheiro próprio (coberta pela sobra de outro
+  // pagamento), não cabe nada: senão o mesmo dinheiro contaria duas vezes.
+  function cabeNaParcelaFechada(p) {
+    var pago = pagoNaParcela(p);
+    return pago > 0 && pago < p.valor ? p.valor - pago : 0;
   }
 
   function parcelaParcial(p) {
@@ -25625,16 +25642,20 @@
       var paga = parcelaPaga(parcela);
       var recebido = pagoNaParcela(parcela);
       var falta = faltaNaParcela(parcela);
+      var cabe = paga ? cabeNaParcelaFechada(parcela) : 0;
       c.appendChild(linhaDeCartaoFixa('Vencimento', dataBr(parcela.vencimento)));
       c.appendChild(linhaDeCartaoFixa('Valor da parcela', emReais(parcela.valor)));
       c.appendChild(linhaDeCartaoFixa('Recebido', emReais(recebido)));
       if (falta > 0) c.appendChild(linhaDeCartaoFixa('Falta', emReais(falta)));
-      else if (paga) c.appendChild(linhaDeCartaoFixa('Paga em', dataBr(dataDaParcelaPaga(parcela))));
+      else if (paga) {
+        c.appendChild(linhaDeCartaoFixa('Paga em', dataBr(dataDaParcelaPaga(parcela))));
+        if (cabe > 0) c.appendChild(linhaDeCartaoFixa('Falta para completar', emReais(cabe)));
+      }
       folha.appendChild(c);
-      var info = { chave: 'clientes.pagamentosParcela', versao: 1, titulo: 'Pagamentos desta parcela', itens: [
+      var info = { chave: 'clientes.pagamentosParcela', versao: 2, titulo: 'Pagamentos desta parcela', itens: [
         'Aqui ficam todos os pagamentos que entraram nesta parcela, com o dia de cada um e a soma até ali. O valor verde da parcela na lista é a soma deles.',
         'Toque num pagamento para corrigir o valor, a data ou apagar.',
-        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela já estava paga, o que entrar a mais abate as próximas parcelas.'] };
+        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela foi fechada com menos do que o valor dela, o pagamento soma nela até completar; só o que passar do valor da parcela abate as próximas.'] };
       var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); }, info);
       if (lp) folha.appendChild(lp);
       else if (paga) {
@@ -25643,7 +25664,7 @@
       var acoes = no('div', 'acoes');
       acoes.appendChild(botao('btn btn-ouro btn-acrescentar-pg', '+ Acrescentar pagamento', function () {
         voltarNavegacao();
-        setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaId, falta > 0 ? falta : undefined); }, 250);
+        setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaId, (falta || cabe) > 0 ? (falta || cabe) : undefined); }, 250);
       }));
       folha.appendChild(acoes);
     });
@@ -26102,7 +26123,8 @@
 
       // Quanto esta parcela deve hoje, já com o que foi lançado agora.
       function devidoAgora(p) {
-        return p ? faltaNaParcela(p) + acrescimos() : 0;
+        if (!p) return 0;
+        return (parcelaPaga(p) ? cabeNaParcelaFechada(p) : faltaNaParcela(p)) + acrescimos();
       }
 
       function pintarAtalhos() {
@@ -26202,7 +26224,9 @@
         if (existente) {
           if (p.valor !== recebido) linhas.push(['Valor da parcela', emReais(p.valor)]);
         } else {
-          if (faltaNaParcela(p) !== recebido) linhas.push(['Falta na parcela', emReais(faltaNaParcela(p))]);
+          var faltaNela = parcelaPaga(p) ? cabeNaParcelaFechada(p) : faltaNaParcela(p);
+          if (parcelaPaga(p)) linhas.push(['Já pago nela', emReais(pagoNaParcela(p)) + ' de ' + emReais(p.valor)]);
+          if (faltaNela !== recebido) linhas.push(['Falta na parcela', emReais(faltaNela)]);
           if (extra > 0) linhas.push(['Acréscimos agora', emReais(extra)]);
           if (devido !== recebido) linhas.push(['Devido', emReais(devido)]);
         }
@@ -26228,6 +26252,18 @@
         }
 
         if (existente) return;   // na edição o cartão para nas datas
+
+        // Parcela que já estava fechada: o dinheiro soma nela até o valor
+        // dela, e só o que passar abate as próximas.
+        if (parcelaPaga(p)) {
+          var ficaCom = pagoNaParcela(p) + Math.min(recebido, devido);
+          resumoParcela.appendChild(no('div', 'linha-nota verde nota-fechada',
+            sobra > 0
+              ? (devido > 0 ? 'A parcela chega a ' + emReais(p.valor) + ' e os ' : 'Esta parcela já está completa: os ') +
+                emReais(sobra) + (devido > 0 ? ' que passaram' : '') + ' abatem as próximas.'
+              : 'Soma nesta parcela, que fica com ' + emReais(ficaCom) + ' de ' + emReais(p.valor) + '. O que falta do combinado diminui junto.'));
+          return;
+        }
 
         if (falta > 0) {
           var teto = tetoDoPlano(planoDaParcela(p)) || falta;
@@ -26461,6 +26497,7 @@
 
           // Na parcela escolhida pelo app ninguém viu juros de atraso na
           // tela, então eles não entram na conta do que faltou.
+          var jaFechada = !!alvo && parcelaPaga(alvo);
           var devido = !alvo ? 0
             : semJuros ? Math.max(alvo.valor - pagoNaParcela(alvo), 0) + extra
             : devidoAgora(alvo);
@@ -26474,7 +26511,12 @@
           if (alvo) {
             var falta = Math.max(devido - valor, 0);
             var sobra = Math.max(valor - devido, 0);
-            if (falta > 0 && modoFalta === 'aberta') {
+            if (jaFechada) {
+              // Já estava fechada: soma nela até o valor dela; só o que
+              // passar abate as próximas. O resto do combinado o
+              // acertarParcelas de baixo ajusta.
+              if (sobra > 0) abaterSobra(alvo, sobra, campoData.value);
+            } else if (falta > 0 && modoFalta === 'aberta') {
               // Fica aberta: o que entrou soma nela, e o resto espera o
               // próximo pagamento.
             } else {
