@@ -3104,7 +3104,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.141.0';
+  var VERSAO = '5.142.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3113,6 +3113,13 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.142.0',
+      data: '2026-12-22',
+      itens: [
+        { r: "Parcelas: as em aberto ficam sempre cheias e só a última fica quebrada. Ao abrir a ficha do cliente, o app arruma sozinho, sem mudar o total.", d: "O fim do combinado ficava em pedaços (4.500, 4.015, 1.500) porque o acertarParcelas não mexia quando a soma das abertas já batia. arrumarPontaDoPlano(abertas, teto) refaz as abertas: todas no valor cheio (o maior do combinado) e a sobra na última, apagando as que não precisam mais. Não mexe se alguma parcela ficaria menor do que o que já recebeu. Roda no acertarParcelas quando a soma bate e, uma vez, ao abrir a ficha do cliente (arrumarPontasDoCliente), salvando só se mexeu." }
+      ]
+    },
     {
       versao: '5.141.0',
       data: '2026-12-21',
@@ -12993,6 +13000,57 @@
     return criadas;
   }
 
+  // Parcelas sempre cheias (pedido de 21/12/2026): as abertas somavam
+  // certo, mas ficavam "4.500, 4.015, 1.500". Agora todas as abertas ficam
+  // no valor cheio do combinado e só a última fica quebrada: "4.500,
+  // 4.500, 1.015". O total não muda; o que sobra de parcela é apagado.
+  // Devolve se mexeu.
+  function arrumarPontaDoPlano(abertas, padrao) {
+    if (!padrao || abertas.length < 2) return false;
+    var lista = abertas.slice().sort(function (a, b) {
+      if (a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1;
+      return (a.numero || 0) - (b.numero || 0);
+    });
+    var soma = lista.reduce(function (t, p) { return t + p.valor; }, 0);
+    var precisa = Math.max(1, Math.ceil((soma - 1) / padrao));
+    if (precisa > lista.length) return false;
+    var alvo = lista.map(function (p, j) {
+      if (j >= precisa) return 0;
+      return j === precisa - 1 ? soma - padrao * (precisa - 1) : padrao;
+    });
+    // Parcela com dinheiro dentro não pode ficar menor do que já recebeu.
+    if (lista.some(function (p, j) { return pagoNaParcela(p) > alvo[j]; })) return false;
+    if (lista.every(function (p, j) { return Math.abs(p.valor - alvo[j]) < 1; })) return false;
+    var fora = {};
+    lista.forEach(function (p, j) {
+      if (j < precisa) p.valor = alvo[j];
+      else { fora[p.id] = true; marcarExcluido('parcelas', p.id); }
+    });
+    estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+    return true;
+  }
+
+  // Passa a arrumação acima em todos os combinados do cliente. Roda ao
+  // abrir a ficha dele, uma vez, e salva só se mexeu.
+  function arrumarPontasDoCliente(clienteId) {
+    var porServico = {};
+    parcelasDoCliente(clienteId).forEach(function (p) {
+      (porServico[p.servicoId || ''] = porServico[p.servicoId || ''] || []).push(p);
+    });
+    var mexeu = false;
+    Object.keys(porServico).forEach(function (k) {
+      var todas = porServico[k];
+      var abertas = todas.filter(function (p) { return !parcelaPaga(p); });
+      if (arrumarPontaDoPlano(abertas, tetoDoPlano(todas))) mexeu = true;
+    });
+    if (mexeu) {
+      renumerarCliente(clienteId);
+      comMotivo('o app deixou as parcelas cheias, com só a última quebrada');
+      salvar();
+    }
+    return mexeu;
+  }
+
   function acertarParcelas(clienteId, parcelaBase, fixaId, focoServicoId) {
     var todasDoCliente = parcelasDoCliente(clienteId);
     if (!todasDoCliente.length) return;
@@ -13083,7 +13141,10 @@
       // Já bate: não mexo. Refazer aqui desfazia o abatimento da sobra na
       // parcela seguinte (ela voltava ao valor cheio e a última encolhia).
       var somaAbertas = abertas.reduce(function (t, p) { return t + p.valor; }, 0);
-      if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) return;
+      if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) {
+        arrumarPontaDoPlano(abertas, tetoDoPlano(todas));
+        return;
+      }
 
       if (restante <= 0) {
         apagar(abertas);
@@ -21640,7 +21701,8 @@
       'Com 4 clientes ou mais aparece a busca, pelo nome ou por um pedaço do telefone.',
       'O botão de filtros mostra só uma situação, uma faixa de valor ou a data do último registro, e muda a ordem da lista. Com filtro ligado, ele mostra quantos estão ligados; "Limpar" volta tudo.',
       'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.',
-      'Tocando numa parcela já paga, abre a lista dos pagamentos dela, com as datas, e o botão "+ Acrescentar pagamento".']));
+      'Tocando numa parcela já paga, abre a lista dos pagamentos dela, com as datas, e o botão "+ Acrescentar pagamento".',
+      'As parcelas em aberto ficam sempre no valor cheio, e só a última fica quebrada. Ao abrir a ficha do cliente, o app confere isso e arruma sozinho, sem mudar o total.']));
     if (comBusca || nFiltros) {
       var bFiltro = botao('botao-info botao-filtro' + (nFiltros ? ' ligado' : ''), null, function () { abrirFiltroClientes(); });
       bFiltro.setAttribute('aria-label', nFiltros ? 'Filtros dos clientes (' + nFiltros + ' ligado(s))' : 'Filtrar e ordenar clientes');
@@ -22723,6 +22785,8 @@
   function montarFichaCliente(id) {
     var cliente = achar(estado.clientes, id);
     if (!cliente) { fecharFolha(); return; }
+    // Uma vez por abertura da ficha: arruma o fim das parcelas.
+    if (fichaClienteAberta !== id) arrumarPontasDoCliente(id);
     var r = resumoCliente(id);
     var atraso = atrasoDoCliente(id);
     var soTroca = fichaClienteAberta === id;
@@ -25652,10 +25716,11 @@
         if (cabe > 0) c.appendChild(linhaDeCartaoFixa('Falta para completar', emReais(cabe)));
       }
       folha.appendChild(c);
-      var info = { chave: 'clientes.pagamentosParcela', versao: 2, titulo: 'Pagamentos desta parcela', itens: [
+      var info = { chave: 'clientes.pagamentosParcela', versao: 3, titulo: 'Pagamentos desta parcela', itens: [
         'Aqui ficam todos os pagamentos que entraram nesta parcela, com o dia de cada um e a soma até ali. O valor verde da parcela na lista é a soma deles.',
         'Toque num pagamento para corrigir o valor, a data ou apagar.',
-        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela foi fechada com menos do que o valor dela, o pagamento soma nela até completar; só o que passar do valor da parcela abate as próximas.'] };
+        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela foi fechada com menos do que o valor dela, o pagamento soma nela até completar; só o que passar do valor da parcela abate o resto do combinado.',
+        'As parcelas em aberto ficam sempre no valor cheio e só a última fica quebrada. O que entra a mais sai do fim do combinado.'] };
       var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); }, info);
       if (lp) folha.appendChild(lp);
       else if (paga) {
