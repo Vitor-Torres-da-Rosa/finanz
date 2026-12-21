@@ -70,8 +70,10 @@ await folha().getByLabel('Observação (opcional)').fill('dinheiro');
 conferir('4. passando do que falta, avisa que abate a próxima', /sobraram abatem as próximas/.test(limpo(await folha().textContent())));
 await page.click('#folha .btn-ouro:has-text("Salvar")'); await page.waitForTimeout(1400);
 ls = await linhas();
-conferir('5. a 1 fecha com R$ 1.200,00 e a 2 cai para R$ 800,00',
-  /^✓Parcela 1 de 3.*R\$ 1\.200,00/.test(ls[0]) && /Parcela 2 de 3.*R\$ 800,00/.test(ls[1]) && ls.length === 3, JSON.stringify(ls));
+// Desde 21/12/2026 as abertas ficam sempre cheias e só a última quebrada:
+// os R$ 200,00 que passaram saem do fim (a 3 cai para R$ 800,00).
+conferir('5. a 1 fecha com R$ 1.200,00, a 2 fica cheia e a última cai para R$ 800,00',
+  /^✓Parcela 1 de 3.*R\$ 1\.200,00/.test(ls[0]) && /Parcela 2 de 3.*R\$ 1\.000,00/.test(ls[1]) && /Parcela 3 de 3.*R\$ 800,00/.test(ls[2]) && ls.length === 3, JSON.stringify(ls));
 conferir('6. falta R$ 1.800,00 no registro', /falta R\$ 1\.800,00/.test(limpo(await folha().textContent())));
 
 // ---- tudo discriminado ----

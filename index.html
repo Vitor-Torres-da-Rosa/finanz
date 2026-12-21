@@ -13005,12 +13005,35 @@
   // no valor cheio do combinado e só a última fica quebrada: "4.500,
   // 4.500, 1.015". O total não muda; o que sobra de parcela é apagado.
   // Devolve se mexeu.
+  // O valor cheio de um combinado: o que mais se repete entre as parcelas
+  // dele (e não o maior: juros lançados numa parcela não viram o padrão).
+  function valorCheioDoPlano(todas) {
+    var conta = {}, melhor = 0, vezes = 0;
+    todas.forEach(function (p) {
+      var n = (conta[p.valor] = (conta[p.valor] || 0) + 1);
+      if (n > vezes || (n === vezes && p.valor > melhor)) { vezes = n; melhor = p.valor; }
+    });
+    return melhor;
+  }
+
   function arrumarPontaDoPlano(abertas, padrao) {
     if (!padrao || abertas.length < 2) return false;
+    // Parcela acima do valor cheio foi mexida de propósito (juros, multa,
+    // valor combinado à mão): o combinado fica como está.
+    if (abertas.some(function (p) { return p.valor > padrao + 1; })) return false;
     var lista = abertas.slice().sort(function (a, b) {
       if (a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1;
       return (a.numero || 0) - (b.numero || 0);
     });
+    // Só o desenho que vem dos acertos: parcelas cheias e, no fim, pedaços
+    // menores (a primeira aberta também pode ter sido abatida). Um
+    // combinado montado à mão com valores diferentes (300, 300, 400, 400)
+    // fica como está.
+    var i = 1;
+    while (i < lista.length && Math.abs(lista[i].valor - padrao) <= 1) i++;
+    for (var j = i; j < lista.length - 1; j++) {
+      if (lista[j].valor >= padrao - 1) return false;
+    }
     var soma = lista.reduce(function (t, p) { return t + p.valor; }, 0);
     var precisa = Math.max(1, Math.ceil((soma - 1) / padrao));
     if (precisa > lista.length) return false;
@@ -13041,7 +13064,7 @@
     Object.keys(porServico).forEach(function (k) {
       var todas = porServico[k];
       var abertas = todas.filter(function (p) { return !parcelaPaga(p); });
-      if (arrumarPontaDoPlano(abertas, tetoDoPlano(todas))) mexeu = true;
+      if (arrumarPontaDoPlano(abertas, valorCheioDoPlano(todas))) mexeu = true;
     });
     if (mexeu) {
       renumerarCliente(clienteId);
@@ -13142,7 +13165,8 @@
       // parcela seguinte (ela voltava ao valor cheio e a última encolhia).
       var somaAbertas = abertas.reduce(function (t, p) { return t + p.valor; }, 0);
       if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) {
-        arrumarPontaDoPlano(abertas, tetoDoPlano(todas));
+        // Com parcela mexida à mão agora (fixas), o desenho é o da pessoa.
+        if (!fixas.length) arrumarPontaDoPlano(abertas, valorCheioDoPlano(todas));
         return;
       }
 
