@@ -3126,7 +3126,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.142.0';
+  var VERSAO = '5.143.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3135,6 +3135,19 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.143.0',
+      data: '2026-12-22',
+      itens: [
+        { r: "Parcelas: \"Cliente não pagou\" ganhou \"Adiar a parcela\". Ela fica sem atraso e sem juros, e o valor vai para uma parcela nova no fim: 6 parcelas viram 7.", d: "A parcela fica como não paga no mês dela e aparece riscada (↷) na ficha, no link do cliente e no PDF; dá para desfazer. escolherNaoPagou ganhou a opção 'adiar' → adiarParcela: marca quitadaEm e adiadaEm com hoje (os juros de atraso dela deixam de contar) e acrescenta uma parcela de valor − já pago no fim (último vencimento + 1 mês), depois acertarParcelas. desfazerAdiamento devolve a parcela ao vencimento original (com atraso e juros se já passou) e tira o valor das últimas parcelas em aberto, sem mexer no que elas já receberam. abrirParcelaAdiada (\"i\" clientes.parcelaAdiada) e linhaDeParcelaAdiada (↷ cinza, valor riscado). adiadaEm sobe como adiada_em (migração 29, aplicada em 22/12/2026); COLUNAS_OPCIONAIS.parcelas deixa enviar sem a coluna. Link (cliente.html) e PDF listam as adiadas. \"i\" clientes.link v4 e clientes.parcela novo." },
+        { r: "Contas: dentro de cada conta, o cartão \"Lançar nesta conta\" tem + Receita, + Despesa e Transferir, já com a conta escolhida. Depois de salvar, o app volta para a conta.", d: "novoNaConta(id, tipo) abre o rascunho com a conta; cartão 'cartao-lancar-conta' com \"i\" conta.lancar. rasc.depois reabre o extrato da conta. coletar() passou a levar o depois: trocar entre despesa e receita, ou criar uma categoria no meio do formulário, perdia o caminho de volta." },
+        { r: "Cartão de crédito: \"+ Estorno ou crédito\" abate da fatura que você escolher, e a fatura ganhou \"Pagar fatura\", que já vem com o valor inteiro.", d: "\"Pagar fatura\" fica ao lado do \"Pagamento parcial\". novoGastoNoCartao(id, 'entrada'): categoria Reembolsos por padrão; depois de salvar, reabre o cartão na fatura do lançamento. btn-pagar-fatura chama abrirPagamentoParcial(id, chave, true) com o total a pagar. \"i\" do pagamento parcial v2 e cartao.faturas v8." },
+        { r: "Investimentos: cada ativo ganhou \"+ Aporte\" e \"Resgate\". Você diz o valor e, se quiser, a conta do dinheiro: o app atualiza o ativo e lança na conta.", d: "Antes era preciso refazer o valor e o aplicado à mão. abrirMovimentoDoAtivo(id, tipo) com \"i\" investir.movimento. Aporte: aplicado += valor. Resgate: aplicado −= arredondar(aplicado × valor / atual), a proporção do que saiu; resgate maior que o valor de hoje é barrado. Atualiza (ou cria) o ponto de hoje no histórico. Lançamento opcional: saída Financeiro · Investimento \"Aporte em X\" ou entrada Rendimentos · Resgate \"Resgate de X\". No teste: 5.200 com 5.000 aplicados + aporte de 1.000 = 6.200 com 6.000; resgate de 3.100 = 3.100 com 3.000." },
+        { r: "Saldo das contas: agora é o de hoje. O agendado para depois só entra no dia dele: R$ 1.000 na conta com um aluguel de R$ 300 agendado apareciam como R$ 700.", d: "Uma nota na conta mostra quantos lançamentos estão agendados e quanto fica depois deles. saldoConta(id, ate) usa ate || hojeTexto(), como dividaDeCartoes já fazia. Vale para Início, extrato, patrimônio, Total em contas, reserva, aposentadoria, metas, conferência e as checagens da importação. abrirExtratoConta: 'nota-agendado' com quantos lançamentos futuros há e saldoConta(id, último dia futuro). Corrigir o saldo comparava com o saldo cheio de futuros e criava um ajuste que não existia; agora compara com o de hoje e, depois de salvar, volta para a conta (r.depois + porCima). \"i\" inicio.contas v4 e conta.saldo novo; textos da conferência e do aviso de datas futuras ajustados." },
+        { r: "Cobrança: cada parcela atrasada mostra o que falta nela, com juros. A lista agora soma o \"Em atraso\": R$ 1.629,34, e não R$ 1.000 + R$ 1.000 como antes.", d: "A soma também bate com a mensagem do WhatsApp. abrirResumoAtraso: a linha de cada parcela vencida usa faltaNaParcela(p) em vez de p.valor e diz \" · com R$ X de juros\" e \" · R$ Y já recebido\". No teste: 624,67 + 1.004,67 = 1.629,34." },
+        { r: "Explicações: 31 partes do app ganharam o \"i\", como o Saldo do período, Investimentos, Reserva, Mercado da casa, Empreendedor e a ficha do cliente.", d: "Também Aposentadoria, Uber, Doces, Serviços, Estoque e as cores das parcelas. Chaves novas: transacoes.saldo, investir.total, investir.alocacao, investir.rentabilidade, investir.movimento, planejar.reserva.folha, planejar.aposentadoria.folha, conta.saldo, conta.lancar, cartao.topo, casa.divisao, casa.mercado, empreendedor.painel, empreendedor.porModulo, servicos.resumo, servicos.despesas, uber.hoje, uber.historico, doces.resumo, doces.membros, doces.entregas, doces.produtos, doces.prestacao, doces.fornecedor, estoque.obraDeHoje, clientes.previsto, clientes.cobranca, clientes.ficha, clientes.parcelas, clientes.parcela e clientes.parcelaAdiada. Atualizados, e por isso abrem sozinhos uma vez: inicio.contas v4, clientes.link v4, cartao.faturas v8 e o do pagamento parcial v2." }
+      ]
+    },
     {
       versao: '5.142.0',
       data: '2026-12-22',
