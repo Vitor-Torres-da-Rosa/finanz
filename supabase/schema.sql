@@ -276,6 +276,7 @@ create table if not exists public.parcelas (
   minimo        bigint      not null default 0 check (minimo >= 0),
   juros_atraso  numeric(5,2) not null default 0 check (juros_atraso between 0 and 100),
   quitada_em    date,
+  adiada_em     date,
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
   excluido_em   timestamptz
