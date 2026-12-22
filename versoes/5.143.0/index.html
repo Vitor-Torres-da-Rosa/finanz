@@ -1068,6 +1068,10 @@
   .paginas-conta { flex: 1 1 auto; text-align: center; font-size: 12px; color: var(--suave);
     font-variant-numeric: tabular-nums; }
   .atalhos-extrato { display: flex; gap: 8px; margin: 10px 0 2px; }
+  .acoes-conta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 16px 16px; }
+  .acoes-conta .btn { padding: 12px 4px; font-size: 14px; border-radius: 12px; white-space: nowrap; }
+  .acoes-conta .btn-receita-conta { color: var(--verde); }
+  .acoes-conta .btn-despesa-conta { color: var(--vermelho); }
   .btn-mini { flex: 1 1 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px;
     font-weight: 600; border: 1px solid var(--borda); background: rgba(255,255,255,.03);
     color: var(--texto); }
@@ -1181,6 +1185,9 @@
   .btn-whats svg { width: 20px; height: 20px; }
 
   .linha.atrasada .linha-titulo { color: var(--vermelho); }
+  /* Parcela adiada: não paga no mês dela, com o valor no fim do combinado. */
+  .linha.parcela-adiada .linha-valor { color: var(--suave); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .linha.parcela-adiada .linha-sub-2 { color: #94A3B8; }
   .aviso-atraso {
     display: flex;
     align-items: center;
@@ -2643,7 +2650,10 @@
   .conferencia-saldo { margin-top: 6px; font-size: 13px; }
   .linha-sub-2.azul-claro { color: #38BDF8; }
   .lista-parcelas.com-rolagem {
-    max-height: 430px; overflow-y: auto; overscroll-behavior: contain;
+    /* Chegando ao fim da lista, o dedo continua rolando a folha (pedido de
+       18/12/2026: com "contain" a última parcela ficava presa embaixo da
+       tela). A altura cabe em celular baixo. */
+    max-height: min(430px, 55vh); overflow-y: auto; overscroll-behavior-y: auto;
     scrollbar-width: thin; scrollbar-color: var(--ouro) rgba(255,255,255,.06);
     border-top: 1px solid rgba(198,158,78,.14); border-bottom: 1px solid rgba(198,158,78,.14);
   }
@@ -2719,6 +2729,19 @@
     border: 1px solid rgba(233,180,76,.6); color: var(--ouro); background: rgba(233,180,76,.06);
     font: italic 700 15px/1 Georgia, serif; }
   .dica-i-botao.chegou { animation: dica-pulso .6s ease-out; }
+  .titulo-com-i { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .secao-com-i { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .secao-com-i .dica-i-botao { width: 26px; height: 26px; font-size: 13px; }
+  .cabeca-grupo-parcelas { display: flex; align-items: flex-start; gap: 8px; padding-right: 16px; }
+  .cabeca-grupo-parcelas .grupo-parcelas { flex: 1 1 auto; min-width: 0; padding-right: 0; }
+  .cabeca-grupo-parcelas .dica-i-botao { width: 26px; height: 26px; font-size: 13px; margin-top: -4px; }
+  .cabeca-ficha { margin-bottom: 6px; }
+  .nota-agendado { color: var(--ouro); }
+  .info-cabeca-cartao { margin-left: auto; }
+  .acoes-ativo { margin: 0 0 14px; gap: 10px; }
+  .acoes-ativo .btn { margin: 0; }
+  .nota-movimento { margin: -4px 0 14px; }
+  .titulo-com-i .dica-i-botao { width: 26px; height: 26px; font-size: 13px; }
   /* Fatura do cartão mês a mês, arrastando para o lado (pedido de 19/11/2026). */
   .meses-fatura { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
     padding: 4px 16px 0; border-bottom: 1px solid var(--borda); -webkit-overflow-scrolling: touch; }
@@ -2767,6 +2790,8 @@
   .tirar-parte { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--borda);
     background: transparent; color: var(--suave); font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
   .btn-parcial { width: 100%; margin: 12px 0 8px; }
+  .botoes-fatura { margin: 12px 0 8px; gap: 10px; }
+  .botoes-fatura .btn { margin: 0; padding: 13px 6px; font-size: 14.5px; }
   .resumo-parcial { margin-top: 6px; }
   .formas-parcial .forma-parcial { margin-top: 12px; }
   .forma-cabeca { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 28px; }
@@ -3101,7 +3126,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.137.0';
+  var VERSAO = '5.143.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3110,6 +3135,55 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.143.0',
+      data: '2026-12-22',
+      itens: [
+        { r: "Parcelas: \"Cliente não pagou\" ganhou \"Adiar a parcela\". Ela fica sem atraso e sem juros, e o valor vai para uma parcela nova no fim: 6 parcelas viram 7.", d: "A parcela fica como não paga no mês dela e aparece riscada (↷) na ficha, no link do cliente e no PDF; dá para desfazer. escolherNaoPagou ganhou a opção 'adiar' → adiarParcela: marca quitadaEm e adiadaEm com hoje (os juros de atraso dela deixam de contar) e acrescenta uma parcela de valor − já pago no fim (último vencimento + 1 mês), depois acertarParcelas. desfazerAdiamento devolve a parcela ao vencimento original (com atraso e juros se já passou) e tira o valor das últimas parcelas em aberto, sem mexer no que elas já receberam. abrirParcelaAdiada (\"i\" clientes.parcelaAdiada) e linhaDeParcelaAdiada (↷ cinza, valor riscado). adiadaEm sobe como adiada_em (migração 29, aplicada em 22/12/2026); COLUNAS_OPCIONAIS.parcelas deixa enviar sem a coluna. Link (cliente.html) e PDF listam as adiadas. \"i\" clientes.link v4 e clientes.parcela novo." },
+        { r: "Contas: dentro de cada conta, o cartão \"Lançar nesta conta\" tem + Receita, + Despesa e Transferir, já com a conta escolhida. Depois de salvar, o app volta para a conta.", d: "novoNaConta(id, tipo) abre o rascunho com a conta; cartão 'cartao-lancar-conta' com \"i\" conta.lancar. rasc.depois reabre o extrato da conta. coletar() passou a levar o depois: trocar entre despesa e receita, ou criar uma categoria no meio do formulário, perdia o caminho de volta." },
+        { r: "Cartão de crédito: \"+ Estorno ou crédito\" abate da fatura que você escolher, e a fatura ganhou \"Pagar fatura\", que já vem com o valor inteiro.", d: "\"Pagar fatura\" fica ao lado do \"Pagamento parcial\". novoGastoNoCartao(id, 'entrada'): categoria Reembolsos por padrão; depois de salvar, reabre o cartão na fatura do lançamento. btn-pagar-fatura chama abrirPagamentoParcial(id, chave, true) com o total a pagar. \"i\" do pagamento parcial v2 e cartao.faturas v8." },
+        { r: "Investimentos: cada ativo ganhou \"+ Aporte\" e \"Resgate\". Você diz o valor e, se quiser, a conta do dinheiro: o app atualiza o ativo e lança na conta.", d: "Antes era preciso refazer o valor e o aplicado à mão. abrirMovimentoDoAtivo(id, tipo) com \"i\" investir.movimento. Aporte: aplicado += valor. Resgate: aplicado −= arredondar(aplicado × valor / atual), a proporção do que saiu; resgate maior que o valor de hoje é barrado. Atualiza (ou cria) o ponto de hoje no histórico. Lançamento opcional: saída Financeiro · Investimento \"Aporte em X\" ou entrada Rendimentos · Resgate \"Resgate de X\". No teste: 5.200 com 5.000 aplicados + aporte de 1.000 = 6.200 com 6.000; resgate de 3.100 = 3.100 com 3.000." },
+        { r: "Saldo das contas: agora é o de hoje. O agendado para depois só entra no dia dele: R$ 1.000 na conta com um aluguel de R$ 300 agendado apareciam como R$ 700.", d: "Uma nota na conta mostra quantos lançamentos estão agendados e quanto fica depois deles. saldoConta(id, ate) usa ate || hojeTexto(), como dividaDeCartoes já fazia. Vale para Início, extrato, patrimônio, Total em contas, reserva, aposentadoria, metas, conferência e as checagens da importação. abrirExtratoConta: 'nota-agendado' com quantos lançamentos futuros há e saldoConta(id, último dia futuro). Corrigir o saldo comparava com o saldo cheio de futuros e criava um ajuste que não existia; agora compara com o de hoje e, depois de salvar, volta para a conta (r.depois + porCima). \"i\" inicio.contas v4 e conta.saldo novo; textos da conferência e do aviso de datas futuras ajustados." },
+        { r: "Cobrança: cada parcela atrasada mostra o que falta nela, com juros. A lista agora soma o \"Em atraso\": R$ 1.629,34, e não R$ 1.000 + R$ 1.000 como antes.", d: "A soma também bate com a mensagem do WhatsApp. abrirResumoAtraso: a linha de cada parcela vencida usa faltaNaParcela(p) em vez de p.valor e diz \" · com R$ X de juros\" e \" · R$ Y já recebido\". No teste: 624,67 + 1.004,67 = 1.629,34." },
+        { r: "Explicações: 31 partes do app ganharam o \"i\", como o Saldo do período, Investimentos, Reserva, Mercado da casa, Empreendedor e a ficha do cliente.", d: "Também Aposentadoria, Uber, Doces, Serviços, Estoque e as cores das parcelas. Chaves novas: transacoes.saldo, investir.total, investir.alocacao, investir.rentabilidade, investir.movimento, planejar.reserva.folha, planejar.aposentadoria.folha, conta.saldo, conta.lancar, cartao.topo, casa.divisao, casa.mercado, empreendedor.painel, empreendedor.porModulo, servicos.resumo, servicos.despesas, uber.hoje, uber.historico, doces.resumo, doces.membros, doces.entregas, doces.produtos, doces.prestacao, doces.fornecedor, estoque.obraDeHoje, clientes.previsto, clientes.cobranca, clientes.ficha, clientes.parcelas, clientes.parcela e clientes.parcelaAdiada. Atualizados, e por isso abrem sozinhos uma vez: inicio.contas v4, clientes.link v4, cartao.faturas v8 e o do pagamento parcial v2." }
+      ]
+    },
+    {
+      versao: '5.142.0',
+      data: '2026-12-22',
+      itens: [
+        { r: "Parcelas: as em aberto ficam sempre cheias e só a última fica quebrada. Ao abrir a ficha do cliente, o app arruma sozinho, sem mudar o total.", d: "O fim do combinado ficava em pedaços (4.500, 4.015, 1.500) porque o acertarParcelas não mexia quando a soma das abertas já batia. arrumarPontaDoPlano(abertas, teto) refaz as abertas: todas no valor cheio (o maior do combinado) e a sobra na última, apagando as que não precisam mais. Não mexe se alguma parcela ficaria menor do que o que já recebeu. Roda no acertarParcelas quando a soma bate e, uma vez, ao abrir a ficha do cliente (arrumarPontasDoCliente), salvando só se mexeu." }
+      ]
+    },
+    {
+      versao: '5.141.0',
+      data: '2026-12-21',
+      itens: [
+        { r: "Parcelas: pagamento acrescentado numa parcela fechada com menos soma nela até o valor dela. Só o que passar do valor da parcela abate o restante.", d: "Antes, uma parcela já fechada (por exemplo 2.250 de 4.500) era vista como sem dívida: todo pagamento acrescentado virava sobra e abatia outra parcela. cabeNaParcelaFechada(p) = valor − já pago (0 quando foi coberta pela sobra de outro pagamento). devidoAgora usa isso para parcela paga; a tela mostra \"Já pago nela\" e \"Soma nesta parcela, que fica com X de Y\"; ao salvar, parcela já fechada não reabre nem empurra falta, e só o excedente chama abaterSobra. A folha da parcela mostra \"Falta para completar\" e o \"+ Acrescentar pagamento\" já vem com esse valor. \"i\" clientes.pagamentosParcela na versão 2." }
+      ]
+    },
+    {
+      versao: '5.140.0',
+      data: '2026-12-20',
+      itens: [
+        { r: "Parcelas: tocar numa parcela já paga abre a lista dos pagamentos dela, com as datas e a soma, e o botão \"+ Acrescentar pagamento\".", d: "linhaDeParcela: parcela paga sempre abre abrirPagamentosDaParcela (antes, com um pagamento só, abria direto o Editar pagamento dele). A folha mostra vencimento, valor, recebido, falta ou paga em, o cartão \"Pagamentos desta parcela\" (com \"i\" novo, clientes.pagamentosParcela) e \"+ Acrescentar pagamento\", que abre o Registrar pagamento na mesma parcela. Parcelas antigas com pagamentoId também listam o pagamento." },
+        { r: "Link do cliente: os números do resumo não saem mais da caixa, e os pagamentos de parcelas antigas também ficam no mês do vencimento.", d: "cliente.html: o resumo virou flex com wrap (cada caixa cresce com o valor e desce de linha sem espaço); antes o estilo .grade div pegava também os textos de dentro e o valor vazava. dadosDoLinkCliente acha a parcela também pelo pagamentoId antigo. O link se refaz depois de cada sincronia ao abrir o app, e não só ao salvar: o link que já existia continuava com o conteúdo da versão anterior, sem as referências." }
+      ]
+    },
+    {
+      versao: '5.139.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Link do cliente: os pagamentos ficam no mês da parcela que pagaram (pago em setembro a de agosto, conta em agosto), com dia pago e vencimento, e aparece a data do acordo.", d: "dadosDoLinkCliente manda, por pagamento, o vencimento, o número e o total da parcela ligada (parcelaId), e a lista de acordos (registros com parcelas: nome e data). cliente.html e o PDF agrupam por mês do vencimento (sem parcela, pela data do pagamento), com o título \"Referente a agosto de 2026\" e o detalhe \"Pago em 02/09/2026 · Parcela 1 de 13 · vencimento 17/08/2026\". \"Acordo feito em 17/07/2026 · Nome\" aparece logo depois do resumo. O \"i\" do link foi para a versão 3." }
+      ]
+    },
+    {
+      versao: '5.138.0',
+      data: '2026-12-18',
+      itens: [
+        { r: "Parcelas: a lista comprida rola até a última, e na parcela paga em parte dá para lançar o outro pagamento direto do pagamento dela.", d: "lista-parcelas.com-rolagem: tirei o overscroll-behavior contain (chegando ao fim, o dedo continua rolando a folha; antes a última parcela ficava presa embaixo da tela) e a altura passou a min(430px, 55vh). Em \"Editar pagamento\" de uma parcela que ainda deve, o botão \"+ Outro pagamento nesta parcela · falta R$ X\" abre o Registrar pagamento da mesma parcela, já com o valor que falta." }
+      ]
+    },
     {
       versao: '5.137.0',
       data: '2026-12-18',
@@ -6042,6 +6116,7 @@
           minimo: Math.max(inteiro(p.minimo), 0),
           jurosAtraso: Math.min(Math.max(Number(p.jurosAtraso) || 0, 0), 100),
           quitadaEm: soData(p.quitadaEm),
+          adiadaEm: soData(p.adiadaEm),
           pagamentoId: texto(p.pagamentoId),
           criadoEm: inteiro(p.criadoEm) || Date.now()
         };
@@ -8515,7 +8590,8 @@
           pagamento_id: ouNulo(p.pagamentoId), numero: p.numero, total: p.total,
           valor: p.valor, vencimento: p.vencimento,
           minimo: p.minimo || 0, juros_atraso: p.jurosAtraso || 0,
-          quitada_em: ouNulo(p.quitadaEm)
+          quitada_em: ouNulo(p.quitadaEm),
+          adiada_em: ouNulo(p.adiadaEm)
         });
       }),
       pagamentos: estado.pagamentos.map(function (p) {
@@ -8676,6 +8752,7 @@
     lancamentos: ['subcategoria', 'data_destino', 'par_transferencia', 'grupo'],
     servicos: ['despesas'],
     pagamentos: ['obs'],
+    parcelas: ['adiada_em'],
     contas: ['limite'],
     perfis: ['ofertas_rf']
   };
@@ -9090,6 +9167,8 @@
     (estado.servicos || []).forEach(function (x) { servLocal[x.id] = x; });
     var pagLocal = {};
     (estado.pagamentos || []).forEach(function (x) { pagLocal[x.id] = x; });
+    var parcLocal = {};
+    (estado.parcelas || []).forEach(function (x) { parcLocal[x.id] = x; });
 
     novo.lancamentos = (r.lancamentos || []).map(function (l) {
       return {
@@ -9155,6 +9234,7 @@
         valor: p.valor, vencimento: soData(p.vencimento),
         minimo: p.minimo || 0, jurosAtraso: Number(p.juros_atraso) || 0,
         quitadaEm: soData(p.quitada_em),
+        adiadaEm: soData('adiada_em' in p ? p.adiada_em : (parcLocal[p.id] || {}).adiadaEm),
         criadoEm: Date.parse(p.criado_em) || Date.now()
       };
     });
@@ -9638,6 +9718,11 @@
     if (!NUVEM.ligada || !sessaoNuvem || !sessaoNuvem.usuario.id) return Promise.resolve(false);
     if (sincronizando) return Promise.resolve(false);
     sincronizando = true;
+    // O link do cliente também se refaz depois de abrir o app, e não só
+    // quando se salva algo: assim uma versão nova que muda o que o cliente
+    // vê (pedido de 20/12/2026) chega ao link sem precisar mexer em nada.
+    // Ele compara com o que já subiu e só manda se mudou.
+    setTimeout(agendarLinksDeCliente, 4000);
     var marcaAoEnviar = marcaDoEstado;
     var mudouLa = true;
     var mandei = false;
@@ -10308,12 +10393,19 @@
 
   // ---------- Cálculos ----------
 
+  // O saldo de uma conta numa data. Sem data, é o de hoje, como a dívida
+  // dos cartões: o que tem data depois de hoje (agendado, parcela ou conta
+  // fixa dos próximos meses) ainda não saiu da conta. Antes, sem data,
+  // entrava tudo: com um aluguel "Fixa mensal", o "Saldo atual" já
+  // descontava os 12 meses, e corrigir o saldo pelo do banco criava uma
+  // receita de ajuste que não existiu (revisão de 22/12/2026).
   function saldoConta(id, ate) {
     var c = achar(estado.contas, id);
     if (!c) return 0;
+    var limite = ate || hojeTexto();
     var s = c.saldoInicial;
     estado.lancamentos.forEach(function (l) {
-      if (ate && l.data > ate) return;
+      if (l.data > limite) return;
       if (l.tipo === 'entrada' && l.contaId === id) s += l.valor;
       else if (l.tipo === 'saida' && l.contaId === id) s -= l.valor;
       else if (l.tipo === 'transferencia') {
@@ -12717,6 +12809,18 @@
     return soma > 0 && soma >= p.valor - 1;
   }
 
+  // Quanto ainda cabe numa parcela que já foi fechada, até o valor dela
+  // (pedido de 21/12/2026). Fechada com menos (2.250 de 4.500), um
+  // pagamento novo soma nela até os 4.500; só o que passar abate as
+  // próximas. Fechada sem dinheiro próprio (coberta pela sobra de outro
+  // pagamento), não cabe nada: senão o mesmo dinheiro contaria duas vezes.
+  function cabeNaParcelaFechada(p) {
+    // Adiada: o que faltava nela já mora no fim do combinado.
+    if (p.adiadaEm) return 0;
+    var pago = pagoNaParcela(p);
+    return pago > 0 && pago < p.valor ? p.valor - pago : 0;
+  }
+
   function parcelaParcial(p) {
     return !parcelaPaga(p) && pagoNaParcela(p) > 0;
   }
@@ -12946,6 +13050,80 @@
     return criadas;
   }
 
+  // Parcelas sempre cheias (pedido de 21/12/2026): as abertas somavam
+  // certo, mas ficavam "4.500, 4.015, 1.500". Agora todas as abertas ficam
+  // no valor cheio do combinado e só a última fica quebrada: "4.500,
+  // 4.500, 1.015". O total não muda; o que sobra de parcela é apagado.
+  // Devolve se mexeu.
+  // O valor cheio de um combinado: o que mais se repete entre as parcelas
+  // dele (e não o maior: juros lançados numa parcela não viram o padrão).
+  function valorCheioDoPlano(todas) {
+    var conta = {}, melhor = 0, vezes = 0;
+    todas.forEach(function (p) {
+      var n = (conta[p.valor] = (conta[p.valor] || 0) + 1);
+      if (n > vezes || (n === vezes && p.valor > melhor)) { vezes = n; melhor = p.valor; }
+    });
+    return melhor;
+  }
+
+  function arrumarPontaDoPlano(abertas, padrao) {
+    if (!padrao || abertas.length < 2) return false;
+    // Parcela acima do valor cheio foi mexida de propósito (juros, multa,
+    // valor combinado à mão): o combinado fica como está.
+    if (abertas.some(function (p) { return p.valor > padrao + 1; })) return false;
+    var lista = abertas.slice().sort(function (a, b) {
+      if (a.vencimento !== b.vencimento) return a.vencimento < b.vencimento ? -1 : 1;
+      return (a.numero || 0) - (b.numero || 0);
+    });
+    // Só o desenho que vem dos acertos: parcelas cheias e, no fim, pedaços
+    // menores (a primeira aberta também pode ter sido abatida). Um
+    // combinado montado à mão com valores diferentes (300, 300, 400, 400)
+    // fica como está.
+    var i = 1;
+    while (i < lista.length && Math.abs(lista[i].valor - padrao) <= 1) i++;
+    for (var j = i; j < lista.length - 1; j++) {
+      if (lista[j].valor >= padrao - 1) return false;
+    }
+    var soma = lista.reduce(function (t, p) { return t + p.valor; }, 0);
+    var precisa = Math.max(1, Math.ceil((soma - 1) / padrao));
+    if (precisa > lista.length) return false;
+    var alvo = lista.map(function (p, j) {
+      if (j >= precisa) return 0;
+      return j === precisa - 1 ? soma - padrao * (precisa - 1) : padrao;
+    });
+    // Parcela com dinheiro dentro não pode ficar menor do que já recebeu.
+    if (lista.some(function (p, j) { return pagoNaParcela(p) > alvo[j]; })) return false;
+    if (lista.every(function (p, j) { return Math.abs(p.valor - alvo[j]) < 1; })) return false;
+    var fora = {};
+    lista.forEach(function (p, j) {
+      if (j < precisa) p.valor = alvo[j];
+      else { fora[p.id] = true; marcarExcluido('parcelas', p.id); }
+    });
+    estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+    return true;
+  }
+
+  // Passa a arrumação acima em todos os combinados do cliente. Roda ao
+  // abrir a ficha dele, uma vez, e salva só se mexeu.
+  function arrumarPontasDoCliente(clienteId) {
+    var porServico = {};
+    parcelasDoCliente(clienteId).forEach(function (p) {
+      (porServico[p.servicoId || ''] = porServico[p.servicoId || ''] || []).push(p);
+    });
+    var mexeu = false;
+    Object.keys(porServico).forEach(function (k) {
+      var todas = porServico[k];
+      var abertas = todas.filter(function (p) { return !parcelaPaga(p); });
+      if (arrumarPontaDoPlano(abertas, valorCheioDoPlano(todas))) mexeu = true;
+    });
+    if (mexeu) {
+      renumerarCliente(clienteId);
+      comMotivo('o app deixou as parcelas cheias, com só a última quebrada');
+      salvar();
+    }
+    return mexeu;
+  }
+
   function acertarParcelas(clienteId, parcelaBase, fixaId, focoServicoId) {
     var todasDoCliente = parcelasDoCliente(clienteId);
     if (!todasDoCliente.length) return;
@@ -13036,7 +13214,11 @@
       // Já bate: não mexo. Refazer aqui desfazia o abatimento da sobra na
       // parcela seguinte (ela voltava ao valor cheio e a última encolhia).
       var somaAbertas = abertas.reduce(function (t, p) { return t + p.valor; }, 0);
-      if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) return;
+      if (restante > 0 && Math.abs(somaAbertas - restante) <= 1) {
+        // Com parcela mexida à mão agora (fixas), o desenho é o da pessoa.
+        if (!fixas.length) arrumarPontaDoPlano(abertas, valorCheioDoPlano(todas));
+        return;
+      }
 
       if (restante <= 0) {
         apagar(abertas);
@@ -13307,7 +13489,13 @@
     abrirFolha('Previsto para ' + MESES[mes], function (folha) {
       var prev = previstoDosClientes(ano, mes);
       var topo = cartao();
-      topo.appendChild(no('div', 'rotulo', 'Entrada prevista em ' + MESES[mes] + ' de ' + ano));
+      // O "i" do previsto (revisão de 22/12/2026).
+      topo.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Entrada prevista em ' + MESES[mes] + ' de ' + ano),
+        botaoDeInfo('clientes.previsto', 'Previsto para o mês', [
+          'Quanto deve entrar dos clientes neste mês: o que já foi recebido nele mais as parcelas que vencem nele e ainda estão em aberto.',
+          'Parcela que já venceu aparece em vermelho, com os juros de atraso quando o combinado tem juros.',
+          'Parcela de um mês anterior que ficou sem pagamento não entra aqui, e a parcela adiada também não: o valor dela foi para o fim do combinado.',
+          'Toque numa parcela para abrir a ficha do cliente.'])));
       topo.appendChild(no('div', 'valorao num ouro', emReais(prev.total)));
       topo.appendChild(no('div', 'linha-nota',
         emReais(prev.recebido) + ' já recebido no mês · ' + emReais(prev.aVencer) + ' a receber pelos vencimentos.'));
@@ -13591,8 +13779,8 @@
 
     // Contas
     var cContas = cartao('liso');
-    var topoContas = topoDeCartao('Contas', '+ Nova', function () { abrirFolhaConta(null); }, 'carteira', { chave: 'inicio.contas', versao: 3, itens: [
-        'Cada conta mostra o saldo de hoje: o saldo inicial dela mais tudo o que entrou e saiu.',
+    var topoContas = topoDeCartao('Contas', '+ Nova', function () { abrirFolhaConta(null); }, 'carteira', { chave: 'inicio.contas', versao: 4, itens: [
+        'Cada conta mostra o saldo de hoje: o saldo inicial dela mais tudo o que entrou e saiu até hoje. O que está agendado para depois de hoje (parcela, conta fixa dos próximos meses) só entra no dia dele.',
         'A etiqueta embaixo do saldo diz há quantos dias você importou o último extrato daquela conta (conta do dia em que importou, não da data do último lançamento): verde até 7 dias, dourado até 20 e vermelho depois. Dourado ou vermelho, vale importar um novo.',
         'Na carteira (dinheiro físico), que não tem extrato, a etiqueta conta desde o último lançamento dela.',
         'Os dias contam pela data do calendário, não por 24 horas: atualizado hoje, amanhã já é "1 dia".',
@@ -14520,7 +14708,9 @@
     return mudou;
   }
 
-  function novoGastoNoCartao(id) {
+  // `tipo` 'entrada' é o estorno ou crédito (22/12/2026): entra na fatura
+  // como crédito e abate o que falta pagar dela.
+  function novoGastoNoCartao(id, tipo) {
     var cart = achar(estado.contas, id);
     if (!cart) return;
     // Compra nova só cai em fatura que ainda não fechou: a da tela, se
@@ -14529,11 +14719,18 @@
     var f = faturaSeguinte(cart, chave, 0);
     if (f.ate < hojeTexto()) { chave = faturaAberta(id).chave; f = faturaSeguinte(cart, chave, 0); }
     var hoje = hojeTexto();
-    var rasc = novoRascunho('saida', id, 'cartao');
+    var rasc = novoRascunho(tipo === 'entrada' ? 'entrada' : 'saida', id, 'cartao');
+    // O estorno já começa em Reembolsos, quando a categoria existe.
+    if (tipo === 'entrada' && categoriasDe('entrada').indexOf('Reembolsos') >= 0) rasc.categoria = 'Reembolsos';
     // A data da compra cai dentro da fatura escolhida: hoje, se der.
     rasc.data = hoje < f.de ? f.de : hoje > f.ate ? f.ate : hoje;
-    // Voltando, a tela do cartão abre na fatura onde a compra entrou.
-    rasc.depois = function () { mesDaFaturaNaTela[id] = chave; if (topoEh('aba')) voltarNavegacao(); };
+    // Voltando, a tela do cartão abre na fatura onde a compra entrou (a das
+    // setas do formulário, se a pessoa trocou).
+    rasc.depois = function (salvo) {
+      var cartS = achar(estado.contas, id);
+      mesDaFaturaNaTela[id] = salvo && cartS && salvo.contaId === id ? faturaDoLancamento(cartS, salvo).chave : chave;
+      if (topoEh('aba')) voltarNavegacao();
+    };
     porCima(function () { abrirTelaCartao(id); }, function () { abrirFolhaLancamento(null, rasc); });
   }
 
@@ -14737,6 +14934,14 @@
       txt.appendChild(no('div', 'cabeca-nome', cart.nome));
       txt.appendChild(no('div', 'cabeca-sub', 'Cartão de crédito'));
       cabeca.appendChild(txt);
+      // O "i" do topo do cartão (revisão de 22/12/2026).
+      var infoTopo = botaoDeInfo('cartao.topo', 'O cartão', [
+        'O número grande é a fatura que precisa ser paga primeiro: a vencida ou a fechada sem pagamento. Sem nenhuma, é a fatura em aberto, que ainda recebe compras.',
+        'Embaixo, o período das compras dela e o vencimento. Fatura vencida sem pagamento aparece em vermelho e continua ocupando o limite.',
+        'Limite em uso é tudo o que não consta pago: a fatura aberta, a fechada, a vencida e as parcelas futuras já lançadas.',
+        '"Importar fatura" lê o PDF ou o arquivo da fatura do banco. "Editar cartão" muda nome, limite, fechamento e vencimento.']);
+      infoTopo.classList.add('info-cabeca-cartao');
+      cabeca.appendChild(infoTopo);
       topo.appendChild(cabeca);
 
       // Primeiro a que tem de ser paga (fechada ou vencida, sem pagamento);
@@ -14795,6 +15000,11 @@
       var gastoManual = botao('btn btn-ouro', '+ Gasto no cartão', function () { novoGastoNoCartao(id); });
       gastoManual.style.marginTop = '10px';
       topo.appendChild(gastoManual);
+      // Estorno ou crédito à mão (revisão de 22/12/2026): a loja devolveu,
+      // o banco creditou. Entra como crédito na fatura.
+      var creditoManual = botao('btn btn-fantasma btn-credito-cartao', '+ Estorno ou crédito', function () { novoGastoNoCartao(id, 'entrada'); });
+      creditoManual.style.marginTop = '10px';
+      topo.appendChild(creditoManual);
       folha.appendChild(topo);
 
       var todas = faturasDoCartao(id);
@@ -14889,7 +15099,7 @@
       : aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 7, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 8, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
       'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
       'As compras que vêm da fatura do banco (importada ou pelo "Lançar" das parcelas) ficam no dia do vencimento, no mês em que a fatura é paga. Compra lançada à mão fica na data dela.',
@@ -14897,10 +15107,12 @@
       'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor, no mês da fatura. Aí as compras contam nos gastos do mês do pagamento, no lugar dele, mesmo as que têm data do mês anterior.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
       'Paga é a que tem um pagamento do mesmo valor numa conta sua. Enquanto não está paga, ela ocupa o limite.',
+      'Pagou a fatura e o pagamento não veio no extrato? Toque em "Pagar fatura", embaixo do valor: o valor inteiro já vem preenchido, é só dizer de qual conta saiu.',
       'Pagou em partes (um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa)? Toque em "Pagamento parcial" embaixo do valor. Cada parte aparece numa linha, com o × para desfazer; a etiqueta vira "Paga em parte" e o "Valor a pagar" fica só com o que falta. Fechou o valor, a fatura fica paga.',
       'Embaixo dos lançamentos de cada mês aparecem as parcelas que deviam cair naquela fatura e ainda não estão lançadas (a 8/9 de uma compra que estava na 7/9 no mês anterior). Toque em "Lançar" e escolha: só a desta fatura, ou esta e as próximas.',
       'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.',
-      'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).'] });
+      'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).',
+      'A loja devolveu ou o banco creditou algum valor? Toque em "+ Estorno ou crédito": ele entra como crédito na fatura escolhida e abate o que falta pagar dela.'] });
     topo.style.padding = '16px 16px 0';
     c.appendChild(topo);
     var faixa = no('div', 'meses-fatura');
@@ -15036,7 +15248,16 @@
       var bParcial = botao('btn btn-fantasma btn-parcial', f.temParcial ? '+ Outro pagamento' : 'Pagamento parcial', function () {
         porCima(function () { abrirTelaCartao(id); }, function () { abrirPagamentoParcial(id, f.chave); });
       });
-      p.appendChild(bParcial);
+      if (f.temParcial) p.appendChild(bParcial);
+      else {
+        // Pagar tudo de uma vez (revisão de 22/12/2026): a mesma tela do
+        // parcial, já com o valor inteiro. Antes, pagar a fatura à mão era
+        // pelo "Pagamento parcial", com o valor digitado.
+        var bPagar = botao('btn btn-ouro btn-pagar-fatura', 'Pagar fatura', function () {
+          porCima(function () { abrirTelaCartao(id); }, function () { abrirPagamentoParcial(id, f.chave, true); });
+        });
+        p.appendChild(juntar(no('div', 'duas botoes-fatura'), bPagar, bParcial));
+      }
     }
     p.appendChild(no('div', 'dica-arrastar', '‹ arraste para o lado para ver outro mês ›'));
     return p;
@@ -15051,8 +15272,9 @@
   // é só nome e valor. O app soma, mostra quanto falta e procura o que falta
   // no extrato do banco do cartão, no mesmo valor, para a pessoa confirmar.
 
-  var INFO_PARCIAL = { chave: 'fatura.parcial', versao: 1, titulo: 'Pagamento parcial', itens: [
-    'Use quando a fatura foi paga em partes: um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa.',
+  var INFO_PARCIAL = { chave: 'fatura.parcial', versao: 2, titulo: 'Pagar a fatura', itens: [
+    '"Pagar fatura" abre esta tela já com o valor inteiro: é só escolher a conta de onde saiu o dinheiro. Use quando o pagamento não veio no extrato.',
+    'Use "Pagamento parcial" quando a fatura foi paga em partes: um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa.',
     '"Eu (titular)": escolha a conta de onde saiu o dinheiro. O valor sai do saldo dela, como uma despesa "Pagamento de fatura". Se esse pagamento já está no extrato daquela conta, o app avisa e usa o do extrato, sem lançar de novo.',
     '"Outra pessoa": só o nome e o valor. Não mexe em nenhuma conta sua.',
     'Em "+ Outra forma de pagamento" dá para juntar quantas partes precisar. Em cima aparece quanto ainda falta.',
@@ -15118,18 +15340,18 @@
     return achada;
   }
 
-  function abrirPagamentoParcial(id, chave) {
+  function abrirPagamentoParcial(id, chave, tudo) {
     var cart = achar(estado.contas, id);
     var f = faturaComSituacao(id, chave);
     if (!cart || !f) return;
     var devendo = f.resta;
     var recusados = {};
-    var formas = [{ quem: 'eu', contaId: '', valor: 0, data: hojeTexto(), nome: '' }];
+    var formas = [{ quem: 'eu', contaId: '', valor: tudo ? devendo : 0, data: hojeTexto(), nome: '' }];
     var nomeBanco = (function () { var b = bancoDaConta(cart); var x = b ? Extrato.bancoPorChave(b) : null; return x ? x.nome : ''; })();
     var opcoesConta = [{ valor: '', rotulo: 'Escolha a conta' }].concat(estado.contas.filter(function (c) { return !ehCartao(c); })
       .map(function (c) { return { valor: c.id, rotulo: c.nome, detalhe: 'Saldo ' + emReais(saldoConta(c.id)) }; }));
 
-    abrirFolha('Pagamento parcial', function (folha) {
+    abrirFolha(tudo ? 'Pagar fatura' : 'Pagamento parcial', function (folha) {
       var topo = cartao('cartao-parcial');
       topo.appendChild(topoDeCartao(cart.nome + ' · fatura de ' + f.rotulo, null, null, null, INFO_PARCIAL));
       var resumo = no('div', 'resumo-parcial');
@@ -16247,7 +16469,13 @@
     oh.style.padding = '12px 16px';
     var topoOh = no('div', 'cartao-topo');
     juntar(topoOh, no('div', 'rotulo', 'Obra de hoje: ' + (obraDeHoje || 'nenhuma')),
-      botao('btn-mini botao-obra-hoje', obraDeHoje ? 'Trocar' : 'Escolher', function () { abrirObraDeHoje(); }));
+      juntar(no('div', 'cartao-topo-fim'),
+        botaoDeInfo('estoque.obraDeHoje', 'Obra de hoje', [
+          'A obra em que você está trabalhando hoje. "Usei hoje" (ferramenta) e "−1" (consumível) anotam nela sem perguntar.',
+          'Pode ser a de um cliente cadastrado ou uma obra que você escreve na hora. "Sem obra" anota o uso solto.',
+          'Vale enquanto o app estiver aberto: fechou o app, escolha de novo.',
+          'O custo de material de cada obra (os consumíveis e o uso das ferramentas) aparece na aba Obras.']),
+        botao('btn-mini botao-obra-hoje', obraDeHoje ? 'Trocar' : 'Escolher', function () { abrirObraDeHoje(); })));
     topoOh.style.marginBottom = '0';
     oh.appendChild(topoOh);
     corpo.appendChild(oh);
@@ -16784,7 +17012,13 @@
     var nAnt = numerosDoPeriodo(fAnt.de, fAnt.ate);
 
     var c1 = cartao('cartao-destaque');
-    c1.appendChild(no('div', 'rotulo', 'Lucro líquido · ' + f.rotulo));
+    // O "i" do painel (revisão de 22/12/2026).
+    c1.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Lucro líquido · ' + f.rotulo),
+      botaoDeInfo('empreendedor.painel', 'Painel do Empreendedor', [
+        'Junta os três negócios (Serviços e Vendas, Uber e Corridas, Venda de Doces) no período escolhido em cima: mês, semana ou ano.',
+        'Faturamento é o valor do que foi feito ou vendido no período, pago ou não. Despesas são os custos lançados nos módulos. Lucro é a diferença.',
+        'Corrida particular cobrada em Serviços e Vendas aparece nos dois módulos, mas na soma entra uma vez só.',
+        'A seta compara com o período anterior. Toque num número para ver de onde ele vem.'])));
     c1.appendChild(no('div', 'valorao num ' + (n.lucro < 0 ? 'vermelho' : 'ouro'), emReais(n.lucro)));
     c1.appendChild(variacao(n.lucro, nAnt.lucro));
     // Os quadros abrem o número separado por módulo, e cada módulo abre a
@@ -16814,7 +17048,10 @@
     corpo.appendChild(c2);
 
     var c3 = cartao();
-    c3.appendChild(topoDeCartao('Por módulo', null));
+    c3.appendChild(topoDeCartao('Por módulo', null, null, null, { chave: 'empreendedor.porModulo', itens: [
+      'O faturamento separado por negócio, com a parte de cada um no total.',
+      'Toque no nome para abrir o módulo; toque num valor para ver a lista do que forma aquele número.',
+      'Recebido é o que entrou no período. Total a receber é o que clientes e vendedores ainda devem.'] }));
     var seg = [
       { nome: 'Serviços e Vendas', valor: n.servicos.faturamento, cor: '#E9B44C' },
       { nome: 'Uber e Corridas', valor: n.uberSemRepetir, cor: '#60A5FA' },
@@ -17078,7 +17315,13 @@
     // números do período (faturamento, despesas e lucro); o resto vem numa
     // lista de linhas iguais que abrem ao tocar, uma embaixo da outra.
     var c = cartao('cartao-destaque');
-    c.appendChild(no('div', 'rotulo', 'Faturamento ' + dePeriodoEmp()));
+    // O "i" do resumo (revisão de 22/12/2026).
+    c.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Faturamento ' + dePeriodoEmp()),
+      botaoDeInfo('servicos.resumo', 'Serviços e Vendas', [
+        'Faturamento é o valor dos serviços e vendas feitos no período, pela data do registro, pagos ou não. A seta compara com o mês anterior.',
+        'Despesas são os custos lançados dentro de cada registro (material, peças, mão de obra de terceiros). Lucro é o faturamento menos essas despesas.',
+        'Embaixo, cada linha abre a lista: os serviços, as vendas, o que foi recebido no período e o que os clientes ainda devem (A receber).',
+        'O recebido conta pela data do pagamento, não pela do serviço: pagamento de hoje de um serviço antigo entra no mês de hoje.'])));
     c.appendChild(no('div', 'valorao num ouro', emReais(n.faturamento)));
     c.appendChild(variacao(n.faturamento, nAnt.faturamento));
     var dl = no('div', 'despesa-lucro');
@@ -18172,11 +18415,18 @@
     // cima; com algo lançado hoje, mostram o dia.
     var registrosHoje = estado.uberRegistros.some(function (x) { return x.data === hoje && x.tipo !== 'abastecimento'; });
     var temHoje = registrosHoje || n.faturamento || n.despesas || n.km || n.ms;
+    // O "i" do dia (revisão de 22/12/2026).
+    var infoHoje = botaoDeInfo('uber.hoje', 'Uber: o dia', [
+      'Os quadros mostram o dia de hoje. Sem nada lançado hoje, mostram o mês escolhido lá em cima.',
+      'Faturamento é o que as corridas renderam. Gastos são o combustível e as outras despesas do carro. Lucro líquido é a diferença.',
+      'Ganho por km e por hora dividem o faturamento pelos km rodados e pelo tempo online que você anotou.',
+      '"Novo registro" fecha o dia com o que o app da Uber mostrou: ganhos, corridas, tempo online e km. Dá para fechar mais de uma vez no mesmo dia, ou lançar um dia anterior mudando a data.',
+      '"Corrida avulsa" é a particular, fora do app. "Outras despesas" é o que não é abastecimento, como lavagem, manutenção ou aluguel do carro.']);
     if (!temHoje) {
       var fMes = faixaDoMesAtivo();
       n = numerosDoUber(fMes.de, fMes.ate);
-      corpo.appendChild(no('div', 'secao-rotulo', 'Resumo ' + emPeriodoEmp() + ' · nada lançado hoje (' + dataCurta(hoje) + ')'));
-    } else corpo.appendChild(no('div', 'secao-rotulo', 'Hoje · ' + dataCurta(hoje)));
+      corpo.appendChild(juntar(no('div', 'secao-rotulo secao-com-i'), no('span', null, 'Resumo ' + emPeriodoEmp() + ' · nada lançado hoje (' + dataCurta(hoje) + ')'), infoHoje));
+    } else corpo.appendChild(juntar(no('div', 'secao-rotulo secao-com-i'), no('span', null, 'Hoje · ' + dataCurta(hoje)), infoHoje));
     corpo.appendChild(gradeDeTiles([
       tile('Corridas', String(n.corridas), ''),
       tile('Distância', decimalBr(n.km) + ' km', ''),
@@ -19002,7 +19252,10 @@
 
     var c = cartao();
     c.appendChild(topoDeCartao(escalaUber === 'dia' ? 'Dia a dia ' + emPeriodoEmp()
-      : escalaUber === 'semana' ? 'Últimas 8 semanas' : 'Últimos 6 meses', null));
+      : escalaUber === 'semana' ? 'Últimas 8 semanas' : 'Últimos 6 meses', null, null, null, { chave: 'uber.historico', titulo: 'Histórico', itens: [
+        'As barras mostram o faturamento, as despesas e o lucro de cada dia do mês, de cada uma das últimas 8 semanas ou de cada um dos últimos 6 meses.',
+        'Embaixo, os totais do período: corridas, km, horas, quanto rendeu por km e por hora (faturamento dividido) e o lucro por km.',
+        'Toque num dia, semana ou mês da lista para ver e corrigir os registros dele.'] }));
     c.appendChild(graficoBarras(pedacos.map(function (p) {
       return { rotulo: p.rotulo, titulo: p.titulo, valor: p.n.faturamento, valor2: p.n.lucro, valor3: p.n.despesas };
     }), { titulo: 'No total', valor: t.faturamento, valor2: t.lucro, valor3: t.despesas }));
@@ -19507,7 +19760,13 @@
 
     // ---- a conta do mês, em % ----
     var t = cartao('resumo-doces');
-    t.appendChild(topoDeCartao('Total ' + dePeriodoEmp(), null));
+    t.appendChild(topoDeCartao('Total ' + dePeriodoEmp(), null, null, null, { chave: 'doces.resumo', titulo: 'Doces: o mês', itens: [
+      'Venda total é tudo o que os vendedores venderam no período, pelo preço de venda.',
+      'Lucro dos revendedores é a parte que fica com eles no acerto. Não é despesa: está aqui para você ver quanto eles ganham.',
+      'Custo total é o que os doces custaram (as compras do fornecedor) mais os custos lançados em "+ Custo operacional".',
+      'Lucro da operação é o que sobra para a empresa: a venda total menos o lucro dos revendedores e o custo. Ele é dividido entre os membros, embaixo.',
+      'Recebido é o que os vendedores já acertaram. A receber é o que ainda devem.',
+      'Toque numa linha com › para ver de onde vem o número.'] }));
     if (r.venda > 0 || r.custo > 0) {
       var seg = [
         { nome: 'Lucro da operação', valor: Math.max(r.lucro, 0), cor: '#3DDC84' },
@@ -19546,7 +19805,10 @@
     // ---- membros ----
     var cmb = cartao('liso');
     // O "Meu lucro" fica no Início do Empreendedor; aqui, a divisão.
-    var tm = topoDeCartao('Membros da empresa', 'Ver a divisão', function () { abrirLucroDaEmpresa(); });
+    var tm = topoDeCartao('Membros da empresa', 'Ver a divisão', function () { abrirLucroDaEmpresa(); }, null, { chave: 'doces.membros', titulo: 'Membros da empresa', itens: [
+      'Quem divide o lucro da operação dos doces, com a % de cada um. Ao lado, quanto dá a parte de cada membro no período.',
+      'A sua parte é a % do membro com o e-mail da sua conta. Sem você na lista, fica com o que sobra das % dos outros.',
+      '"+ Membro" acrescenta um sócio; toque num membro para mudar a % dele. "Ver a divisão" mostra a conta inteira.'] });
     tm.style.padding = '16px 16px 0'; tm.style.marginBottom = '8px';
     cmb.appendChild(tm);
     cmb.appendChild(linhasDosMembros(r.lucro, d, function () { desenharInicio(); }, false));
@@ -20007,6 +20269,12 @@
     var fAtual = faixaDoMesAtivo();
     var ant = mesAnteriorAo(mesAtivo.ano, mesAtivo.mes);
     var fAnt = faixaDoMes(ant.ano, ant.mes);
+    // O "i" das entregas (revisão de 22/12/2026).
+    corpo.appendChild(juntar(no('div', 'secao-rotulo secao-com-i'), no('span', null, 'Entregas por vendedor'),
+      botaoDeInfo('doces.entregas', 'Entregas', [
+        'Um cartão por vendedor: quantas entregas e unidades você deixou com ele no mês passado e neste mês.',
+        '"Com ele agora" são as unidades que ainda estão com o vendedor. Custo da mercadoria é quanto elas custaram para você; Estimativa de venda é quanto rendem vendidas pelo preço dele.',
+        'Toque no vendedor para registrar uma entrega nova ou ver as anteriores. "+ Adicionar vendedor" cadastra outro.'])));
     if (ordem.length) lista = no('div', 'cartoes-vendedores');
     ordem.forEach(function (vid) {
       var dele = porVendedor[vid];
@@ -20168,7 +20436,11 @@
 
   function desenharPrestacaoDoces(corpo) {
     var lista = cartao('liso');
-    var topo = topoDeCartao('Quem tem conta para prestar', null);
+    var topo = topoDeCartao('Quem tem conta para prestar', null, null, null, { chave: 'doces.prestacao', titulo: 'Prestação de contas', itens: [
+      'Os vendedores que estão com doces ou devendo algum valor, com o acerto mais próximo (ou atrasado) primeiro.',
+      'O valor ao lado é a estimativa do acerto: o que os doces que estão com ele devem render para você se forem vendidos, mais o que ele já deve.',
+      'Toque no vendedor para fazer a prestação de contas: quantos vendeu, quantos voltaram e quanto pagou.',
+      'Embaixo, em "Acertos e pagamentos", fica cada prestação de contas e cada pagamento já feitos.'] });
     topo.style.padding = '16px 16px 0';
     topo.style.marginBottom = '8px';
     lista.appendChild(topo);
@@ -20234,6 +20506,13 @@
     var pendentes = cartaoDeAjustesPendentes();
     if (pendentes) corpo.appendChild(pendentes);
     var lista = cartao('liso');
+    // O "i" dos produtos (revisão de 22/12/2026).
+    var tProd = topoDeCartao('Seus doces', null, null, null, { chave: 'doces.produtos', titulo: 'Produtos', itens: [
+      'Cada doce com o custo (quanto uma unidade custa para você) e o repasse (o que o vendedor te passa por unidade vendida).',
+      'O valor verde ao lado é o seu lucro por unidade: o repasse menos o custo. O preço de venda o vendedor escolhe na prestação de contas, e o que passar do repasse é o lucro dele.',
+      'Estoque é quanto daquele doce está com você agora. Toque no doce para mudar os valores ou deixá-lo inativo.'] });
+    tProd.style.padding = '16px 16px 0'; tProd.style.marginBottom = '8px';
+    lista.appendChild(tProd);
     if (!estado.doceProdutos.length) lista.appendChild(estadoVazio('Nenhum produto ainda', 'Cadastre cada doce com o valor de repasse e o preço de venda.'));
     estado.doceProdutos.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome); }).forEach(function (p) {
       var est = meuEstoqueDoce(p.id);
@@ -20361,7 +20640,11 @@
     var gasto = doMes.reduce(function (t, x) { return t + x.valor; }, 0);
     var un = doMes.reduce(function (t, x) { return t + x.quantidade; }, 0);
     var cm = cartao();
-    cm.appendChild(topoDeCartao('Compras ' + dePeriodoEmp(), null));
+    cm.appendChild(topoDeCartao('Compras ' + dePeriodoEmp(), null, null, null, { chave: 'doces.fornecedor', titulo: 'Fornecedor', itens: [
+      'O que você comprou do fornecedor no período: quanto gastou e quantas unidades.',
+      'As compras entram no custo total do Resumo. A taxa de uma compra (frete, maquininha) vai para o custo operacional.',
+      '"Seu estoque" é quanto de cada doce está com você agora: o que comprou menos o que entregou aos vendedores.',
+      '"+ Nova compra" registra uma compra; toque numa compra da lista para corrigir.'] }));
     cm.appendChild(gradeDeTiles([
       tile('Gasto em compras', emReais(gasto), 'vermelho'),
       tile('Unidades', String(un), '')
@@ -21592,7 +21875,9 @@
       'Cada cliente mostra quanto ainda falta receber dele e a situação: atrasado, em aberto, cai hoje ou quitado. Quem está atrasado sobe para o topo.',
       'Com 4 clientes ou mais aparece a busca, pelo nome ou por um pedaço do telefone.',
       'O botão de filtros mostra só uma situação, uma faixa de valor ou a data do último registro, e muda a ordem da lista. Com filtro ligado, ele mostra quantos estão ligados; "Limpar" volta tudo.',
-      'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.']));
+      'Na parcela de um cliente, "Cliente não pagou" cobra juros ou multa, manda a cobrança no WhatsApp ou dá a parcela como perdida.',
+      'Tocando numa parcela já paga, abre a lista dos pagamentos dela, com as datas, e o botão "+ Acrescentar pagamento".',
+      'As parcelas em aberto ficam sempre no valor cheio, e só a última fica quebrada. Ao abrir a ficha do cliente, o app confere isso e arruma sozinho, sem mudar o total.']));
     if (comBusca || nFiltros) {
       var bFiltro = botao('botao-info botao-filtro' + (nFiltros ? ' ligado' : ''), null, function () { abrirFiltroClientes(); });
       bFiltro.setAttribute('aria-label', nFiltros ? 'Filtros dos clientes (' + nFiltros + ' ligado(s))' : 'Filtrar e ordenar clientes');
@@ -21929,7 +22214,13 @@
 
     abrirFolha('Cobrança de ' + cliente.nome, function (folha) {
       var cabeca = cartao();
-      cabeca.appendChild(no('div', 'rotulo', 'Em atraso'));
+      // O "i" da cobrança (revisão de 22/12/2026).
+      cabeca.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Em atraso'),
+        botaoDeInfo('clientes.cobranca', 'Cobrança', [
+          'Em atraso é o que falta das parcelas que já venceram, com os juros de atraso quando o combinado tem juros.',
+          'Embaixo, cada parcela vencida com o que falta nela. Parcela adiada não aparece: o valor dela foi para o fim do combinado.',
+          '"Mandar mensagem no WhatsApp" abre a conversa com a cobrança já escrita, com essas mesmas parcelas e valores. Você lê e muda o que quiser antes de enviar.',
+          '"Registrar pagamento" lança o que o cliente pagou.'])));
       cabeca.appendChild(no('div', 'valorao vermelho num',
         emReais(atraso.total || r.restante)));
       if (atraso.desde) {
@@ -21962,10 +22253,16 @@
         atraso.vencidas.forEach(function (p) {
           var servicoP = p.servicoId ? achar(estado.servicos, p.servicoId) : null;
           var l = no('div', 'parcela-linha vencida');
+          // O que falta nela, como na mensagem do WhatsApp: com os juros e
+          // sem o que já entrou. Antes saía o valor cheio da parcela, e a
+          // soma das linhas não batia com o "Em atraso" (revisão de 22/12/2026).
+          var jurosP = jurosDaParcela(p), pagoP = pagoNaParcela(p);
           juntar(l,
             no('span', 'q', 'Parcela ' + p.numero + '/' + p.total + ' · venceu em ' + dataBr(p.vencimento) +
-              (servicoP ? ' · ' + servicoP.nome : '')),
-            no('span', 'v num', emReais(p.valor)));
+              (servicoP ? ' · ' + servicoP.nome : '') +
+              (jurosP > 0 ? ' · com ' + emReais(jurosP) + ' de juros' : '') +
+              (pagoP > 0 ? ' · ' + emReais(pagoP) + ' já recebido' : '')),
+            no('span', 'v num', emReais(faltaNaParcela(p))));
           caixa.appendChild(l);
         });
         lista.appendChild(caixa);
@@ -22374,9 +22671,17 @@
       if (mostrar.falta) d.resumo.falta = Math.max(r.restante, 0);
     }
     if (mostrar.pagamentos) {
+      // Parcelas antigas apontavam para o pagamento (pagamentoId), e o
+      // pagamento não sabia a parcela: os dois jeitos contam.
+      var parcelaDoPagamento = {};
+      parcelasDoCliente(id).forEach(function (pc) { if (pc.pagamentoId) parcelaDoPagamento[pc.pagamentoId] = pc; });
       d.pagamentos = pagamentosDoCliente(id).map(function (p) {
         var x = { data: p.data, valor: p.valor };
         if (mostrar.obs && p.obs) x.obs = p.obs;
+        // A parcela a que o pagamento se refere (pedido de 18/12/2026): o
+        // de setembro pode ser o de agosto. O cliente vê pelo vencimento.
+        var parc = (p.parcelaId ? achar(estado.parcelas, p.parcelaId) : null) || parcelaDoPagamento[p.id] || null;
+        if (parc) { x.venc = parc.vencimento; x.numero = parc.numero; x.total = parc.total; }
         return x;
       });
     }
@@ -22385,6 +22690,20 @@
       d.proximas = parcelasDoCliente(id).filter(function (p) { return !p.quitadaEm; }).map(function (p) {
         return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
       });
+      // As adiadas (22/12/2026): não pagas no mês delas, com o valor no
+      // fim do combinado. O cliente vê qual foi e quanto passou para o fim.
+      var adiadas = parcelasDoCliente(id).filter(function (p) { return p.adiadaEm; }).map(function (p) {
+        return { vencimento: p.vencimento, valor: Math.max(p.valor - pagoNaParcela(p), 0), numero: p.numero, total: p.total };
+      });
+      if (adiadas.length) d.adiadas = adiadas;
+    }
+    // A data em que cada acordo (registro com parcelas) foi feito; o nome
+    // do registro só vai se "O que foi contratado" estiver ligado.
+    if (mostrar.pagamentos || mostrar.proximas) {
+      var comParcelas = {};
+      parcelasDoCliente(id).forEach(function (p) { if (p.servicoId) comParcelas[p.servicoId] = true; });
+      d.acordos = servicosDoCliente(id).filter(function (s) { return comParcelas[s.id]; })
+        .map(function (s) { return mostrar.registros ? { nome: s.nome, data: s.data } : { data: s.data }; });
     }
     if (mostrar.registros) {
       d.registros = servicosDoCliente(id).map(function (s) { return { nome: s.nome, data: s.data, valor: s.valor }; });
@@ -22490,6 +22809,12 @@
       if (d.resumo.total != null) linha('Total combinado', '', emReais(d.resumo.total));
       if (d.resumo.pago != null) linha('Já pago', '', emReais(d.resumo.pago), VERDE);
       if (d.resumo.falta != null) linha('Falta pagar', '', emReais(d.resumo.falta));
+      (d.acordos || []).forEach(function (a) { linha('Acordo feito em ' + dataBr(a.data), a.nome || '', ''); });
+      y += 8;
+    }
+    if (!d.resumo && d.acordos && d.acordos.length) {
+      titulo('ACORDO');
+      d.acordos.forEach(function (a) { linha('Acordo feito em ' + dataBr(a.data), a.nome || '', ''); });
       y += 8;
     }
     if (d.pagamentos) {
@@ -22498,13 +22823,19 @@
       // Mês a mês, do mais antigo ao mais recente, com o total do mês e os
       // pagamentos dele embaixo (pedido de 18/12/2026; no PDF vai tudo aberto).
       var porMesPdf = {};
-      d.pagamentos.forEach(function (p) { var k = String(p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
+      d.pagamentos.forEach(function (p) { var k = String(p.venc || p.data || '').slice(0, 7); (porMesPdf[k] = porMesPdf[k] || []).push(p); });
       Object.keys(porMesPdf).sort().forEach(function (k) {
-        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
+        var itens = porMesPdf[k].slice().sort(function (a, b) { return String(a.venc || '') + String(a.data) < String(b.venc || '') + String(b.data) ? -1 : 1; });
         var soma = itens.reduce(function (t, p) { return t + (p.valor || 0); }, 0);
         var nomeMes = /^\d{4}-\d{2}$/.test(k) ? MESES[+k.slice(5, 7) - 1] + ' de ' + k.slice(0, 4) : 'Sem data';
-        linha(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
-        itens.forEach(function (p) { linha('    ' + dataBr(p.data), p.obs || '', emReais(p.valor), VERDE); });
+        var temRef = itens.some(function (p) { return p.venc; });
+        linha(temRef && nomeMes !== 'Sem data' ? 'Referente a ' + nomeMes : nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1), itens.length === 1 ? '1 pagamento' : itens.length + ' pagamentos', emReais(soma), VERDE);
+        itens.forEach(function (p) {
+          var subPg = [];
+          if (p.numero) subPg.push('Parcela ' + p.numero + ' de ' + p.total + ' · vencimento ' + dataBr(p.venc));
+          if (p.obs) subPg.push(p.obs);
+          linha('    Pago em ' + dataBr(p.data), subPg.join(' · '), emReais(p.valor), VERDE);
+        });
       });
       y += 8;
     }
@@ -22512,6 +22843,7 @@
       titulo('PRÓXIMAS PARCELAS');
       if (!d.proximas.length) linha('Nenhuma parcela em aberto.', '', '');
       d.proximas.forEach(function (p) { linha(dataBr(p.vencimento), 'Parcela ' + p.numero + ' de ' + p.total + (p.atrasada ? ' · em atraso' : ''), emReais(p.valor)); });
+      (d.adiadas || []).forEach(function (p) { linha(dataBr(p.vencimento), 'Parcela ' + p.numero + ' de ' + p.total + ' · adiada, o valor foi para o fim', emReais(p.valor)); });
       y += 8;
     }
     if (d.registros) {
@@ -22560,12 +22892,15 @@
     abrirFolha('Para o cliente', function (folha) {
       folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
       var cOp = cartao('liso cartao-link-cliente');
-      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 2, titulo: 'Link e PDF para o cliente', itens: [
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 4, titulo: 'Link e PDF para o cliente', itens: [
         'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
         'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
         'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
         '"Desligar o link" apaga a área no servidor: o link para de abrir na hora. Criando de novo, sai um link novo.',
-        'Os pagamentos recebidos aparecem mês a mês, do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês. No link, "Mostrar detalhes" abre o dia e o valor de cada pagamento; no PDF vai tudo aberto.',
+        'Os pagamentos recebidos são separados pelo mês de referência, o vencimento da parcela que pagaram: pago em setembro a parcela de agosto, ele entra em agosto. Vão do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês.',
+        'Em "Mostrar detalhes" aparece o dia em que foi pago, a parcela e o vencimento dela. No PDF vai tudo aberto.',
+        'Aparece também a data em que o acordo foi feito: a data do registro (por exemplo, o dia do investimento).',
+        'Parcela adiada aparece embaixo das próximas parcelas, com o mês dela e o valor que passou para o fim do combinado.',
         'O PDF usa as mesmas escolhas e não precisa de internet.'] });
       topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
       cOp.appendChild(topo);
@@ -22645,6 +22980,8 @@
   function montarFichaCliente(id) {
     var cliente = achar(estado.clientes, id);
     if (!cliente) { fecharFolha(); return; }
+    // Uma vez por abertura da ficha: arruma o fim das parcelas.
+    if (fichaClienteAberta !== id) arrumarPontasDoCliente(id);
     var r = resumoCliente(id);
     var atraso = atrasoDoCliente(id);
     var soTroca = fichaClienteAberta === id;
@@ -22696,6 +23033,13 @@
       }
 
       var cResumo = cartao();
+      // O "i" da ficha (revisão de 22/12/2026): o que cada número quer dizer.
+      cResumo.appendChild(juntar(no('div', 'cabeca-resumo cabeca-ficha'), no('div', 'rotulo', 'Resumo do cliente'),
+        botaoDeInfo('clientes.ficha', 'Resumo do cliente', [
+          'Total é a soma dos registros deste cliente: serviços, vendas e os juros ou multas que você cobrou. Pago é o que já entrou. Falta é a diferença.',
+          'A linha vermelha diz quantas parcelas venceram sem pagamento, e desde quando. Parcela adiada não conta como atraso.',
+          '"Link e PDF para o cliente" monta uma página só de leitura, com o que você escolher mostrar.',
+          'Embaixo ficam os Registros (o que foi feito ou vendido), as Parcelas (o combinado de pagamento) e os Orçamentos.'])));
       var grade = no('div', 'resumo-grade');
       grade.style.marginTop = '0';
       [['Total', r.total, ''], ['Pago', r.pago, 'verde'], ['Falta', r.restante, r.restante > 0 ? 'ouro' : 'verde']].forEach(function (item) {
@@ -22827,6 +23171,7 @@
 
           var hojeP = hojeTexto();
           var linhaDeParcela = function (p) {
+            if (p.adiadaEm) return linhaDeParcelaAdiada(p);
             var paga = parcelaPaga(p);
             var vencida = !paga && p.vencimento < hojeP;
             var parcial = parcelaParcial(p);
@@ -22847,14 +23192,12 @@
             if (paga && !comDinheiro) sub2.push('coberta por outro pagamento');
             if (jurosP > 0) sub2.push(emReais(jurosP) + ' de juros');
 
+            // Parcela paga abre a lista dos pagamentos dela, com as datas e
+            // "+ Acrescentar pagamento" (pedido de 19/12/2026: o valor da
+            // linha é a soma deles, e abrir direto um só escondia o resto).
             var linha = botao('linha' + (vencida ? ' atrasada' : ''), null, function () {
               if (!paga) { abrirFolhaParcela(id, p.id); return; }
-              var daParcela = estado.pagamentos.filter(function (g) { return g.parcelaId === p.id; });
-              if (daParcela.length > 1) { abrirPagamentosDaParcela(id, p.id); return; }
-              var recibo = p.pagamentoId || pagamentoDaParcela(p);
-              if (recibo) { abrirFolhaPagamento(id, recibo); return; }
-              avisarCaixa('Parcela ' + p.numero + ' de ' + p.total,
-                'Ela foi quitada com o que sobrou de outro pagamento, então não tem um recebimento próprio para abrir.');
+              abrirPagamentosDaParcela(id, p.id);
             });
             juntar(linha,
               selo(paga ? '#3DDC84' : vencida ? '#FF6B6B' : parcial ? '#38BDF8' : '#E9B44C',
@@ -22870,11 +23213,29 @@
             return linha;
           };
 
+          // Adiada (22/12/2026): não paga no mês dela, com o valor no fim do
+          // combinado. Fica cinza, sem atraso nem juros.
+          var linhaDeParcelaAdiada = function (p) {
+            var recebido = pagoNaParcela(p);
+            var foi = Math.max(p.valor - recebido, 0);
+            var linha = botao('linha parcela-adiada', null, function () { abrirParcelaAdiada(id, p.id); });
+            juntar(linha,
+              selo('#94A3B8', '↷'),
+              juntar(no('div', 'linha-texto'),
+                no('div', 'linha-titulo', 'Parcela ' + p.numero + ' de ' + p.total),
+                no('div', 'linha-sub', 'Vencimento ' + dataBr(p.vencimento)),
+                no('div', 'linha-sub linha-sub-2', 'Não paga · adiada para o fim' + (recebido > 0 ? ' · ' + emReais(recebido) + ' recebidos' : ''))),
+              juntar(no('div', 'linha-fim'), no('div', 'linha-valor num apagado', emReais(foi))));
+            return linha;
+          };
+
           var notaDoGrupo = function (g) {
             var faltaGrupo = g.parcelas.reduce(function (t, p) { return t + faltaNaParcela(p); }, 0);
-            var pagasGrupo = g.parcelas.filter(parcelaPaga).length;
+            var pagasGrupo = g.parcelas.filter(function (p) { return parcelaPaga(p) && !p.adiadaEm; }).length;
+            var adiadasGrupo = g.parcelas.filter(function (p) { return p.adiadaEm; }).length;
             return no('div', 'linha-nota grupo-parcelas',
               g.nome + ' · ' + pagasGrupo + ' de ' + g.parcelas.length + ' paga(s)' +
+              (adiadasGrupo ? ' · ' + adiadasGrupo + (adiadasGrupo === 1 ? ' adiada' : ' adiadas') : '') +
               (faltaGrupo > 0 ? ' · falta ' + emReais(faltaGrupo)
                               : ' · quitado' + (g.quitadoEm ? ' em ' + dataBr(g.quitadoEm) : '')));
           };
@@ -22936,7 +23297,14 @@
           } else {
             var grupoAtual = grupos.filter(function (g) { return g.id === filtroParcelaServico; })[0];
             if (grupoAtual) {
-              lista.appendChild(notaDoGrupo(grupoAtual));
+              // O "i" das parcelas (revisão de 22/12/2026): as cores e o que
+              // cada toque faz.
+              lista.appendChild(juntar(no('div', 'cabeca-grupo-parcelas'), notaDoGrupo(grupoAtual),
+                botaoDeInfo('clientes.parcelas', 'Parcelas', [
+                  'Cada parcela do combinado, da mais antiga à mais nova. A bolinha diz a situação: verde ✓ é paga, dourada é a vencer, vermelha venceu sem pagamento, azul recebeu só uma parte e cinza ↷ foi adiada.',
+                  'Toque numa parcela em aberto para registrar o pagamento, mudar a data ou o valor, ou usar "Cliente não pagou". Numa paga, aparecem os pagamentos dela e "+ Acrescentar pagamento".',
+                  'As parcelas em aberto ficam sempre no valor cheio do combinado e só a última fica quebrada. Pagou a mais ou a menos, o fim do combinado se acerta sozinho.',
+                  'Com mais de um registro, cada um tem o seu botão em cima. Os que já foram todos pagos ficam em "Finalizados".'])));
               // Combinado comprido rola dentro do cartão, com a barra ao
               // lado, e a primeira em aberto já aparece na janela.
               var rolagem = no('div', 'lista-parcelas' + (grupoAtual.parcelas.length > 6 ? ' com-rolagem' : ''));
@@ -24660,7 +25028,10 @@
       }
       function pintarDespesas(focarUltima) {
         cDesp.textContent = '';
-        cDesp.appendChild(topoDeCartao('Despesas', null, null, 'pagar'));
+        cDesp.appendChild(topoDeCartao('Despesas', null, null, 'pagar', { chave: 'servicos.despesas', titulo: 'Despesas do registro', itens: [
+          'O que saiu do seu bolso para esta venda ou serviço: o custo do produto, peças, material, frete.',
+          'Elas são descontadas do lucro deste registro e entram nas Despesas do Resumo de Serviços e Vendas.',
+          'Não saem de nenhuma conta sozinhas: para o dinheiro sair do extrato, lance a despesa na conta também.'] }));
         if (!despesas.length) {
           cDesp.appendChild(no('p', 'ajuda',
             'O que saiu do seu bolso para esta venda ou serviço: o custo do produto, peças, material, frete. O app desconta do lucro.'));
@@ -25530,12 +25901,18 @@
   }
 
   // Os pagamentos de uma parcela, discriminados: data, valor e observação.
-  function linhasDePagamentosDaParcela(clienteId, parcela, reabrir) {
-    var lista = estado.pagamentos.filter(function (g) { return g.parcelaId === parcela.id; })
+  function linhasDePagamentosDaParcela(clienteId, parcela, reabrir, info) {
+    var lista = estado.pagamentos.filter(function (g) { return g.parcelaId === parcela.id; });
+    // Parcelas antigas apontavam para um pagamento só.
+    if (!lista.length && parcela.pagamentoId) {
+      var antigo = achar(estado.pagamentos, parcela.pagamentoId);
+      if (antigo) lista = [antigo];
+    }
+    lista = lista
       .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.criadoEm || 0) - (b.criadoEm || 0); });
     if (!lista.length) return null;
     var c = cartao('liso pagamentos-da-parcela');
-    var t = topoDeCartao('Pagamentos desta parcela', null);
+    var t = topoDeCartao('Pagamentos desta parcela', null, null, null, info);
     t.style.padding = '16px 16px 0'; t.style.marginBottom = '8px';
     c.appendChild(t);
     var soma = 0;
@@ -25557,11 +25934,35 @@
     empilhar({ tipo: 'aba', voltar: function () { montarFichaCliente(clienteId); } });
     abrirFolha('Parcela ' + parcela.numero + ' de ' + parcela.total, function (folha) {
       var c = cartao();
+      var paga = parcelaPaga(parcela);
+      var recebido = pagoNaParcela(parcela);
+      var falta = faltaNaParcela(parcela);
+      var cabe = paga ? cabeNaParcelaFechada(parcela) : 0;
+      c.appendChild(linhaDeCartaoFixa('Vencimento', dataBr(parcela.vencimento)));
       c.appendChild(linhaDeCartaoFixa('Valor da parcela', emReais(parcela.valor)));
-      c.appendChild(linhaDeCartaoFixa('Recebido', emReais(pagoNaParcela(parcela))));
+      c.appendChild(linhaDeCartaoFixa('Recebido', emReais(recebido)));
+      if (falta > 0) c.appendChild(linhaDeCartaoFixa('Falta', emReais(falta)));
+      else if (paga) {
+        c.appendChild(linhaDeCartaoFixa('Paga em', dataBr(dataDaParcelaPaga(parcela))));
+        if (cabe > 0) c.appendChild(linhaDeCartaoFixa('Falta para completar', emReais(cabe)));
+      }
       folha.appendChild(c);
-      var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); });
+      var info = { chave: 'clientes.pagamentosParcela', versao: 3, titulo: 'Pagamentos desta parcela', itens: [
+        'Aqui ficam todos os pagamentos que entraram nesta parcela, com o dia de cada um e a soma até ali. O valor verde da parcela na lista é a soma deles.',
+        'Toque num pagamento para corrigir o valor, a data ou apagar.',
+        '"+ Acrescentar pagamento" lança mais um pagamento nesta mesma parcela. Se ela foi fechada com menos do que o valor dela, o pagamento soma nela até completar; só o que passar do valor da parcela abate o resto do combinado.',
+        'As parcelas em aberto ficam sempre no valor cheio e só a última fica quebrada. O que entra a mais sai do fim do combinado.'] };
+      var lp = linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirPagamentosDaParcela(clienteId, parcelaId); }, info);
       if (lp) folha.appendChild(lp);
+      else if (paga) {
+        folha.appendChild(no('p', 'ajuda', 'Ela foi quitada com o que sobrou de outro pagamento, então não tem um pagamento próprio.'));
+      }
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-ouro btn-acrescentar-pg', '+ Acrescentar pagamento', function () {
+        voltarNavegacao();
+        setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaId, (falta || cabe) > 0 ? (falta || cabe) : undefined); }, 250);
+      }));
+      folha.appendChild(acoes);
     });
   }
 
@@ -25597,6 +25998,14 @@
       // ficava longe da data que o explica.
       var ficha = cartao();
       forma.appendChild(ficha);
+      // O "i" da parcela (22/12/2026): o que cada botão daqui faz.
+      var topoParcela = topoDeCartao('Esta parcela', null, null, null, { chave: 'clientes.parcela', titulo: 'Parcela em aberto', itens: [
+        'Mude o valor, o vencimento, os juros ao mês ou a que registro ela se refere e toque em "Salvar alterações". Mudando a data ou o valor, o app pergunta se vale também para as próximas.',
+        '"Registrar pagamento" lança o dinheiro que entrou nesta parcela. Pagou menos? Ela fica aberta somando os próximos pagamentos, ou fecha e o resto vai para o fim do combinado.',
+        'Juros ao mês contam por dia depois do vencimento, até a parcela ser paga.',
+        '"Cliente não pagou": cobrar juros ou multa; adiar a parcela (ela fica como não paga no mês dela e o valor vai para uma parcela nova no fim do combinado, sem atraso e sem juros); mandar a cobrança no WhatsApp; ou dar como perdida (o valor sai do que ele deve).'] });
+      topoParcela.style.padding = '16px 16px 0'; topoParcela.style.marginBottom = '4px';
+      ficha.appendChild(topoParcela);
       ficha.appendChild(linhaDeCartao('Vence em', campoData));
       ficha.appendChild(linhaDeCartao('Juros ao mês', campoJuros));
       ficha.appendChild(linhaDeCartao('Referente a', campoServico));
@@ -25735,6 +26144,9 @@
     abrirEscolha({ titulo: 'Cliente não pagou', semMarca: true, opcoes: [
       { valor: 'juros', rotulo: 'Cobrar juros ou multa',
         detalhe: 'Em % ou valor fixo, agora nesta parcela ou na próxima.' },
+      // Pedido de 22/12/2026: dar mais prazo, sem cobrar nada a mais.
+      { valor: 'adiar', rotulo: 'Adiar a parcela',
+        detalhe: 'Fica como não paga neste mês e o valor vai para uma parcela nova no fim do combinado.' },
       { valor: 'mensagem', rotulo: 'Mandar a cobrança no WhatsApp',
         detalhe: 'Sem juros: a mensagem lembra o que está em aberto.' },
       { valor: 'perdida', rotulo: 'Não vai pagar',
@@ -25745,9 +26157,165 @@
       if (v === 'mensagem') { if (cliente) abrirWhatsapp(cliente, mensagemDeCobranca(cliente)); return; }
       voltarNavegacao();
       setTimeout(function () {
-        if (v === 'juros') abrirCobrarJuros(clienteId, parcela.id);
+        if (v === 'adiar') adiarParcela(clienteId, parcela.id);
+        else if (v === 'juros') abrirCobrarJuros(clienteId, parcela.id);
         else darParcelaComoPerdida(clienteId, parcela.id);
       }, 250);
+    });
+  }
+
+  // Adiar a parcela (pedido de 22/12/2026): o cliente pediu mais prazo.
+  // A parcela fica como NÃO PAGA no mês dela (é a referência) e o que
+  // faltava nela vira uma parcela nova no fim do combinado, um mês depois
+  // da última: o prazo cresce e o total não muda. Ela sai do atraso e
+  // para de contar juros, porque o valor dela agora mora no fim.
+  //
+  // Por dentro: `adiadaEm` diz quando foi adiada, e `quitadaEm` fecha a
+  // parcela, para a conta do combinado (e um aparelho com o app antigo)
+  // tratar o valor dela como já remanejado, igual a uma parcela fechada
+  // com menos.
+  function adiarParcela(clienteId, parcelaId) {
+    var parcela = achar(estado.parcelas, parcelaId);
+    var cliente = achar(estado.clientes, clienteId);
+    if (!parcela || !cliente || parcelaPaga(parcela)) return;
+    var pago = pagoNaParcela(parcela);
+    var vai = Math.max(parcela.valor - pago, 0);
+    var juros = jurosDaParcela(parcela);
+    var totalAntes = planoDaParcela(parcela).length;
+    var hoje = hojeTexto();
+
+    function aplicar() {
+      var ultimo = planoDaParcela(parcela).reduce(function (m, p) { return p.vencimento > m ? p.vencimento : m; }, parcela.vencimento);
+      parcela.quitadaEm = hoje;
+      parcela.adiadaEm = hoje;
+      parcela.minimo = 0;
+      if (vai > 0) {
+        estado.parcelas.push({
+          id: novoId(), clienteId: clienteId, servicoId: parcela.servicoId || '',
+          numero: 0, total: 0, valor: vai, vencimento: somaMeses(ultimo, 1),
+          minimo: 0, jurosAtraso: parcela.jurosAtraso || 0,
+          quitadaEm: '', pagamentoId: '', adiadaEm: '', criadoEm: Date.now()
+        });
+      }
+      // O combinado já bate (o que saiu desta entrou no fim); aqui só a
+      // ponta é arrumada, para continuar "cheias e só a última quebrada".
+      acertarParcelas(clienteId, null, null, parcela.servicoId);
+      renumerarCliente(clienteId);
+    }
+
+    // Como o plano vai ficar, com a mesma conta de verdade, para dizer
+    // antes de confirmar.
+    var depois = simularNoEstado(function () { aplicar(); return planoDaParcela(parcela); });
+    var ultimaDepois = depois.length ? depois[depois.length - 1] : null;
+    var texto = 'Ela fica como não paga em ' + MESES[partes(parcela.vencimento).mes] + ' de ' + partes(parcela.vencimento).ano +
+      ', sem atraso e sem juros. ' +
+      (vai > 0 ? 'Os ' + emReais(vai) + ' que faltavam nela vão para o fim do combinado' +
+        (ultimaDepois ? ', que passa a terminar em ' + dataBr(ultimaDepois.vencimento) : '') + '. ' : '') +
+      (depois.length > totalAntes ? 'O plano passa de ' + totalAntes + ' para ' + depois.length + ' parcelas.'
+        : 'O plano continua com ' + depois.length + ' parcelas: o valor coube na última.') +
+      (juros > 0 ? ' Os ' + emReais(juros) + ' de juros de atraso deixam de contar; para cobrar, use antes "Cobrar juros ou multa".' : '');
+    perguntar({
+      titulo: 'Adiar a parcela ' + parcela.numero + ' de ' + parcela.total + '?',
+      texto: texto,
+      ok: 'Adiar',
+      copiaAntes: 'antes de adiar a parcela ' + parcela.numero + ' de ' + parcela.total + ' de ' + cliente.nome
+    }, function () {
+      aplicar();
+      comMotivo('você adiou a parcela de ' + dataBr(parcela.vencimento) + ' de ' + cliente.nome);
+      salvar();
+      if (typeof montarFichaCliente === 'function') montarFichaCliente(clienteId);
+      var total = planoDaParcela(parcela).length;
+      avisar('Parcela adiada.' + (total > totalAntes ? ' O plano agora tem ' + total + ' parcelas.' : ''));
+    });
+  }
+
+  // Faz `mexer` no estado, guarda o que ele devolver (copiado) e desfaz
+  // tudo. As parcelas voltam a ser os mesmos objetos, com os campos de
+  // antes; as que nasceram somem e as apagadas voltam.
+  function simularNoEstado(mexer) {
+    var guardadas = estado.parcelas.map(function (p) { return [p, Object.assign({}, p)]; });
+    var tinhaExcluidos = Array.isArray(estado.excluidos);
+    var quantosExcluidos = tinhaExcluidos ? estado.excluidos.length : 0;
+    var copia = [];
+    try {
+      copia = (mexer() || []).map(function (p) { return Object.assign({}, p); });
+    } finally {
+      estado.parcelas = guardadas.map(function (x) {
+        Object.keys(x[0]).forEach(function (k) { delete x[0][k]; });
+        return Object.assign(x[0], x[1]);
+      });
+      if (tinhaExcluidos) estado.excluidos.length = quantosExcluidos;
+      else delete estado.excluidos;
+    }
+    return copia;
+  }
+
+  // Desfazer o adiamento: a parcela volta a ficar em aberto no mês dela,
+  // com o valor de antes, e o fim do combinado devolve esse valor.
+  function desfazerAdiamento(clienteId, parcelaId) {
+    var parcela = achar(estado.parcelas, parcelaId);
+    var cliente = achar(estado.clientes, clienteId);
+    if (!parcela || !cliente || !parcela.adiadaEm) return;
+    var volta = Math.max(parcela.valor - pagoNaParcela(parcela), 0);
+    perguntar({
+      titulo: 'Desfazer o adiamento?',
+      texto: 'A parcela ' + parcela.numero + ' de ' + parcela.total + ' volta a ficar em aberto, vencendo em ' + dataBr(parcela.vencimento) +
+        (parcela.vencimento < hojeTexto() ? ' (já vencida, com atraso e juros desde essa data)' : '') +
+        ', e os ' + emReais(volta) + ' saem do fim do combinado.',
+      ok: 'Desfazer'
+    }, function () {
+      var resta = volta;
+      var abertas = planoDaParcela(parcela).filter(function (p) { return p.id !== parcela.id && !parcelaPaga(p); });
+      var fora = {};
+      for (var i = abertas.length - 1; i >= 0 && resta > 0; i--) {
+        var p = abertas[i];
+        var livre = Math.max(p.valor - pagoNaParcela(p), 0);
+        var tira = Math.min(livre, resta);
+        if (tira <= 0) continue;
+        resta -= tira;
+        if (p.valor - tira <= 0) { fora[p.id] = true; marcarExcluido('parcelas', p.id); }
+        else p.valor -= tira;
+      }
+      estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+      parcela.adiadaEm = '';
+      parcela.quitadaEm = '';
+      acertarParcelas(clienteId, null, parcela.id);
+      comMotivo('você desfez o adiamento de uma parcela de ' + cliente.nome);
+      salvar();
+      voltarNavegacao();
+      avisar('Adiamento desfeito.');
+    });
+  }
+
+  // A parcela adiada, tocada na lista: o que aconteceu com ela e o botão
+  // de desfazer.
+  function abrirParcelaAdiada(clienteId, parcelaId) {
+    var parcela = achar(estado.parcelas, parcelaId);
+    if (!parcela) return;
+    empilhar({ tipo: 'aba', voltar: function () { montarFichaCliente(clienteId); } });
+    abrirFolha('Parcela ' + parcela.numero + ' de ' + parcela.total, function (folha) {
+      var recebido = pagoNaParcela(parcela);
+      var c = cartao('cartao-adiada');
+      var topoAdiada = topoDeCartao('Adiada', null, null, null, { chave: 'clientes.parcelaAdiada', titulo: 'Parcela adiada', itens: [
+        'O cliente pediu mais prazo. Ela fica como não paga no mês dela, que continua sendo a referência.',
+        'O que faltava nela foi para uma parcela nova no fim do combinado: o prazo cresceu e o total não mudou.',
+        'Ela não conta como atraso nem soma juros. No link do cliente aparece como adiada, embaixo das próximas parcelas.',
+        '"Desfazer o adiamento" volta a parcela para o mês dela e tira o valor do fim do combinado.'] });
+      topoAdiada.style.padding = '16px 16px 0'; topoAdiada.style.marginBottom = '8px';
+      c.appendChild(topoAdiada);
+      c.appendChild(linhaDeCartaoFixa('Vencimento', dataBr(parcela.vencimento)));
+      c.appendChild(linhaDeCartaoFixa('Valor da parcela', emReais(parcela.valor)));
+      if (recebido > 0) c.appendChild(linhaDeCartaoFixa('Recebido nela', emReais(recebido)));
+      c.appendChild(linhaDeCartaoFixa('Foi para o fim', emReais(Math.max(parcela.valor - recebido, 0))));
+      c.appendChild(linhaDeCartaoFixa('Adiada em', dataBr(parcela.adiadaEm)));
+      folha.appendChild(c);
+      var lp = recebido > 0 ? linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirParcelaAdiada(clienteId, parcelaId); }) : null;
+      if (lp) folha.appendChild(lp);
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-fantasma btn-desfazer-adiamento', 'Desfazer o adiamento', function () {
+        desfazerAdiamento(clienteId, parcelaId);
+      }));
+      folha.appendChild(acoes);
     });
   }
 
@@ -25891,7 +26459,7 @@
     });
   }
 
-  function abrirFolhaPagamento(clienteId, pagamentoId, parcelaId) {
+  function abrirFolhaPagamento(clienteId, pagamentoId, parcelaId, valorInicial) {
     var existente = pagamentoId ? achar(estado.pagamentos, pagamentoId) : null;
     var parcela = parcelaId ? achar(estado.parcelas, parcelaId) : null;
     if (!parcela && existente && existente.parcelaId) parcela = achar(estado.parcelas, existente.parcelaId);
@@ -25921,7 +26489,7 @@
     abrirFolha(existente ? 'Editar pagamento' : 'Registrar pagamento', function (folha) {
       var forma = no('div');
 
-      var campoValorEl = entradaValor(existente ? existente.valor : 0, true);
+      var campoValorEl = entradaValor(existente ? existente.valor : (valorInicial || 0), true);
       campoValorEl.style.color = 'var(--verde)';
       forma.appendChild(campo('Valor recebido', campoValorEl));
 
@@ -26018,7 +26586,8 @@
 
       // Quanto esta parcela deve hoje, já com o que foi lançado agora.
       function devidoAgora(p) {
-        return p ? faltaNaParcela(p) + acrescimos() : 0;
+        if (!p) return 0;
+        return (parcelaPaga(p) ? cabeNaParcelaFechada(p) : faltaNaParcela(p)) + acrescimos();
       }
 
       function pintarAtalhos() {
@@ -26118,7 +26687,9 @@
         if (existente) {
           if (p.valor !== recebido) linhas.push(['Valor da parcela', emReais(p.valor)]);
         } else {
-          if (faltaNaParcela(p) !== recebido) linhas.push(['Falta na parcela', emReais(faltaNaParcela(p))]);
+          var faltaNela = parcelaPaga(p) ? cabeNaParcelaFechada(p) : faltaNaParcela(p);
+          if (parcelaPaga(p)) linhas.push(['Já pago nela', emReais(pagoNaParcela(p)) + ' de ' + emReais(p.valor)]);
+          if (faltaNela !== recebido) linhas.push(['Falta na parcela', emReais(faltaNela)]);
           if (extra > 0) linhas.push(['Acréscimos agora', emReais(extra)]);
           if (devido !== recebido) linhas.push(['Devido', emReais(devido)]);
         }
@@ -26144,6 +26715,18 @@
         }
 
         if (existente) return;   // na edição o cartão para nas datas
+
+        // Parcela que já estava fechada: o dinheiro soma nela até o valor
+        // dela, e só o que passar abate as próximas.
+        if (parcelaPaga(p)) {
+          var ficaCom = pagoNaParcela(p) + Math.min(recebido, devido);
+          resumoParcela.appendChild(no('div', 'linha-nota verde nota-fechada',
+            sobra > 0
+              ? (devido > 0 ? 'A parcela chega a ' + emReais(p.valor) + ' e os ' : 'Esta parcela já está completa: os ') +
+                emReais(sobra) + (devido > 0 ? ' que passaram' : '') + ' abatem as próximas.'
+              : 'Soma nesta parcela, que fica com ' + emReais(ficaCom) + ' de ' + emReais(p.valor) + '. O que falta do combinado diminui junto.'));
+          return;
+        }
 
         if (falta > 0) {
           var teto = tetoDoPlano(planoDaParcela(p)) || falta;
@@ -26270,7 +26853,7 @@
           var servicoAntes = existente.servicoId || (antiga ? antiga.servicoId : '');
           var nova = campoParcela ? achar(estado.parcelas, campoParcela.value) : antiga;
 
-          if (antiga && (!nova || nova.id !== antiga.id)) antiga.quitadaEm = '';
+          if (antiga && (!nova || nova.id !== antiga.id) && !antiga.adiadaEm) antiga.quitadaEm = '';
           existente.parcelaId = nova ? nova.id : '';
           gravarVencimento(nova);
           if (nova) nova.quitadaEm = campoData.value;
@@ -26377,6 +26960,7 @@
 
           // Na parcela escolhida pelo app ninguém viu juros de atraso na
           // tela, então eles não entram na conta do que faltou.
+          var jaFechada = !!alvo && parcelaPaga(alvo);
           var devido = !alvo ? 0
             : semJuros ? Math.max(alvo.valor - pagoNaParcela(alvo), 0) + extra
             : devidoAgora(alvo);
@@ -26390,7 +26974,12 @@
           if (alvo) {
             var falta = Math.max(devido - valor, 0);
             var sobra = Math.max(valor - devido, 0);
-            if (falta > 0 && modoFalta === 'aberta') {
+            if (jaFechada) {
+              // Já estava fechada: soma nela até o valor dela; só o que
+              // passar abate as próximas. O resto do combinado o
+              // acertarParcelas de baixo ajusta.
+              if (sobra > 0) abaterSobra(alvo, sobra, campoData.value);
+            } else if (falta > 0 && modoFalta === 'aberta') {
               // Fica aberta: o que entrou soma nela, e o resto espera o
               // próximo pagamento.
             } else {
@@ -26409,6 +26998,18 @@
         avisar(existente ? 'Pagamento atualizado.' : 'Pagamento registrado.');
       }));
 
+      // Parcela paga em partes (pedido de 18/12/2026): daqui mesmo dá para
+      // lançar o outro pagamento dela, já com o que falta.
+      var parcelaDoPg = existente && existente.parcelaId ? achar(estado.parcelas, existente.parcelaId) : null;
+      if (parcelaDoPg && faltaNaParcela(parcelaDoPg) > 0) {
+        var faltaPg = faltaNaParcela(parcelaDoPg);
+        acoes.appendChild(botao('btn btn-fantasma btn-outro-pg-parcela',
+          '+ Outro pagamento nesta parcela · falta ' + emReais(faltaPg), function () {
+            voltarNavegacao();
+            setTimeout(function () { abrirFolhaPagamento(clienteId, null, parcelaDoPg.id, faltaPg); }, 60);
+          }));
+      }
+
       if (existente) {
         acoes.appendChild(botao('btn btn-perigo', 'Excluir pagamento', function () {
           perguntar({
@@ -26426,7 +27027,7 @@
             estado.pagamentos = estado.pagamentos.filter(function (p) { return p.id !== existente.id; });
             estado.parcelas.forEach(function (p) {
               if (p.pagamentoId === existente.id) p.pagamentoId = '';
-              if (p.id === existente.parcelaId) p.quitadaEm = '';
+              if (p.id === existente.parcelaId && !p.adiadaEm) p.quitadaEm = '';
             });
             var reaberta = existente.parcelaId ? achar(estado.parcelas, existente.parcelaId) : null;
             acertarParcelas(clienteId, null, null,
@@ -27043,7 +27644,13 @@
     var m = mercadoDoMes(mesAtivo.ano, mesAtivo.mes);
     var pessoas = pessoasDaCasa(), eu = meuIdNaCasa();
     var c = cartao('cartao-destaque');
-    c.appendChild(no('div', 'rotulo', 'Mercado em ' + MESES[mesAtivo.mes]));
+    // O "i" do mercado (revisão de 22/12/2026).
+    c.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Mercado em ' + MESES[mesAtivo.mes]),
+      botaoDeInfo('casa.mercado', 'Mercado da casa', [
+        'As compras de mercado do mês, para dividir com quem mora com você. É só a base da divisão: não entra nas suas despesas.',
+        '"Tirar foto da nota" lê a nota fiscal item por item, e você confere antes de salvar. "+ Sem foto" lança a compra à mão.',
+        'Em cada compra dá para dizer quem entra em cada item. "Sua parte" é o que fica com você.',
+        'Com mais de uma pessoa na casa, "Cada um no mês" mostra quanto cada um gastou.'])));
     c.appendChild(no('div', 'valorao num ouro', emReais(m.total)));
     c.appendChild(no('div', 'linha-nota', 'Sua parte: ' + emReais(m.meu) + '. Só a base para dividir: não entra nas despesas.'));
     folha.appendChild(c);
@@ -27123,7 +27730,13 @@
       if (abaCasa === 'mercado') { desenharMercadoDaCasa(folha, reabrir); return; }
       var t = totaisDaCasa();
       var c = cartao('cartao-destaque');
-      c.appendChild(no('div', 'rotulo', 'Total das contas por mês'));
+      // O "i" da divisão (revisão de 22/12/2026).
+      c.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Total das contas por mês'),
+        botaoDeInfo('casa.divisao', 'Contas de casa', [
+          'Total das contas por mês é a soma das contas cadastradas embaixo (aluguel, luz, água, internet…). Sua parte é quanto fica com você pela divisão.',
+          'É só a base da divisão: não entra nas suas despesas. A despesa de verdade é o que sai do extrato quando a conta é paga.',
+          'Em "Quem divide", cada pessoa tem uma % padrão nas contas e você fica com o que sobra. Com o e-mail, quem usa o Finanz recebe um convite para ver e mexer nas mesmas contas.',
+          'Em cada conta dá para mudar quanto cada um entra. Quando as partes não somam 100%, a "sua parte" daquela conta fica em vermelho.'])));
       c.appendChild(no('div', 'valorao num ouro', emReais(t.total)));
       c.appendChild(no('div', 'linha-nota', 'Sua parte: ' + emReais(t.meu) + '. Só a base para dividir: não entra nas despesas. Despesa é o que sai do extrato.'));
       folha.appendChild(c);
@@ -27973,8 +28586,15 @@
     var resumo = cartao('resumo-periodo');
     var linhaResumo = no('div', 'cartao-topo');
     linhaResumo.style.marginBottom = '8px';
+    // O "i" do saldo (revisão de 22/12/2026): o que entra e o que fica de fora.
+    var tituloSaldo = no('div', 'cartao-titulo titulo-com-i');
+    juntar(tituloSaldo, document.createTextNode('Saldo do período'), botaoDeInfo('transacoes.saldo', 'Saldo do período', [
+      'É o que entrou menos o que saiu no período escolhido lá em cima.',
+      'Transferência entre contas suas não conta: não é receita de um lado nem despesa do outro.',
+      'Fatura do cartão paga não entra em "Saídas": no lugar dela entram as compras do cartão, para o mesmo gasto não contar duas vezes. Quando acontece, uma nota no cartão diz quanto de fatura ficou de fora.',
+      'Com um filtro (Receitas, Despesas, Transferências) ou uma busca ligados, a soma é só do que está na lista.']));
     juntar(linhaResumo,
-      no('div', 'cartao-titulo', 'Saldo do período'),
+      tituloSaldo,
       no('div', 'linha-valor num ' + (saldo >= 0 ? 'verde' : 'vermelho'), emReais(saldo))
     );
     resumo.appendChild(linhaResumo);
@@ -28461,7 +29081,7 @@
 
       forma.appendChild(no('p', 'linha-sub',
         'Compare o que está aqui com o extrato do banco. O saldo do app é o saldo inicial ' +
-        'da conta mais tudo o que entrou, menos tudo o que saiu.'));
+        'da conta mais tudo o que entrou, menos tudo o que saiu, até hoje. O que está agendado para depois de hoje não entra.'));
 
       // ---- bate com o banco? ----
       var conf = cartao();
@@ -28537,7 +29157,7 @@
       num.appendChild(grade);
       if (r.futuros) {
         num.appendChild(no('div', 'linha-nota vermelho',
-          r.futuros + ' lançamento(s) com data no futuro. Isso costuma ser ano lido errado no extrato.'));
+          r.futuros + ' lançamento(s) com data depois de hoje: só entram no saldo no dia deles. Se não for algo que você agendou, costuma ser ano lido errado no extrato.'));
       }
       forma.appendChild(num);
 
@@ -28995,6 +29615,22 @@
     });
   }
 
+  // Receita, despesa ou transferência já nesta conta, voltando para o
+  // extrato dela depois de salvar (ou de desistir).
+  function novoNaConta(id, tipo) {
+    var conta = achar(estado.contas, id);
+    if (!conta) return;
+    var rasc = novoRascunho(tipo, id, '');
+    rasc.contaId = id;
+    rasc.data = hojeTexto();
+    if (tipo === 'transferencia' && rasc.contaDestinoId === id) {
+      var outra = estado.contas.filter(function (c) { return c.id !== id; })[0];
+      rasc.contaDestinoId = outra ? outra.id : '';
+    }
+    rasc.depois = function () { if (topoEh('aba')) voltarNavegacao(); };
+    porCima(function () { abrirExtratoConta(id); }, function () { abrirFolhaLancamento(null, rasc); });
+  }
+
   function abrirExtratoConta(id, abrirPainel) {
     var conta = achar(estado.contas, id);
     if (!conta) return;
@@ -29003,7 +29639,12 @@
       var saldo = saldoConta(id, null);
 
       var topo = cartao();
-      var rotuloSaldo = no('div', 'rotulo', 'Saldo atual');
+      var rotuloSaldo = juntar(no('div', 'cabeca-resumo cabeca-saldo'), no('div', 'rotulo', 'Saldo atual'),
+        botaoDeInfo('conta.saldo', 'Saldo atual', [
+          'É o saldo de hoje: o saldo inicial da conta mais o que entrou, menos o que saiu, com as transferências, tudo até hoje.',
+          'O que tem data depois de hoje (agendado, parcela ou conta fixa dos próximos meses) aparece na lista, mas só entra no saldo no dia dele. Quando tem, uma nota embaixo do saldo diz como a conta fica depois.',
+          'Não bate com o banco? Toque no saldo e escreva o certo: a diferença vira uma receita ou uma despesa para você completar.',
+          '"O saldo está correto?" abre a conferência com o extrato do banco.']));
       topo.appendChild(rotuloSaldo);
       // O saldo se corrige tocando nele (pedido de 26/11/2026): digita o
       // certo e a diferença vira uma receita (a mais) ou uma despesa (a
@@ -29016,6 +29657,19 @@
       caixaSaldo.appendChild(valorSaldo);
       topo.appendChild(caixaSaldo);
       var notaSaldo = no('div', 'linha-nota', conta.tipo + ' · toque no saldo para corrigir');
+      // O agendado fica fora do saldo de hoje; a nota diz como a conta fica
+      // depois dele (revisão de 22/12/2026).
+      var futuros = estado.lancamentos.filter(function (l) {
+        return l.data > hojeTexto() && (l.contaId === id || (l.tipo === 'transferencia' && l.contaDestinoId === id));
+      });
+      if (futuros.length) {
+        var ultimoF = futuros.map(function (l) { return l.data; }).sort().pop();
+        var depoisF = saldoConta(id, ultimoF);
+        var linhaF = no('span', 'nota-agendado', (futuros.length === 1 ? '1 lançamento agendado' : futuros.length + ' lançamentos agendados') +
+          ' para depois de hoje. Com ' + (futuros.length === 1 ? 'ele' : 'eles') + ', fica ' + emReais(depoisF) + ' em ' + dataBr(ultimoF) + '.');
+        notaSaldo.appendChild(document.createElement('br'));
+        notaSaldo.appendChild(linhaF);
+      }
       topo.appendChild(notaSaldo);
       function editarSaldo() {
         caixaSaldo.textContent = '';
@@ -29056,8 +29710,11 @@
             r.valor = Math.abs(dif);
             r.data = hojeTexto();
             r.contaId = id;
-            fecharFolha();
-            setTimeout(function () { abrirFolhaLancamento(null, r); }, 240);
+            // Salvando (ou desistindo), volta para a conta com o saldo
+            // novo, como "Lançar nesta conta" (revisão de 22/12/2026).
+            // Antes caía no Início.
+            r.depois = function () { if (topoEh('aba')) voltarNavegacao(); };
+            porCima(function () { abrirExtratoConta(id); }, function () { abrirFolhaLancamento(null, r); });
           }));
         caixaSaldo.appendChild(acoesSaldo);
         setTimeout(function () { try { campoSaldo.focus(); } catch (e) { /* teclado */ } }, 120);
@@ -29098,6 +29755,23 @@
       juntar(topo, pergunta, painel);
       if (abrirPainel) { montarPainel(); painel.hidden = false; marcarPergunta(true); }
       folha.appendChild(topo);
+
+      // Lançar direto nesta conta (revisão de 22/12/2026): antes era só
+      // pelo "+" lá de baixo, escolhendo a conta de novo. Salvando, volta
+      // para cá. Num cartão à parte: embaixo do saldo fica só a pergunta.
+      var cLancar = cartao('liso cartao-lancar-conta');
+      var tLancar = topoDeCartao('Lançar nesta conta', null, null, null, { chave: 'conta.lancar', titulo: 'Lançar nesta conta', itens: [
+        '"+ Receita" e "+ Despesa" abrem o lançamento já com esta conta escolhida. Salvando, você volta para cá com o saldo atualizado.',
+        '"Transferir" leva dinheiro daqui para outra conta sua. Para o cartão de crédito, conta como pagamento da fatura.',
+        'Dá para repetir: parcelada ou fixa todo mês, como no "+" lá de baixo.'] });
+      tLancar.style.padding = '16px 16px 0'; tLancar.style.marginBottom = '4px';
+      cLancar.appendChild(tLancar);
+      var botoesLancar = no('div', 'acoes-conta');
+      [['entrada', '+ Receita', 'btn-receita-conta'], ['saida', '+ Despesa', 'btn-despesa-conta'], ['transferencia', 'Transferir', 'btn-transferir-conta']].forEach(function (x) {
+        botoesLancar.appendChild(botao('btn btn-fantasma btn-lancar-conta ' + x[2], x[1], function () { novoNaConta(id, x[0]); }));
+      });
+      cLancar.appendChild(botoesLancar);
+      folha.appendChild(cLancar);
 
       // Os extratos importados desta conta (pedido de 16/11/2026): antes
       // só apareciam no fim de "Conferir esta conta".
@@ -29905,8 +30579,15 @@
 
     var cTotal = cartao();
     var topo = no('div', 'cartao-topo');
+    // O "i" do total (revisão de 22/12/2026).
     juntar(topo, no('div', 'rotulo', 'Total investido'),
-      botao('cartao-acao', '+ Novo ativo', function () { abrirFolhaAtivo(null); }));
+      juntar(no('div', 'cartao-topo-fim'),
+        botaoDeInfo('investir.total', 'Total investido', [
+          'É quanto valem hoje os ativos que você cadastrou: o último valor anotado de cada um.',
+          'A porcentagem compara com o que você aplicou neles: quanto renderam (ou perderam) sobre o dinheiro que entrou.',
+          'O gráfico mostra o total dos últimos 30 dias, pelos valores anotados em cada ativo.',
+          '"+ Novo ativo" cadastra um investimento. Para anotar o valor de hoje, um aporte ou um resgate, toque no ativo na aba Ativos.']),
+        botao('cartao-acao', '+ Novo ativo', function () { abrirFolhaAtivo(null); })));
     cTotal.appendChild(topo);
     cTotal.appendChild(no('div', 'valorao num', emReais(total)));
 
@@ -29942,7 +30623,10 @@
     if (abaInvestimentos === 'alocacao') {
       var aloc = alocacaoPorClasse();
       var c = cartao();
-      c.appendChild(no('div', 'cartao-titulo', 'Alocação por classe'));
+      c.appendChild(topoDeCartao('Alocação por classe', null, null, null, { chave: 'investir.alocacao', itens: [
+        'Quanto do que você tem investido está em cada classe (Renda Fixa, Ações, FIIs, Exterior, Cripto, Outros), pelo valor de hoje.',
+        'A classe é a que você escolheu ao cadastrar o ativo. Para trocar, toque no ativo na aba Ativos.',
+        'Serve para ver se o dinheiro está espalhado ou concentrado num lugar só.'] }));
       var seg = comCores(aloc.lista);
       c.appendChild(rosca(seg, aloc.total, 'Carteira'));
       c.appendChild(legenda(seg, aloc.total));
@@ -29968,7 +30652,10 @@
       tela.appendChild(lista);
     } else {
       var cR = cartao();
-      cR.appendChild(no('div', 'cartao-titulo', 'Rentabilidade da carteira'));
+      cR.appendChild(topoDeCartao('Rentabilidade da carteira', null, null, null, { chave: 'investir.rentabilidade', itens: [
+        'Quanto a carteira rendeu: o valor de hoje dos ativos menos o que você aplicou neles, em reais e em %.',
+        'Embaixo, cada ativo com o rendimento dele, do maior para o menor.',
+        'Para a conta ficar certa, o "Valor aplicado" de cada ativo precisa estar preenchido. "+ Aporte" e "Resgate", no ativo, acertam ele sozinhos.'] }));
       var lucroTotal = total - aplicado;
       cR.appendChild(no('div', 'valorao pequeno num ' + (lucroTotal >= 0 ? 'verde' : 'vermelho'), comSinal(lucroTotal)));
       cR.appendChild(no('div', 'linha-nota',
@@ -33079,6 +33766,7 @@
     var categoriaTocada = rascunho ? !!rascunho.categoriaTocada : !!existente;
 
     var titulo = existente ? 'Editar lançamento'
+      : noCartao && dados.tipo === 'entrada' ? 'Estorno ou crédito no cartão'
       : noCartao ? 'Nova despesa no cartão'
       : dados.tipo === 'entrada' ? 'Nova receita'
       : dados.tipo === 'transferencia' ? 'Nova transferência' : 'Nova despesa';
@@ -33112,7 +33800,8 @@
       forma.appendChild(campo('Valor', campoValorEl));
 
       var campoDescricao = entradaTexto(dados.descricao,
-        dados.tipo === 'transferencia' ? 'Ex.: Reserva para o mês' : 'Ex.: Abastecimento no posto');
+        dados.tipo === 'transferencia' ? 'Ex.: Reserva para o mês'
+          : noCartao && dados.tipo === 'entrada' ? 'Ex.: Estorno da loja' : 'Ex.: Abastecimento no posto');
       forma.appendChild(campo('Descrição', campoDescricao));
 
       // ---- cartão e fatura ----
@@ -33143,7 +33832,7 @@
         notaFatura = no('p', 'ajuda');
         notaFatura.style.marginTop = '-6px';
         forma.appendChild(notaFatura);
-        forma.appendChild(campo('Data da compra', campoData));
+        forma.appendChild(campo(dados.tipo === 'entrada' ? 'Data do crédito' : 'Data da compra', campoData));
       }
 
       function andarFatura(passo) {
@@ -33169,6 +33858,7 @@
         rotuloFatura.textContent = f.rotulo.charAt(0).toUpperCase() + f.rotulo.slice(1);
         notaFatura.textContent = !diaValido(inteiro(cart.fechamento))
           ? 'Este cartão ainda não tem dia de fechamento: a fatura segue o mês da compra. Dá para acertar em Editar cartão.'
+          : dados.tipo === 'entrada' ? 'Entra como crédito nesta fatura' + (f.vence ? ', que vence em ' + dataBr(f.vence) : '') + ': abate o que falta pagar dela.'
           : f.vence ? 'Fecha em ' + dataBr(f.ate) + ' e vence em ' + dataBr(f.vence) + '. A conta que paga é escolhida quando a fatura for paga.'
           : 'Fecha em ' + dataBr(f.ate) + '.';
       }
@@ -33356,7 +34046,11 @@
           subcategoria: dados.subcategoria || '',
           data: campoData.value,
           contaId: campoConta.value,
-          contaDestinoId: campoDestino ? campoDestino.value : dados.contaDestinoId
+          contaDestinoId: campoDestino ? campoDestino.value : dados.contaDestinoId,
+          // Para onde voltar depois de salvar (o cartão, a conta) vai junto
+          // quando o formulário se refaz: trocar o tipo ou criar categoria
+          // perdia o caminho de volta.
+          depois: dados.depois
         };
       }
 
@@ -33424,7 +34118,7 @@
           desenhar();
           // Quem abriu a despesa pode querer voltar para onde estava (o
           // "+ Gasto no cartão" volta para a tela do cartão).
-          if (dados.depois) setTimeout(dados.depois, 260);
+          if (dados.depois) setTimeout(function () { dados.depois(registros[0]); }, 260);
           avisar(outros && outros.length ? (outros.length + 1) + ' lançamentos atualizados.'
             : existente ? 'Lançamento atualizado.'
             : registros.length > 1 ? registros.length + ' lançamentos salvos.' : 'Lançamento salvo.');
@@ -33866,6 +34560,18 @@
       nota.style.marginBottom = '14px';
       forma.appendChild(nota);
 
+      // Aporte e resgate (revisão de 22/12/2026): antes era preciso somar à
+      // mão no "Valor aplicado" e no "Valor atual".
+      if (existente) {
+        var mov = no('div', 'duas acoes-ativo');
+        [['aporte', '+ Aporte', 'btn-aporte'], ['resgate', 'Resgate', 'btn-resgate']].forEach(function (x) {
+          mov.appendChild(botao('btn btn-fantasma ' + x[2], x[1], function () {
+            porCima(function () { abrirFolhaAtivo(id); }, function () { abrirMovimentoDoAtivo(id, x[0]); });
+          }));
+        });
+        forma.appendChild(mov);
+      }
+
       var acoes = no('div', 'acoes');
       acoes.appendChild(botao('btn btn-ouro', 'Salvar', function () {
         var nome = campoNome.value.trim();
@@ -33914,6 +34620,86 @@
         }));
       }
 
+      forma.appendChild(acoes);
+      folha.appendChild(forma);
+    });
+  }
+
+  // Aporte (dinheiro novo no ativo) e resgate (dinheiro tirado dele). A
+  // conta é opcional: escolhida, o app lança a saída ou a entrada nela.
+  function abrirMovimentoDoAtivo(id, tipo) {
+    var a = achar(estado.ativos, id);
+    if (!a) return;
+    var aporte = tipo === 'aporte';
+    abrirFolha(aporte ? 'Aporte' : 'Resgate', function (folha) {
+      var forma = no('div');
+      var atual = valorAtivo(a);
+      forma.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', (aporte ? 'Aporte em ' : 'Resgate de ') + a.nome),
+        botaoDeInfo('investir.movimento', 'Aporte e resgate', [
+          'Aporte é dinheiro novo que você pôs no ativo: o valor aplicado e o valor de hoje sobem o mesmo tanto.',
+          'Resgate é dinheiro que você tirou: o valor de hoje cai o tanto do resgate, e o aplicado cai na mesma proporção, para o rendimento do ativo não mudar.',
+          'Escolhendo uma conta, o app lança no extrato dela, com a data de hoje: a saída do aporte em Financeiro · Investimento, ou a entrada do resgate em Rendimentos · Resgate.',
+          'Se você importa o extrato do banco, deixe em "Não lançar em conta": o movimento vem no extrato e não entra duas vezes.'])));
+      forma.appendChild(no('p', 'linha-sub', 'Hoje ele vale ' + emReais(atual) + (a.aplicado > 0 ? ', com ' + emReais(a.aplicado) + ' aplicados.' : '.')));
+      var campoValor = entradaValor(0, true);
+      forma.appendChild(campo(aporte ? 'Quanto você pôs' : 'Quanto você tirou', campoValor));
+      var opcoes = [{ valor: '', rotulo: 'Não lançar em conta' }].concat(estado.contas.filter(function (c) { return !ehCartao(c); }).map(function (c) {
+        return { valor: c.id, rotulo: c.nome, detalhe: emReais(saldoConta(c.id, null)) };
+      }));
+      var campoConta = entradaSelecao(opcoes, '', aporte ? 'De qual conta saiu' : 'Para qual conta foi');
+      campoConta.classList.add('conta-movimento');
+      forma.appendChild(campo(aporte ? 'De qual conta saiu (opcional)' : 'Para qual conta foi (opcional)', campoConta));
+      var nota = no('div', 'linha-nota nota-movimento');
+      forma.appendChild(nota);
+      var contaEscolhida = function () { return campoConta.value ? achar(estado.contas, campoConta.value) : null; };
+      // O aplicado do resgate cai na proporção do que saiu: tirar metade
+      // do ativo tira metade do que foi aplicado nele.
+      var aplicadoDepois = function (v) {
+        if (aporte) return a.aplicado + v;
+        return atual > 0 ? Math.max(a.aplicado - Math.round(a.aplicado * Math.min(v, atual) / atual), 0) : a.aplicado;
+      };
+      var pintar = function () {
+        var v = digitosParaCentavos(campoValor.value);
+        var c = contaEscolhida();
+        var t = '';
+        if (!aporte && v > atual) t = 'O resgate passa do que o ativo vale hoje (' + emReais(atual) + '). ';
+        else if (v > 0) t = 'Fica valendo ' + emReais(aporte ? atual + v : atual - v) + ', com ' + emReais(aplicadoDepois(v)) + ' aplicados. ';
+        t += c ? (aporte ? 'A saída entra no extrato de ' + c.nome + ', em Financeiro · Investimento.'
+                         : 'A entrada vai para o extrato de ' + c.nome + ', em Rendimentos · Resgate.')
+               : 'Nada é lançado nas contas.';
+        nota.textContent = t;
+      };
+      campoValor.addEventListener('input', pintar);
+      campoConta.aoMudar = pintar;
+      pintar();
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-ouro btn-salvar-movimento', aporte ? 'Salvar o aporte' : 'Salvar o resgate', function () {
+        var v = digitosParaCentavos(campoValor.value);
+        if (v <= 0) { mostrarErro(forma, 'Escreva o valor.'); return; }
+        if (!aporte && v > atual) { mostrarErro(forma, 'O resgate passa do que o ativo vale hoje (' + emReais(atual) + ').'); return; }
+        var hoje = hojeTexto();
+        var novoValor = aporte ? atual + v : atual - v;
+        a.aplicado = aplicadoDepois(v);
+        var ultimo = a.historico[a.historico.length - 1];
+        if (ultimo && ultimo.data === hoje) ultimo.valor = novoValor;
+        else a.historico.push({ data: hoje, valor: novoValor });
+        var c = contaEscolhida();
+        if (c) {
+          estado.lancamentos.push({
+            id: novoId(), tipo: aporte ? 'saida' : 'entrada', valor: v,
+            descricao: ((aporte ? 'Aporte em ' : 'Resgate de ') + a.nome).slice(0, 80),
+            categoria: aporte ? 'Financeiro' : 'Rendimentos', subcategoria: aporte ? 'Investimento' : 'Resgate',
+            data: hoje, contaId: c.id, contaDestinoId: '', importacaoId: '', grupo: '',
+            parTransferencia: '', fatura: '', criadoEm: Date.now()
+          });
+        }
+        comMotivo((aporte ? 'você lançou um aporte em ' : 'você lançou um resgate de ') + (a.nome || 'um ativo'));
+        salvar();
+        if (topoEh('aba')) voltarNavegacao(); else fecharFolha();
+        desenhar();
+        avisar((aporte ? 'Aporte de ' : 'Resgate de ') + emReais(v) + ' salvo' + (c ? ', e lançado em ' + c.nome : '') + '.' +
+          (!aporte && novoValor === 0 ? ' O ativo ficou zerado: se quiser, exclua ele.' : ''));
+      }));
       forma.appendChild(acoes);
       folha.appendChild(forma);
     });
@@ -34283,7 +35069,12 @@
         caixaManual.style.display = contaId ? 'none' : '';
 
         painel.textContent = '';
-        painel.appendChild(no('div', 'rotulo', 'Reserva ideal'));
+        // O "i" da reserva (revisão de 22/12/2026).
+        painel.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Reserva ideal'),
+          botaoDeInfo('planejar.reserva.folha', 'Reserva ideal', [
+            'É a média das suas saídas dos últimos 3 meses vezes os meses de reserva que você escolheu em cima.',
+            '"Você tem" é o saldo da conta escolhida. Sem conta escolhida, vale o valor que você informar à mão; sem ele, a soma de todas as suas contas.',
+            '"Falta" é quanto ainda precisa guardar para chegar no ideal. A conta muda na hora; "Salvar" guarda a escolha.'])));
         painel.appendChild(no('div', 'valorao pequeno num ouro', emReais(ideal)));
         painel.appendChild(no('div', 'linha-nota',
           meses + ' meses × ' + emReais(media) + ' de despesa média por mês.'));
@@ -34398,8 +35189,15 @@
       function pintar() {
         var a = simular();
         painel.textContent = '';
-        painel.appendChild(no('div', 'rotulo',
-          'Projeção aos ' + Math.round(comoNumero(campoAlvo.value, 60)) + ' anos'));
+        // O "i" da projeção (revisão de 22/12/2026): os nomes dos números.
+        painel.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo',
+          'Projeção aos ' + Math.round(comoNumero(campoAlvo.value, 60)) + ' anos'),
+          botaoDeInfo('planejar.aposentadoria.folha', 'Projeção da aposentadoria', [
+            'Quanto você teria juntado na idade escolhida: o saldo de hoje da conta escolhida (Capital de partida) mais o aporte de todo mês, com juros compostos mês a mês pelo rendimento informado.',
+            'Total investido é o que sai do seu bolso. Total em juros é o que o dinheiro rendeu. Multiplicador é quantas vezes o total investido cresceu.',
+            'Taxa real e "Vale hoje" descontam a inflação: é quanto esse valor compraria em dinheiro de hoje.',
+            'Renda passiva é quanto daria para tirar por mês retirando, por ano, a % que você escolheu sobre o valor projetado.',
+            'É uma estimativa, não uma promessa. A conta muda na hora conforme você escreve; "Salvar" guarda os números.'])));
         painel.appendChild(no('div', 'valorao pequeno num ouro', emReais(a.bruto)));
 
         [
