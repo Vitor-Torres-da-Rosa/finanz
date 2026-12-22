@@ -48,6 +48,7 @@
   .linha .s { font-size: 12.5px; color: var(--fraco); margin-top: 2px; overflow-wrap: anywhere; }
   .linha .v { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .verde { color: var(--verde); } .ouro { color: var(--ouro); } .vermelho { color: var(--vermelho); }
+  .fraco { color: var(--fraco); } .linha.adiada .v { text-decoration: line-through; }
   .mes-pago { border-bottom: 1px solid rgba(198,158,78,.12); padding-bottom: 8px; margin-bottom: 4px; }
   .mes-pago:last-child { border-bottom: 0; }
   .acordos { margin: 10px 0 2px; font-size: 13px; color: #b9ad94; }
@@ -241,6 +242,16 @@
         q.appendChild(no('div', 's', 'Parcela ' + p.numero + ' de ' + p.total + (p.atrasada ? ' · em atraso' : '')));
         l.appendChild(q);
         l.appendChild(no('div', 'v ' + (p.atrasada ? 'vermelho' : 'ouro'), emReais(p.valor)));
+        cx.appendChild(l);
+      });
+      // Parcela adiada: não paga no mês dela; o valor foi para o fim.
+      (d.adiadas || []).forEach(function (p) {
+        var l = no('div', 'linha adiada');
+        var q = no('div', 'q');
+        q.appendChild(no('div', 't', dataBr(p.vencimento)));
+        q.appendChild(no('div', 's', 'Parcela ' + p.numero + ' de ' + p.total + ' · adiada, o valor foi para o fim'));
+        l.appendChild(q);
+        l.appendChild(no('div', 'v fraco', emReais(p.valor)));
         cx.appendChild(l);
       });
       pagina.appendChild(cx);

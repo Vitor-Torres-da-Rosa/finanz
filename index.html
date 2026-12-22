@@ -1181,6 +1181,9 @@
   .btn-whats svg { width: 20px; height: 20px; }
 
   .linha.atrasada .linha-titulo { color: var(--vermelho); }
+  /* Parcela adiada: não paga no mês dela, com o valor no fim do combinado. */
+  .linha.parcela-adiada .linha-valor { color: var(--suave); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .linha.parcela-adiada .linha-sub-2 { color: #94A3B8; }
   .aviso-atraso {
     display: flex;
     align-items: center;
@@ -6081,6 +6084,7 @@
           minimo: Math.max(inteiro(p.minimo), 0),
           jurosAtraso: Math.min(Math.max(Number(p.jurosAtraso) || 0, 0), 100),
           quitadaEm: soData(p.quitadaEm),
+          adiadaEm: soData(p.adiadaEm),
           pagamentoId: texto(p.pagamentoId),
           criadoEm: inteiro(p.criadoEm) || Date.now()
         };
@@ -8554,7 +8558,8 @@
           pagamento_id: ouNulo(p.pagamentoId), numero: p.numero, total: p.total,
           valor: p.valor, vencimento: p.vencimento,
           minimo: p.minimo || 0, juros_atraso: p.jurosAtraso || 0,
-          quitada_em: ouNulo(p.quitadaEm)
+          quitada_em: ouNulo(p.quitadaEm),
+          adiada_em: ouNulo(p.adiadaEm)
         });
       }),
       pagamentos: estado.pagamentos.map(function (p) {
@@ -8715,6 +8720,7 @@
     lancamentos: ['subcategoria', 'data_destino', 'par_transferencia', 'grupo'],
     servicos: ['despesas'],
     pagamentos: ['obs'],
+    parcelas: ['adiada_em'],
     contas: ['limite'],
     perfis: ['ofertas_rf']
   };
@@ -9129,6 +9135,8 @@
     (estado.servicos || []).forEach(function (x) { servLocal[x.id] = x; });
     var pagLocal = {};
     (estado.pagamentos || []).forEach(function (x) { pagLocal[x.id] = x; });
+    var parcLocal = {};
+    (estado.parcelas || []).forEach(function (x) { parcLocal[x.id] = x; });
 
     novo.lancamentos = (r.lancamentos || []).map(function (l) {
       return {
@@ -9194,6 +9202,7 @@
         valor: p.valor, vencimento: soData(p.vencimento),
         minimo: p.minimo || 0, jurosAtraso: Number(p.juros_atraso) || 0,
         quitadaEm: soData(p.quitada_em),
+        adiadaEm: soData('adiada_em' in p ? p.adiada_em : (parcLocal[p.id] || {}).adiadaEm),
         criadoEm: Date.parse(p.criado_em) || Date.now()
       };
     });
@@ -12767,6 +12776,8 @@
   // próximas. Fechada sem dinheiro próprio (coberta pela sobra de outro
   // pagamento), não cabe nada: senão o mesmo dinheiro contaria duas vezes.
   function cabeNaParcelaFechada(p) {
+    // Adiada: o que faltava nela já mora no fim do combinado.
+    if (p.adiadaEm) return 0;
     var pago = pagoNaParcela(p);
     return pago > 0 && pago < p.valor ? p.valor - pago : 0;
   }
@@ -22527,6 +22538,12 @@
       d.proximas = parcelasDoCliente(id).filter(function (p) { return !p.quitadaEm; }).map(function (p) {
         return { vencimento: p.vencimento, valor: p.valor, numero: p.numero, total: p.total, atrasada: p.vencimento < hoje };
       });
+      // As adiadas (22/12/2026): não pagas no mês delas, com o valor no
+      // fim do combinado. O cliente vê qual foi e quanto passou para o fim.
+      var adiadas = parcelasDoCliente(id).filter(function (p) { return p.adiadaEm; }).map(function (p) {
+        return { vencimento: p.vencimento, valor: Math.max(p.valor - pagoNaParcela(p), 0), numero: p.numero, total: p.total };
+      });
+      if (adiadas.length) d.adiadas = adiadas;
     }
     // A data em que cada acordo (registro com parcelas) foi feito; o nome
     // do registro só vai se "O que foi contratado" estiver ligado.
@@ -22674,6 +22691,7 @@
       titulo('PRÓXIMAS PARCELAS');
       if (!d.proximas.length) linha('Nenhuma parcela em aberto.', '', '');
       d.proximas.forEach(function (p) { linha(dataBr(p.vencimento), 'Parcela ' + p.numero + ' de ' + p.total + (p.atrasada ? ' · em atraso' : ''), emReais(p.valor)); });
+      (d.adiadas || []).forEach(function (p) { linha(dataBr(p.vencimento), 'Parcela ' + p.numero + ' de ' + p.total + ' · adiada, o valor foi para o fim', emReais(p.valor)); });
       y += 8;
     }
     if (d.registros) {
@@ -22722,7 +22740,7 @@
     abrirFolha('Para o cliente', function (folha) {
       folha.appendChild(no('p', 'ajuda', 'Escolha o que ' + cliente.nome + ' pode ver. Vale para o link e para o PDF.'));
       var cOp = cartao('liso cartao-link-cliente');
-      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 3, titulo: 'Link e PDF para o cliente', itens: [
+      var topo = topoDeCartao('O que aparece', null, null, null, { chave: 'clientes.link', versao: 4, titulo: 'Link e PDF para o cliente', itens: [
         'Uma área à parte, só de leitura, que o cliente abre pelo link, sem conta e sem senha. Ele vê só o que estiver ligado aqui; o resto do Finanz não aparece.',
         'O link se atualiza sozinho: lançou um pagamento, ele já aparece para o cliente (é preciso estar com a conta na nuvem).',
         'O que o cliente vê vai cifrado deste aparelho. A chave fica só no próprio link: o servidor guarda um texto que não consegue ler. Quem tiver o link consegue abrir, então mande só para o cliente.',
@@ -22730,6 +22748,7 @@
         'Os pagamentos recebidos são separados pelo mês de referência, o vencimento da parcela que pagaram: pago em setembro a parcela de agosto, ele entra em agosto. Vão do mais antigo (em cima) ao mais recente (embaixo), com o total de cada mês.',
         'Em "Mostrar detalhes" aparece o dia em que foi pago, a parcela e o vencimento dela. No PDF vai tudo aberto.',
         'Aparece também a data em que o acordo foi feito: a data do registro (por exemplo, o dia do investimento).',
+        'Parcela adiada aparece embaixo das próximas parcelas, com o mês dela e o valor que passou para o fim do combinado.',
         'O PDF usa as mesmas escolhas e não precisa de internet.'] });
       topo.style.padding = '16px 16px 0'; topo.style.marginBottom = '8px';
       cOp.appendChild(topo);
@@ -22993,6 +23012,7 @@
 
           var hojeP = hojeTexto();
           var linhaDeParcela = function (p) {
+            if (p.adiadaEm) return linhaDeParcelaAdiada(p);
             var paga = parcelaPaga(p);
             var vencida = !paga && p.vencimento < hojeP;
             var parcial = parcelaParcial(p);
@@ -23034,11 +23054,29 @@
             return linha;
           };
 
+          // Adiada (22/12/2026): não paga no mês dela, com o valor no fim do
+          // combinado. Fica cinza, sem atraso nem juros.
+          var linhaDeParcelaAdiada = function (p) {
+            var recebido = pagoNaParcela(p);
+            var foi = Math.max(p.valor - recebido, 0);
+            var linha = botao('linha parcela-adiada', null, function () { abrirParcelaAdiada(id, p.id); });
+            juntar(linha,
+              selo('#94A3B8', '↷'),
+              juntar(no('div', 'linha-texto'),
+                no('div', 'linha-titulo', 'Parcela ' + p.numero + ' de ' + p.total),
+                no('div', 'linha-sub', 'Vencimento ' + dataBr(p.vencimento)),
+                no('div', 'linha-sub linha-sub-2', 'Não paga · adiada para o fim' + (recebido > 0 ? ' · ' + emReais(recebido) + ' recebidos' : ''))),
+              juntar(no('div', 'linha-fim'), no('div', 'linha-valor num apagado', emReais(foi))));
+            return linha;
+          };
+
           var notaDoGrupo = function (g) {
             var faltaGrupo = g.parcelas.reduce(function (t, p) { return t + faltaNaParcela(p); }, 0);
-            var pagasGrupo = g.parcelas.filter(parcelaPaga).length;
+            var pagasGrupo = g.parcelas.filter(function (p) { return parcelaPaga(p) && !p.adiadaEm; }).length;
+            var adiadasGrupo = g.parcelas.filter(function (p) { return p.adiadaEm; }).length;
             return no('div', 'linha-nota grupo-parcelas',
               g.nome + ' · ' + pagasGrupo + ' de ' + g.parcelas.length + ' paga(s)' +
+              (adiadasGrupo ? ' · ' + adiadasGrupo + (adiadasGrupo === 1 ? ' adiada' : ' adiadas') : '') +
               (faltaGrupo > 0 ? ' · falta ' + emReais(faltaGrupo)
                               : ' · quitado' + (g.quitadoEm ? ' em ' + dataBr(g.quitadoEm) : '')));
           };
@@ -25791,6 +25829,14 @@
       // ficava longe da data que o explica.
       var ficha = cartao();
       forma.appendChild(ficha);
+      // O "i" da parcela (22/12/2026): o que cada botão daqui faz.
+      var topoParcela = topoDeCartao('Esta parcela', null, null, null, { chave: 'clientes.parcela', titulo: 'Parcela em aberto', itens: [
+        'Mude o valor, o vencimento, os juros ao mês ou a que registro ela se refere e toque em "Salvar alterações". Mudando a data ou o valor, o app pergunta se vale também para as próximas.',
+        '"Registrar pagamento" lança o dinheiro que entrou nesta parcela. Pagou menos? Ela fica aberta somando os próximos pagamentos, ou fecha e o resto vai para o fim do combinado.',
+        'Juros ao mês contam por dia depois do vencimento, até a parcela ser paga.',
+        '"Cliente não pagou": cobrar juros ou multa; adiar a parcela (ela fica como não paga no mês dela e o valor vai para uma parcela nova no fim do combinado, sem atraso e sem juros); mandar a cobrança no WhatsApp; ou dar como perdida (o valor sai do que ele deve).'] });
+      topoParcela.style.padding = '16px 16px 0'; topoParcela.style.marginBottom = '4px';
+      ficha.appendChild(topoParcela);
       ficha.appendChild(linhaDeCartao('Vence em', campoData));
       ficha.appendChild(linhaDeCartao('Juros ao mês', campoJuros));
       ficha.appendChild(linhaDeCartao('Referente a', campoServico));
@@ -25929,6 +25975,9 @@
     abrirEscolha({ titulo: 'Cliente não pagou', semMarca: true, opcoes: [
       { valor: 'juros', rotulo: 'Cobrar juros ou multa',
         detalhe: 'Em % ou valor fixo, agora nesta parcela ou na próxima.' },
+      // Pedido de 22/12/2026: dar mais prazo, sem cobrar nada a mais.
+      { valor: 'adiar', rotulo: 'Adiar a parcela',
+        detalhe: 'Fica como não paga neste mês e o valor vai para uma parcela nova no fim do combinado.' },
       { valor: 'mensagem', rotulo: 'Mandar a cobrança no WhatsApp',
         detalhe: 'Sem juros: a mensagem lembra o que está em aberto.' },
       { valor: 'perdida', rotulo: 'Não vai pagar',
@@ -25939,9 +25988,165 @@
       if (v === 'mensagem') { if (cliente) abrirWhatsapp(cliente, mensagemDeCobranca(cliente)); return; }
       voltarNavegacao();
       setTimeout(function () {
-        if (v === 'juros') abrirCobrarJuros(clienteId, parcela.id);
+        if (v === 'adiar') adiarParcela(clienteId, parcela.id);
+        else if (v === 'juros') abrirCobrarJuros(clienteId, parcela.id);
         else darParcelaComoPerdida(clienteId, parcela.id);
       }, 250);
+    });
+  }
+
+  // Adiar a parcela (pedido de 22/12/2026): o cliente pediu mais prazo.
+  // A parcela fica como NÃO PAGA no mês dela (é a referência) e o que
+  // faltava nela vira uma parcela nova no fim do combinado, um mês depois
+  // da última: o prazo cresce e o total não muda. Ela sai do atraso e
+  // para de contar juros, porque o valor dela agora mora no fim.
+  //
+  // Por dentro: `adiadaEm` diz quando foi adiada, e `quitadaEm` fecha a
+  // parcela, para a conta do combinado (e um aparelho com o app antigo)
+  // tratar o valor dela como já remanejado, igual a uma parcela fechada
+  // com menos.
+  function adiarParcela(clienteId, parcelaId) {
+    var parcela = achar(estado.parcelas, parcelaId);
+    var cliente = achar(estado.clientes, clienteId);
+    if (!parcela || !cliente || parcelaPaga(parcela)) return;
+    var pago = pagoNaParcela(parcela);
+    var vai = Math.max(parcela.valor - pago, 0);
+    var juros = jurosDaParcela(parcela);
+    var totalAntes = planoDaParcela(parcela).length;
+    var hoje = hojeTexto();
+
+    function aplicar() {
+      var ultimo = planoDaParcela(parcela).reduce(function (m, p) { return p.vencimento > m ? p.vencimento : m; }, parcela.vencimento);
+      parcela.quitadaEm = hoje;
+      parcela.adiadaEm = hoje;
+      parcela.minimo = 0;
+      if (vai > 0) {
+        estado.parcelas.push({
+          id: novoId(), clienteId: clienteId, servicoId: parcela.servicoId || '',
+          numero: 0, total: 0, valor: vai, vencimento: somaMeses(ultimo, 1),
+          minimo: 0, jurosAtraso: parcela.jurosAtraso || 0,
+          quitadaEm: '', pagamentoId: '', adiadaEm: '', criadoEm: Date.now()
+        });
+      }
+      // O combinado já bate (o que saiu desta entrou no fim); aqui só a
+      // ponta é arrumada, para continuar "cheias e só a última quebrada".
+      acertarParcelas(clienteId, null, null, parcela.servicoId);
+      renumerarCliente(clienteId);
+    }
+
+    // Como o plano vai ficar, com a mesma conta de verdade, para dizer
+    // antes de confirmar.
+    var depois = simularNoEstado(function () { aplicar(); return planoDaParcela(parcela); });
+    var ultimaDepois = depois.length ? depois[depois.length - 1] : null;
+    var texto = 'Ela fica como não paga em ' + MESES[partes(parcela.vencimento).mes] + ' de ' + partes(parcela.vencimento).ano +
+      ', sem atraso e sem juros. ' +
+      (vai > 0 ? 'Os ' + emReais(vai) + ' que faltavam nela vão para o fim do combinado' +
+        (ultimaDepois ? ', que passa a terminar em ' + dataBr(ultimaDepois.vencimento) : '') + '. ' : '') +
+      (depois.length > totalAntes ? 'O plano passa de ' + totalAntes + ' para ' + depois.length + ' parcelas.'
+        : 'O plano continua com ' + depois.length + ' parcelas: o valor coube na última.') +
+      (juros > 0 ? ' Os ' + emReais(juros) + ' de juros de atraso deixam de contar; para cobrar, use antes "Cobrar juros ou multa".' : '');
+    perguntar({
+      titulo: 'Adiar a parcela ' + parcela.numero + ' de ' + parcela.total + '?',
+      texto: texto,
+      ok: 'Adiar',
+      copiaAntes: 'antes de adiar a parcela ' + parcela.numero + ' de ' + parcela.total + ' de ' + cliente.nome
+    }, function () {
+      aplicar();
+      comMotivo('você adiou a parcela de ' + dataBr(parcela.vencimento) + ' de ' + cliente.nome);
+      salvar();
+      if (typeof montarFichaCliente === 'function') montarFichaCliente(clienteId);
+      var total = planoDaParcela(parcela).length;
+      avisar('Parcela adiada.' + (total > totalAntes ? ' O plano agora tem ' + total + ' parcelas.' : ''));
+    });
+  }
+
+  // Faz `mexer` no estado, guarda o que ele devolver (copiado) e desfaz
+  // tudo. As parcelas voltam a ser os mesmos objetos, com os campos de
+  // antes; as que nasceram somem e as apagadas voltam.
+  function simularNoEstado(mexer) {
+    var guardadas = estado.parcelas.map(function (p) { return [p, Object.assign({}, p)]; });
+    var tinhaExcluidos = Array.isArray(estado.excluidos);
+    var quantosExcluidos = tinhaExcluidos ? estado.excluidos.length : 0;
+    var copia = [];
+    try {
+      copia = (mexer() || []).map(function (p) { return Object.assign({}, p); });
+    } finally {
+      estado.parcelas = guardadas.map(function (x) {
+        Object.keys(x[0]).forEach(function (k) { delete x[0][k]; });
+        return Object.assign(x[0], x[1]);
+      });
+      if (tinhaExcluidos) estado.excluidos.length = quantosExcluidos;
+      else delete estado.excluidos;
+    }
+    return copia;
+  }
+
+  // Desfazer o adiamento: a parcela volta a ficar em aberto no mês dela,
+  // com o valor de antes, e o fim do combinado devolve esse valor.
+  function desfazerAdiamento(clienteId, parcelaId) {
+    var parcela = achar(estado.parcelas, parcelaId);
+    var cliente = achar(estado.clientes, clienteId);
+    if (!parcela || !cliente || !parcela.adiadaEm) return;
+    var volta = Math.max(parcela.valor - pagoNaParcela(parcela), 0);
+    perguntar({
+      titulo: 'Desfazer o adiamento?',
+      texto: 'A parcela ' + parcela.numero + ' de ' + parcela.total + ' volta a ficar em aberto, vencendo em ' + dataBr(parcela.vencimento) +
+        (parcela.vencimento < hojeTexto() ? ' (já vencida, com atraso e juros desde essa data)' : '') +
+        ', e os ' + emReais(volta) + ' saem do fim do combinado.',
+      ok: 'Desfazer'
+    }, function () {
+      var resta = volta;
+      var abertas = planoDaParcela(parcela).filter(function (p) { return p.id !== parcela.id && !parcelaPaga(p); });
+      var fora = {};
+      for (var i = abertas.length - 1; i >= 0 && resta > 0; i--) {
+        var p = abertas[i];
+        var livre = Math.max(p.valor - pagoNaParcela(p), 0);
+        var tira = Math.min(livre, resta);
+        if (tira <= 0) continue;
+        resta -= tira;
+        if (p.valor - tira <= 0) { fora[p.id] = true; marcarExcluido('parcelas', p.id); }
+        else p.valor -= tira;
+      }
+      estado.parcelas = estado.parcelas.filter(function (p) { return !fora[p.id]; });
+      parcela.adiadaEm = '';
+      parcela.quitadaEm = '';
+      acertarParcelas(clienteId, null, parcela.id);
+      comMotivo('você desfez o adiamento de uma parcela de ' + cliente.nome);
+      salvar();
+      voltarNavegacao();
+      avisar('Adiamento desfeito.');
+    });
+  }
+
+  // A parcela adiada, tocada na lista: o que aconteceu com ela e o botão
+  // de desfazer.
+  function abrirParcelaAdiada(clienteId, parcelaId) {
+    var parcela = achar(estado.parcelas, parcelaId);
+    if (!parcela) return;
+    empilhar({ tipo: 'aba', voltar: function () { montarFichaCliente(clienteId); } });
+    abrirFolha('Parcela ' + parcela.numero + ' de ' + parcela.total, function (folha) {
+      var recebido = pagoNaParcela(parcela);
+      var c = cartao('cartao-adiada');
+      var topoAdiada = topoDeCartao('Adiada', null, null, null, { chave: 'clientes.parcelaAdiada', titulo: 'Parcela adiada', itens: [
+        'O cliente pediu mais prazo. Ela fica como não paga no mês dela, que continua sendo a referência.',
+        'O que faltava nela foi para uma parcela nova no fim do combinado: o prazo cresceu e o total não mudou.',
+        'Ela não conta como atraso nem soma juros. No link do cliente aparece como adiada, embaixo das próximas parcelas.',
+        '"Desfazer o adiamento" volta a parcela para o mês dela e tira o valor do fim do combinado.'] });
+      topoAdiada.style.padding = '16px 16px 0'; topoAdiada.style.marginBottom = '8px';
+      c.appendChild(topoAdiada);
+      c.appendChild(linhaDeCartaoFixa('Vencimento', dataBr(parcela.vencimento)));
+      c.appendChild(linhaDeCartaoFixa('Valor da parcela', emReais(parcela.valor)));
+      if (recebido > 0) c.appendChild(linhaDeCartaoFixa('Recebido nela', emReais(recebido)));
+      c.appendChild(linhaDeCartaoFixa('Foi para o fim', emReais(Math.max(parcela.valor - recebido, 0))));
+      c.appendChild(linhaDeCartaoFixa('Adiada em', dataBr(parcela.adiadaEm)));
+      folha.appendChild(c);
+      var lp = recebido > 0 ? linhasDePagamentosDaParcela(clienteId, parcela, function () { abrirParcelaAdiada(clienteId, parcelaId); }) : null;
+      if (lp) folha.appendChild(lp);
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-fantasma btn-desfazer-adiamento', 'Desfazer o adiamento', function () {
+        desfazerAdiamento(clienteId, parcelaId);
+      }));
+      folha.appendChild(acoes);
     });
   }
 
@@ -26479,7 +26684,7 @@
           var servicoAntes = existente.servicoId || (antiga ? antiga.servicoId : '');
           var nova = campoParcela ? achar(estado.parcelas, campoParcela.value) : antiga;
 
-          if (antiga && (!nova || nova.id !== antiga.id)) antiga.quitadaEm = '';
+          if (antiga && (!nova || nova.id !== antiga.id) && !antiga.adiadaEm) antiga.quitadaEm = '';
           existente.parcelaId = nova ? nova.id : '';
           gravarVencimento(nova);
           if (nova) nova.quitadaEm = campoData.value;
@@ -26653,7 +26858,7 @@
             estado.pagamentos = estado.pagamentos.filter(function (p) { return p.id !== existente.id; });
             estado.parcelas.forEach(function (p) {
               if (p.pagamentoId === existente.id) p.pagamentoId = '';
-              if (p.id === existente.parcelaId) p.quitadaEm = '';
+              if (p.id === existente.parcelaId && !p.adiadaEm) p.quitadaEm = '';
             });
             var reaberta = existente.parcelaId ? achar(estado.parcelas, existente.parcelaId) : null;
             acertarParcelas(clienteId, null, null,
