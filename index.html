@@ -20256,6 +20256,12 @@
     var fAtual = faixaDoMesAtivo();
     var ant = mesAnteriorAo(mesAtivo.ano, mesAtivo.mes);
     var fAnt = faixaDoMes(ant.ano, ant.mes);
+    // O "i" das entregas (revisão de 22/12/2026).
+    corpo.appendChild(juntar(no('div', 'secao-rotulo secao-com-i'), no('span', null, 'Entregas por vendedor'),
+      botaoDeInfo('doces.entregas', 'Entregas', [
+        'Um cartão por vendedor: quantas entregas e unidades você deixou com ele no mês passado e neste mês.',
+        '"Com ele agora" são as unidades que ainda estão com o vendedor. Custo da mercadoria é quanto elas custaram para você; Estimativa de venda é quanto rendem vendidas pelo preço dele.',
+        'Toque no vendedor para registrar uma entrega nova ou ver as anteriores. "+ Adicionar vendedor" cadastra outro.'])));
     if (ordem.length) lista = no('div', 'cartoes-vendedores');
     ordem.forEach(function (vid) {
       var dele = porVendedor[vid];
@@ -20487,6 +20493,13 @@
     var pendentes = cartaoDeAjustesPendentes();
     if (pendentes) corpo.appendChild(pendentes);
     var lista = cartao('liso');
+    // O "i" dos produtos (revisão de 22/12/2026).
+    var tProd = topoDeCartao('Seus doces', null, null, null, { chave: 'doces.produtos', titulo: 'Produtos', itens: [
+      'Cada doce com o custo (quanto uma unidade custa para você) e o repasse (o que o vendedor te passa por unidade vendida).',
+      'O valor verde ao lado é o seu lucro por unidade: o repasse menos o custo. O preço de venda o vendedor escolhe na prestação de contas, e o que passar do repasse é o lucro dele.',
+      'Estoque é quanto daquele doce está com você agora. Toque no doce para mudar os valores ou deixá-lo inativo.'] });
+    tProd.style.padding = '16px 16px 0'; tProd.style.marginBottom = '8px';
+    lista.appendChild(tProd);
     if (!estado.doceProdutos.length) lista.appendChild(estadoVazio('Nenhum produto ainda', 'Cadastre cada doce com o valor de repasse e o preço de venda.'));
     estado.doceProdutos.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome); }).forEach(function (p) {
       var est = meuEstoqueDoce(p.id);

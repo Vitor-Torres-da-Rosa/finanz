@@ -54,7 +54,7 @@ await page.click('#folha .btn-ouro:has-text("Salvar")'); await page.waitForTimeo
 
 await page.click('#folha .abas-casa button:has-text("Mercado")'); await page.waitForTimeout(700);
 const fm = limpo(await folha().textContent());
-conferir('1. Contas de casa tem a aba Mercado, com a foto da nota', /Mercado em novembro\s*R\$ 0,00/.test(fm) &&
+conferir('1. Contas de casa tem a aba Mercado, com a foto da nota', /Mercado em novembro\s*i?\s*R\$ 0,00/.test(fm) &&
   await folha().locator('button:has-text("Tirar foto da nota")').count() === 1 && await folha().locator('button:has-text("Foto da galeria")').count() === 1, fm.slice(0, 200));
 // 16/11/2026: a câmera abre direto; a galeria deixa escolher uma foto já tirada.
 const [cam] = await Promise.all([page.waitForEvent('filechooser'), page.click('#folha button:has-text("Tirar foto da nota")')]);
@@ -101,7 +101,7 @@ conferir('6. corrigindo, a conta acompanha e avisa a diferença para a nota',
 await page.click('#folha .btn-ouro:has-text("Salvar compra")'); await page.waitForTimeout(1000);
 
 const f2 = limpo(await folha().textContent());
-conferir('7. a compra entra no Mercado do mês com a sua parte', /Mercado em novembro\s*R\$ 88,74/.test(f2) && /Sua parte: R\$ 44,38/.test(f2) &&
+conferir('7. a compra entra no Mercado do mês com a sua parte', /Mercado em novembro\s*i?\s*R\$ 88,74/.test(f2) && /Sua parte: R\$ 44,38/.test(f2) &&
   /Supermercado Bom Preco Ltda\s*09\/11\/2026 · 6 item\(ns\) · por Vitor\s*R\$ 88,74\s*sua parte R\$ 44,38/.test(f2), f2.slice(0, 400));
 await page.screenshot({ path: dir + '/z71-mercado.png' });
 
@@ -122,7 +122,7 @@ await page.click('#folha button:has-text("+ Sem foto")'); await page.waitForTime
 await folha().getByLabel('Item 1', { exact: true }).fill('Pão');
 await dinheiro(folha().getByLabel('Valor do item 1'), '1200');
 await page.click('#folha .btn-ouro:has-text("Salvar compra")'); await page.waitForTimeout(900);
-conferir('11. compra sem foto, lançada à mão', /Mercado em novembro\s*R\$ 100,74/.test(limpo(await folha().textContent())));
+conferir('11. compra sem foto, lançada à mão', /Mercado em novembro\s*i?\s*R\$ 100,74/.test(limpo(await folha().textContent())));
 
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
 await browser.close();

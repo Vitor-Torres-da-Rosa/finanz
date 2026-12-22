@@ -58,8 +58,12 @@ const form = limpo(await page.textContent('#folha').catch(() => ''));
 conferir('4. abre a despesa com a diferença, para completar', /Nova despesa/.test(form) && (await page.$$eval('#folha input', ns => ns.map(n => n.value).join('|'))).includes('300,00'), form.slice(0, 80));
 await page.screenshot({ path: dir + '/z118-despesa-do-ajuste.png' });
 await page.click('#folha .btn-ouro:has-text("Salvar")'); await page.waitForTimeout(1500);
+// Desde a revisão de 22/12/2026, salvar volta para a conta corrigida.
+const voltouPara = limpo(await page.textContent('#folhaTitulo').catch(() => ''));
+const saldoVolta = limpo(await page.textContent('#folha .saldo-editavel').catch(() => ''));
+for (let i = 0; i < 4 && await page.locator('#folha.aberta').count(); i++) { await page.goBack(); await page.waitForTimeout(600); }
 await page.click('#navegacao button:has-text("Início")'); await page.waitForTimeout(1000);
-conferir('5. salvando a despesa, a carteira fica com R$ 2.400,00', (await saldoDe('Carteira')) === 'R$ 2.400,00', await saldoDe('Carteira'));
+conferir('5. salvando a despesa, volta para a carteira, que fica com R$ 2.400,00', voltouPara === 'Carteira' && /R\$ 2\.400,00/.test(saldoVolta) && (await saldoDe('Carteira')) === 'R$ 2.400,00', voltouPara + ' · ' + saldoVolta + ' · ' + (await saldoDe('Carteira')));
 
 // No Inter: corrige para R$ 250,00 (a mais) e desiste da receita.
 await contas.locator('.linha-alvo', { hasText: 'Banco Inter' }).click(); await page.waitForTimeout(1200);

@@ -88,7 +88,7 @@ conferir('5. outra conta, meio a meio', /Você R\$ 50,00 · Ana R\$ 50,00 · par
 await page.click('#folha .btn-ouro:has-text("Salvar conta")'); await page.waitForTimeout(900);
 
 const f2 = limpo(await folha().textContent());
-conferir('6. o total e a sua parte', /Total das contas por mês\s*R\$ 2\.100,00/.test(f2) && /Sua parte: R\$ 1\.250,00/.test(f2), f2.slice(0, 200));
+conferir('6. o total e a sua parte', /Total das contas por mês\s*i?\s*R\$ 2\.100,00/.test(f2) && /Sua parte: R\$ 1\.250,00/.test(f2), f2.slice(0, 200));
 conferir('7. quanto cada pessoa paga por mês', /Você.*R\$ 1\.250,00\s*por mês/.test(f2) && /Ana\s*40,0% padrão nas contas\s*R\$ 850,00\s*por mês/.test(f2), f2.slice(0, 500));
 conferir('8. cada conta com a divisão e a sua parte',
   /Aluguel\s*Você 60,0% · Ana 40,0% · vence dia 10 · por Vitor\s*R\$ 2\.000,00\s*sua parte R\$ 1\.200,00/.test(f2) &&

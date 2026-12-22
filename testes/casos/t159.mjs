@@ -120,7 +120,7 @@ const hub = limpo(await page.textContent('#telaInicio [data-modulo="doces"]'));
 conferir('9. no Início, a Venda de Doces mostra o meu lucro no mês: 50% de R$ 72,00', /Meu lucro no mês\s*R\$ 36,00/.test(hub), hub);
 await page.click('#telaInicio [data-modulo="doces"]'); await page.waitForTimeout(900);
 t = await tela();
-conferir('10. os membros com a parte de cada um', /Membros da empresa\s*Ver a divisão ›\s*V?Vitor \(você\)\s*Sócio\(a\) · produção e compras\s*R\$ 36,00\s*50,0%\s*V?Vitória\s*Sócio\(a\) · vendas · convite enviado\s*R\$ 36,00\s*50,0%/.test(t), (t.match(/Membros da empresa.{0,200}/) || [''])[0]);
+conferir('10. os membros com a parte de cada um', /Membros da empresa\s*i?\s*Ver a divisão ›\s*V?Vitor \(você\)\s*Sócio\(a\) · produção e compras\s*R\$ 36,00\s*50,0%\s*V?Vitória\s*Sócio\(a\) · vendas · convite enviado\s*R\$ 36,00\s*50,0%/.test(t), (t.match(/Membros da empresa.{0,200}/) || [''])[0]);
 await page.screenshot({ path: dir + '/z73-resumo-doces.png', fullPage: true });
 await page.click('#telaInicio .cartao-topo:has-text("Membros da empresa") button:has-text("Ver a divisão")'); await page.waitForTimeout(900);
 f = limpo(await folha().textContent());

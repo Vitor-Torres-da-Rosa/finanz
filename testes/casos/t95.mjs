@@ -81,7 +81,7 @@ const soDespesas = await resumo();
 console.log('só despesas:', soDespesas);
 conferir('5. filtrando despesas, as entradas zeram e o saldo fica negativo',
   /EntradasR\$ 0,00/.test(soDespesas) && /SaídasR\$ 1\.000,00/.test(soDespesas) &&
-  /Saldo do período-?R\$ 1\.000,00/.test(soDespesas), soDespesas);
+  /Saldo do períodoi?-?R\$ 1\.000,00/.test(soDespesas), soDespesas);
 conferir('5b. o saldo de "só despesas" é o total gasto, e conta 3 lançamentos',
   /Lançamentos3|Lançamentos 3/.test(soDespesas), soDespesas.slice(-90));
 

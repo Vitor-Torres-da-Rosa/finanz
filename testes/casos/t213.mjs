@@ -124,7 +124,7 @@ conferir('10. entre os botões e o cartão de baixo há espaço', gap >= 14, Str
 await aba('Resumo');
 t = await tela();
 conferir('15. com a despesa do pneu lançada hoje, o topo do Resumo é o "Hoje", com a data',
-  /Hoje · 30 nov\s*Corridas\s*0/.test(t) && /Gastos\s*R\$ 150,00/.test(t), t.slice(0, 300));
+  /Hoje · 30 nov\s*i?\s*Corridas\s*0/.test(t) && /Gastos\s*R\$ 150,00/.test(t), t.slice(0, 300));
 conferir('16. dia só com gasto diz isso, em vez de "0 corrida(s) · 0,0 km R$ 0,00"',
   /quinta, 12\/11\/2026\s*sem corridas · só gastos\s*− R\$ 330,00/.test(t) && !/0 corrida\(s\) · 0,0 km/.test(t), (t.match(/quinta, 12\/11.{0,60}/) || [''])[0]);
 
