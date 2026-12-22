@@ -71,7 +71,7 @@ await fecharFolhas();
 await page.click('#telaInicio .abas-modulo button:has-text("Resumo")'); await page.waitForTimeout(900);
 const r = await tela();
 conferir('2. em cima: faturamento, despesas e lucro',
-  /Faturamento de novembro\s*R\$ 1\.200,00/.test(r) && /Despesas\s*R\$ 50,00/.test(r) && /Lucro\s*R\$ 1\.150,00/.test(r), r.slice(0, 260));
+  /Faturamento de novembro\s*i?\s*R\$ 1\.200,00/.test(r) && /Despesas\s*R\$ 50,00/.test(r) && /Lucro\s*R\$ 1\.150,00/.test(r), r.slice(0, 260));
 const linhasS = await page.$$eval('#telaInicio .sanfona-topo', ns => ns.map(n => n.textContent.replace(/ /g, ' ').replace(/\s+/g, ' ').trim()));
 conferir('3. embaixo, as linhas no mesmo padrão: Serviços, Vendas, Recebido, A receber e o gráfico',
   linhasS.length === 5 && /Serviços\s*1 serviço\(s\)\s*R\$ 200,00/.test(linhasS[0]) && /Vendas\s*1 venda\(s\)\s*R\$ 1\.000,00/.test(linhasS[1]) &&

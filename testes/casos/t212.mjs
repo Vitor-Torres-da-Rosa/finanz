@@ -71,7 +71,7 @@ conferir('1b. mostra o Uber do mês inteiro e diz quais dias ficaram fora da con
   (t.match(/No Uber no mês.{0,60}/) || [''])[0] + ' | ' + (t.match(/km do Uber \(.{0,160}/) || [''])[0]);
 
 conferir('1c. sem nada lançado hoje, o topo do Resumo mostra o mês, e o cartão vazio de hoje some',
-  /Resumo em novembro · nada lançado hoje \(30 nov\)\s*Corridas\s*29\s*Distância\s*261,5 km\s*Faturamento\s*R\$ 427,30/.test(t) && !/Registros de hoje/.test(t),
+  /Resumo em novembro · nada lançado hoje \(30 nov\)\s*i?\s*Corridas\s*29\s*Distância\s*261,5 km\s*Faturamento\s*R\$ 427,30/.test(t) && !/Registros de hoje/.test(t),
   (t.match(/Resumo em.{0,140}/) || [t.slice(0, 200)])[0]);
 
 // ---- o gráfico do histórico com despesas ----

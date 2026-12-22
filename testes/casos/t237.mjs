@@ -132,7 +132,10 @@ await page.click('#telaInicio [data-modulo="doces"]'); await page.waitForTimeout
 await info('Doces · Resumo', 'doces.resumo', 'Doces: o mês', /Lucro da operação/);
 await page.click('#telaInicio .abas-modulo button:has-text("Prestação")'); await page.waitForTimeout(700);
 await info('Doces · Prestação', 'doces.prestacao', 'Prestação de contas', /estimativa do acerto/);
+await page.click('#telaInicio .abas-modulo button:has-text("Entregas")'); await page.waitForTimeout(700);
+await info('Doces · Entregas', 'doces.entregas', 'Entregas', /Estimativa de venda/);
 await page.click('#telaInicio .abas-modulo button:has-text("Produtos")'); await page.waitForTimeout(700);
+await info('Doces · Produtos', 'doces.produtos', 'Produtos', /seu lucro por unidade/);
 await page.click('#telaInicio .sub-produtos button:has-text("Fornecedor")'); await page.waitForTimeout(700);
 await info('Doces · Fornecedor', 'doces.fornecedor', 'Fornecedor', /Seu estoque/);
 await page.goBack(); await page.waitForTimeout(900);
