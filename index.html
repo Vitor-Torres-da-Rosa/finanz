@@ -1068,6 +1068,10 @@
   .paginas-conta { flex: 1 1 auto; text-align: center; font-size: 12px; color: var(--suave);
     font-variant-numeric: tabular-nums; }
   .atalhos-extrato { display: flex; gap: 8px; margin: 10px 0 2px; }
+  .acoes-conta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 16px 16px; }
+  .acoes-conta .btn { padding: 12px 4px; font-size: 14px; border-radius: 12px; white-space: nowrap; }
+  .acoes-conta .btn-receita-conta { color: var(--verde); }
+  .acoes-conta .btn-despesa-conta { color: var(--vermelho); }
   .btn-mini { flex: 1 1 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px;
     font-weight: 600; border: 1px solid var(--borda); background: rgba(255,255,255,.03);
     color: var(--texto); }
@@ -2773,6 +2777,8 @@
   .tirar-parte { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--borda);
     background: transparent; color: var(--suave); font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
   .btn-parcial { width: 100%; margin: 12px 0 8px; }
+  .botoes-fatura { margin: 12px 0 8px; gap: 10px; }
+  .botoes-fatura .btn { margin: 0; padding: 13px 6px; font-size: 14.5px; }
   .resumo-parcial { margin-top: 6px; }
   .formas-parcial .forma-parcial { margin-top: 12px; }
   .forma-cabeca { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 28px; }
@@ -14663,7 +14669,9 @@
     return mudou;
   }
 
-  function novoGastoNoCartao(id) {
+  // `tipo` 'entrada' é o estorno ou crédito (22/12/2026): entra na fatura
+  // como crédito e abate o que falta pagar dela.
+  function novoGastoNoCartao(id, tipo) {
     var cart = achar(estado.contas, id);
     if (!cart) return;
     // Compra nova só cai em fatura que ainda não fechou: a da tela, se
@@ -14672,11 +14680,18 @@
     var f = faturaSeguinte(cart, chave, 0);
     if (f.ate < hojeTexto()) { chave = faturaAberta(id).chave; f = faturaSeguinte(cart, chave, 0); }
     var hoje = hojeTexto();
-    var rasc = novoRascunho('saida', id, 'cartao');
+    var rasc = novoRascunho(tipo === 'entrada' ? 'entrada' : 'saida', id, 'cartao');
+    // O estorno já começa em Reembolsos, quando a categoria existe.
+    if (tipo === 'entrada' && categoriasDe('entrada').indexOf('Reembolsos') >= 0) rasc.categoria = 'Reembolsos';
     // A data da compra cai dentro da fatura escolhida: hoje, se der.
     rasc.data = hoje < f.de ? f.de : hoje > f.ate ? f.ate : hoje;
-    // Voltando, a tela do cartão abre na fatura onde a compra entrou.
-    rasc.depois = function () { mesDaFaturaNaTela[id] = chave; if (topoEh('aba')) voltarNavegacao(); };
+    // Voltando, a tela do cartão abre na fatura onde a compra entrou (a das
+    // setas do formulário, se a pessoa trocou).
+    rasc.depois = function (salvo) {
+      var cartS = achar(estado.contas, id);
+      mesDaFaturaNaTela[id] = salvo && cartS && salvo.contaId === id ? faturaDoLancamento(cartS, salvo).chave : chave;
+      if (topoEh('aba')) voltarNavegacao();
+    };
     porCima(function () { abrirTelaCartao(id); }, function () { abrirFolhaLancamento(null, rasc); });
   }
 
@@ -14938,6 +14953,11 @@
       var gastoManual = botao('btn btn-ouro', '+ Gasto no cartão', function () { novoGastoNoCartao(id); });
       gastoManual.style.marginTop = '10px';
       topo.appendChild(gastoManual);
+      // Estorno ou crédito à mão (revisão de 22/12/2026): a loja devolveu,
+      // o banco creditou. Entra como crédito na fatura.
+      var creditoManual = botao('btn btn-fantasma btn-credito-cartao', '+ Estorno ou crédito', function () { novoGastoNoCartao(id, 'entrada'); });
+      creditoManual.style.marginTop = '10px';
+      topo.appendChild(creditoManual);
       folha.appendChild(topo);
 
       var todas = faturasDoCartao(id);
@@ -15032,7 +15052,7 @@
       : aberta && chaves.indexOf(aberta.chave) >= 0 ? aberta.chave : chaves[chaves.length - 1];
 
     var c = cartao('liso cartao-faturas-mes');
-    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 7, itens: [
+    var topo = topoDeCartao('Faturas', null, null, null, { chave: 'cartao.faturas', versao: 8, itens: [
       'Cada mês de fatura numa aba. Arraste para o lado, ou toque no mês lá em cima, para ver outra.',
       'A fatura tem o nome do mês em que vence: a que vence em 07/09 é a de setembro, mesmo que as compras sejam de julho ou agosto.',
       'As compras que vêm da fatura do banco (importada ou pelo "Lançar" das parcelas) ficam no dia do vencimento, no mês em que a fatura é paga. Compra lançada à mão fica na data dela.',
@@ -15040,10 +15060,12 @@
       'O elo (🔗) do lado do mês, e a etiqueta "Vinculada ao extrato" do lado da situação, querem dizer que o pagamento da fatura apareceu numa conta sua, no mesmo valor, no mês da fatura. Aí as compras contam nos gastos do mês do pagamento, no lugar dele, mesmo as que têm data do mês anterior.',
       '"Paga fora do mês": o pagamento existe, mas é de outro mês, então não vincula; nos gastos entra o pagamento, não as compras. "Só a fatura": nenhum pagamento no extrato liga com ela ainda, e as compras não contam nos gastos.',
       'Paga é a que tem um pagamento do mesmo valor numa conta sua. Enquanto não está paga, ela ocupa o limite.',
+      'Pagou a fatura e o pagamento não veio no extrato? Toque em "Pagar fatura", embaixo do valor: o valor inteiro já vem preenchido, é só dizer de qual conta saiu.',
       'Pagou em partes (um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa)? Toque em "Pagamento parcial" embaixo do valor. Cada parte aparece numa linha, com o × para desfazer; a etiqueta vira "Paga em parte" e o "Valor a pagar" fica só com o que falta. Fechou o valor, a fatura fica paga.',
       'Embaixo dos lançamentos de cada mês aparecem as parcelas que deviam cair naquela fatura e ainda não estão lançadas (a 8/9 de uma compra que estava na 7/9 no mês anterior). Toque em "Lançar" e escolha: só a desta fatura, ou esta e as próximas.',
       'Em "Lançamentos desta fatura", toque numa compra para trocar a categoria, o valor ou a data.',
-      'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).'] });
+      'Para lançar uma compra à mão, toque em "+ Gasto no cartão", lá em cima: ela já entra neste cartão e na fatura que está na tela (dá para trocar com as setas).',
+      'A loja devolveu ou o banco creditou algum valor? Toque em "+ Estorno ou crédito": ele entra como crédito na fatura escolhida e abate o que falta pagar dela.'] });
     topo.style.padding = '16px 16px 0';
     c.appendChild(topo);
     var faixa = no('div', 'meses-fatura');
@@ -15179,7 +15201,16 @@
       var bParcial = botao('btn btn-fantasma btn-parcial', f.temParcial ? '+ Outro pagamento' : 'Pagamento parcial', function () {
         porCima(function () { abrirTelaCartao(id); }, function () { abrirPagamentoParcial(id, f.chave); });
       });
-      p.appendChild(bParcial);
+      if (f.temParcial) p.appendChild(bParcial);
+      else {
+        // Pagar tudo de uma vez (revisão de 22/12/2026): a mesma tela do
+        // parcial, já com o valor inteiro. Antes, pagar a fatura à mão era
+        // pelo "Pagamento parcial", com o valor digitado.
+        var bPagar = botao('btn btn-ouro btn-pagar-fatura', 'Pagar fatura', function () {
+          porCima(function () { abrirTelaCartao(id); }, function () { abrirPagamentoParcial(id, f.chave, true); });
+        });
+        p.appendChild(juntar(no('div', 'duas botoes-fatura'), bPagar, bParcial));
+      }
     }
     p.appendChild(no('div', 'dica-arrastar', '‹ arraste para o lado para ver outro mês ›'));
     return p;
@@ -15194,8 +15225,9 @@
   // é só nome e valor. O app soma, mostra quanto falta e procura o que falta
   // no extrato do banco do cartão, no mesmo valor, para a pessoa confirmar.
 
-  var INFO_PARCIAL = { chave: 'fatura.parcial', versao: 1, titulo: 'Pagamento parcial', itens: [
-    'Use quando a fatura foi paga em partes: um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa.',
+  var INFO_PARCIAL = { chave: 'fatura.parcial', versao: 2, titulo: 'Pagar a fatura', itens: [
+    '"Pagar fatura" abre esta tela já com o valor inteiro: é só escolher a conta de onde saiu o dinheiro. Use quando o pagamento não veio no extrato.',
+    'Use "Pagamento parcial" quando a fatura foi paga em partes: um pouco de uma conta, um pouco da Carteira, um pouco por outra pessoa.',
     '"Eu (titular)": escolha a conta de onde saiu o dinheiro. O valor sai do saldo dela, como uma despesa "Pagamento de fatura". Se esse pagamento já está no extrato daquela conta, o app avisa e usa o do extrato, sem lançar de novo.',
     '"Outra pessoa": só o nome e o valor. Não mexe em nenhuma conta sua.',
     'Em "+ Outra forma de pagamento" dá para juntar quantas partes precisar. Em cima aparece quanto ainda falta.',
@@ -15261,18 +15293,18 @@
     return achada;
   }
 
-  function abrirPagamentoParcial(id, chave) {
+  function abrirPagamentoParcial(id, chave, tudo) {
     var cart = achar(estado.contas, id);
     var f = faturaComSituacao(id, chave);
     if (!cart || !f) return;
     var devendo = f.resta;
     var recusados = {};
-    var formas = [{ quem: 'eu', contaId: '', valor: 0, data: hojeTexto(), nome: '' }];
+    var formas = [{ quem: 'eu', contaId: '', valor: tudo ? devendo : 0, data: hojeTexto(), nome: '' }];
     var nomeBanco = (function () { var b = bancoDaConta(cart); var x = b ? Extrato.bancoPorChave(b) : null; return x ? x.nome : ''; })();
     var opcoesConta = [{ valor: '', rotulo: 'Escolha a conta' }].concat(estado.contas.filter(function (c) { return !ehCartao(c); })
       .map(function (c) { return { valor: c.id, rotulo: c.nome, detalhe: 'Saldo ' + emReais(saldoConta(c.id)) }; }));
 
-    abrirFolha('Pagamento parcial', function (folha) {
+    abrirFolha(tudo ? 'Pagar fatura' : 'Pagamento parcial', function (folha) {
       var topo = cartao('cartao-parcial');
       topo.appendChild(topoDeCartao(cart.nome + ' · fatura de ' + f.rotulo, null, null, null, INFO_PARCIAL));
       var resumo = no('div', 'resumo-parcial');
@@ -29427,6 +29459,22 @@
     });
   }
 
+  // Receita, despesa ou transferência já nesta conta, voltando para o
+  // extrato dela depois de salvar (ou de desistir).
+  function novoNaConta(id, tipo) {
+    var conta = achar(estado.contas, id);
+    if (!conta) return;
+    var rasc = novoRascunho(tipo, id, '');
+    rasc.contaId = id;
+    rasc.data = hojeTexto();
+    if (tipo === 'transferencia' && rasc.contaDestinoId === id) {
+      var outra = estado.contas.filter(function (c) { return c.id !== id; })[0];
+      rasc.contaDestinoId = outra ? outra.id : '';
+    }
+    rasc.depois = function () { if (topoEh('aba')) voltarNavegacao(); };
+    porCima(function () { abrirExtratoConta(id); }, function () { abrirFolhaLancamento(null, rasc); });
+  }
+
   function abrirExtratoConta(id, abrirPainel) {
     var conta = achar(estado.contas, id);
     if (!conta) return;
@@ -29530,6 +29578,23 @@
       juntar(topo, pergunta, painel);
       if (abrirPainel) { montarPainel(); painel.hidden = false; marcarPergunta(true); }
       folha.appendChild(topo);
+
+      // Lançar direto nesta conta (revisão de 22/12/2026): antes era só
+      // pelo "+" lá de baixo, escolhendo a conta de novo. Salvando, volta
+      // para cá. Num cartão à parte: embaixo do saldo fica só a pergunta.
+      var cLancar = cartao('liso cartao-lancar-conta');
+      var tLancar = topoDeCartao('Lançar nesta conta', null, null, null, { chave: 'conta.lancar', titulo: 'Lançar nesta conta', itens: [
+        '"+ Receita" e "+ Despesa" abrem o lançamento já com esta conta escolhida. Salvando, você volta para cá com o saldo atualizado.',
+        '"Transferir" leva dinheiro daqui para outra conta sua. Para o cartão de crédito, conta como pagamento da fatura.',
+        'Dá para repetir: parcelada ou fixa todo mês, como no "+" lá de baixo.'] });
+      tLancar.style.padding = '16px 16px 0'; tLancar.style.marginBottom = '4px';
+      cLancar.appendChild(tLancar);
+      var botoesLancar = no('div', 'acoes-conta');
+      [['entrada', '+ Receita', 'btn-receita-conta'], ['saida', '+ Despesa', 'btn-despesa-conta'], ['transferencia', 'Transferir', 'btn-transferir-conta']].forEach(function (x) {
+        botoesLancar.appendChild(botao('btn btn-fantasma btn-lancar-conta ' + x[2], x[1], function () { novoNaConta(id, x[0]); }));
+      });
+      cLancar.appendChild(botoesLancar);
+      folha.appendChild(cLancar);
 
       // Os extratos importados desta conta (pedido de 16/11/2026): antes
       // só apareciam no fim de "Conferir esta conta".
@@ -33511,6 +33576,7 @@
     var categoriaTocada = rascunho ? !!rascunho.categoriaTocada : !!existente;
 
     var titulo = existente ? 'Editar lançamento'
+      : noCartao && dados.tipo === 'entrada' ? 'Estorno ou crédito no cartão'
       : noCartao ? 'Nova despesa no cartão'
       : dados.tipo === 'entrada' ? 'Nova receita'
       : dados.tipo === 'transferencia' ? 'Nova transferência' : 'Nova despesa';
@@ -33544,7 +33610,8 @@
       forma.appendChild(campo('Valor', campoValorEl));
 
       var campoDescricao = entradaTexto(dados.descricao,
-        dados.tipo === 'transferencia' ? 'Ex.: Reserva para o mês' : 'Ex.: Abastecimento no posto');
+        dados.tipo === 'transferencia' ? 'Ex.: Reserva para o mês'
+          : noCartao && dados.tipo === 'entrada' ? 'Ex.: Estorno da loja' : 'Ex.: Abastecimento no posto');
       forma.appendChild(campo('Descrição', campoDescricao));
 
       // ---- cartão e fatura ----
@@ -33575,7 +33642,7 @@
         notaFatura = no('p', 'ajuda');
         notaFatura.style.marginTop = '-6px';
         forma.appendChild(notaFatura);
-        forma.appendChild(campo('Data da compra', campoData));
+        forma.appendChild(campo(dados.tipo === 'entrada' ? 'Data do crédito' : 'Data da compra', campoData));
       }
 
       function andarFatura(passo) {
@@ -33601,6 +33668,7 @@
         rotuloFatura.textContent = f.rotulo.charAt(0).toUpperCase() + f.rotulo.slice(1);
         notaFatura.textContent = !diaValido(inteiro(cart.fechamento))
           ? 'Este cartão ainda não tem dia de fechamento: a fatura segue o mês da compra. Dá para acertar em Editar cartão.'
+          : dados.tipo === 'entrada' ? 'Entra como crédito nesta fatura' + (f.vence ? ', que vence em ' + dataBr(f.vence) : '') + ': abate o que falta pagar dela.'
           : f.vence ? 'Fecha em ' + dataBr(f.ate) + ' e vence em ' + dataBr(f.vence) + '. A conta que paga é escolhida quando a fatura for paga.'
           : 'Fecha em ' + dataBr(f.ate) + '.';
       }
@@ -33788,7 +33856,11 @@
           subcategoria: dados.subcategoria || '',
           data: campoData.value,
           contaId: campoConta.value,
-          contaDestinoId: campoDestino ? campoDestino.value : dados.contaDestinoId
+          contaDestinoId: campoDestino ? campoDestino.value : dados.contaDestinoId,
+          // Para onde voltar depois de salvar (o cartão, a conta) vai junto
+          // quando o formulário se refaz: trocar o tipo ou criar categoria
+          // perdia o caminho de volta.
+          depois: dados.depois
         };
       }
 
@@ -33856,7 +33928,7 @@
           desenhar();
           // Quem abriu a despesa pode querer voltar para onde estava (o
           // "+ Gasto no cartão" volta para a tela do cartão).
-          if (dados.depois) setTimeout(dados.depois, 260);
+          if (dados.depois) setTimeout(function () { dados.depois(registros[0]); }, 260);
           avisar(outros && outros.length ? (outros.length + 1) + ' lançamentos atualizados.'
             : existente ? 'Lançamento atualizado.'
             : registros.length > 1 ? registros.length + ' lançamentos salvos.' : 'Lançamento salvo.');
