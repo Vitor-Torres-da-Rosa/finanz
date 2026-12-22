@@ -2736,6 +2736,11 @@
   .cabeca-grupo-parcelas .grupo-parcelas { flex: 1 1 auto; min-width: 0; padding-right: 0; }
   .cabeca-grupo-parcelas .dica-i-botao { width: 26px; height: 26px; font-size: 13px; margin-top: -4px; }
   .cabeca-ficha { margin-bottom: 6px; }
+  .nota-agendado { color: var(--ouro); }
+  .info-cabeca-cartao { margin-left: auto; }
+  .acoes-ativo { margin: 0 0 14px; gap: 10px; }
+  .acoes-ativo .btn { margin: 0; }
+  .nota-movimento { margin: -4px 0 14px; }
   .titulo-com-i .dica-i-botao { width: 26px; height: 26px; font-size: 13px; }
   /* Fatura do cartão mês a mês, arrastando para o lado (pedido de 19/11/2026). */
   .meses-fatura { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -10375,12 +10380,19 @@
 
   // ---------- Cálculos ----------
 
+  // O saldo de uma conta numa data. Sem data, é o de hoje, como a dívida
+  // dos cartões: o que tem data depois de hoje (agendado, parcela ou conta
+  // fixa dos próximos meses) ainda não saiu da conta. Antes, sem data,
+  // entrava tudo: com um aluguel "Fixa mensal", o "Saldo atual" já
+  // descontava os 12 meses, e corrigir o saldo pelo do banco criava uma
+  // receita de ajuste que não existiu (revisão de 22/12/2026).
   function saldoConta(id, ate) {
     var c = achar(estado.contas, id);
     if (!c) return 0;
+    var limite = ate || hojeTexto();
     var s = c.saldoInicial;
     estado.lancamentos.forEach(function (l) {
-      if (ate && l.data > ate) return;
+      if (l.data > limite) return;
       if (l.tipo === 'entrada' && l.contaId === id) s += l.valor;
       else if (l.tipo === 'saida' && l.contaId === id) s -= l.valor;
       else if (l.tipo === 'transferencia') {
@@ -13754,8 +13766,8 @@
 
     // Contas
     var cContas = cartao('liso');
-    var topoContas = topoDeCartao('Contas', '+ Nova', function () { abrirFolhaConta(null); }, 'carteira', { chave: 'inicio.contas', versao: 3, itens: [
-        'Cada conta mostra o saldo de hoje: o saldo inicial dela mais tudo o que entrou e saiu.',
+    var topoContas = topoDeCartao('Contas', '+ Nova', function () { abrirFolhaConta(null); }, 'carteira', { chave: 'inicio.contas', versao: 4, itens: [
+        'Cada conta mostra o saldo de hoje: o saldo inicial dela mais tudo o que entrou e saiu até hoje. O que está agendado para depois de hoje (parcela, conta fixa dos próximos meses) só entra no dia dele.',
         'A etiqueta embaixo do saldo diz há quantos dias você importou o último extrato daquela conta (conta do dia em que importou, não da data do último lançamento): verde até 7 dias, dourado até 20 e vermelho depois. Dourado ou vermelho, vale importar um novo.',
         'Na carteira (dinheiro físico), que não tem extrato, a etiqueta conta desde o último lançamento dela.',
         'Os dias contam pela data do calendário, não por 24 horas: atualizado hoje, amanhã já é "1 dia".',
@@ -14909,6 +14921,14 @@
       txt.appendChild(no('div', 'cabeca-nome', cart.nome));
       txt.appendChild(no('div', 'cabeca-sub', 'Cartão de crédito'));
       cabeca.appendChild(txt);
+      // O "i" do topo do cartão (revisão de 22/12/2026).
+      var infoTopo = botaoDeInfo('cartao.topo', 'O cartão', [
+        'O número grande é a fatura que precisa ser paga primeiro: a vencida ou a fechada sem pagamento. Sem nenhuma, é a fatura em aberto, que ainda recebe compras.',
+        'Embaixo, o período das compras dela e o vencimento. Fatura vencida sem pagamento aparece em vermelho e continua ocupando o limite.',
+        'Limite em uso é tudo o que não consta pago: a fatura aberta, a fechada, a vencida e as parcelas futuras já lançadas.',
+        '"Importar fatura" lê o PDF ou o arquivo da fatura do banco. "Editar cartão" muda nome, limite, fechamento e vencimento.']);
+      infoTopo.classList.add('info-cabeca-cartao');
+      cabeca.appendChild(infoTopo);
       topo.appendChild(cabeca);
 
       // Primeiro a que tem de ser paga (fechada ou vencida, sem pagamento);
@@ -16436,7 +16456,13 @@
     oh.style.padding = '12px 16px';
     var topoOh = no('div', 'cartao-topo');
     juntar(topoOh, no('div', 'rotulo', 'Obra de hoje: ' + (obraDeHoje || 'nenhuma')),
-      botao('btn-mini botao-obra-hoje', obraDeHoje ? 'Trocar' : 'Escolher', function () { abrirObraDeHoje(); }));
+      juntar(no('div', 'cartao-topo-fim'),
+        botaoDeInfo('estoque.obraDeHoje', 'Obra de hoje', [
+          'A obra em que você está trabalhando hoje. "Usei hoje" (ferramenta) e "−1" (consumível) anotam nela sem perguntar.',
+          'Pode ser a de um cliente cadastrado ou uma obra que você escreve na hora. "Sem obra" anota o uso solto.',
+          'Vale enquanto o app estiver aberto: fechou o app, escolha de novo.',
+          'O custo de material de cada obra (os consumíveis e o uso das ferramentas) aparece na aba Obras.']),
+        botao('btn-mini botao-obra-hoje', obraDeHoje ? 'Trocar' : 'Escolher', function () { abrirObraDeHoje(); })));
     topoOh.style.marginBottom = '0';
     oh.appendChild(topoOh);
     corpo.appendChild(oh);
@@ -17276,7 +17302,13 @@
     // números do período (faturamento, despesas e lucro); o resto vem numa
     // lista de linhas iguais que abrem ao tocar, uma embaixo da outra.
     var c = cartao('cartao-destaque');
-    c.appendChild(no('div', 'rotulo', 'Faturamento ' + dePeriodoEmp()));
+    // O "i" do resumo (revisão de 22/12/2026).
+    c.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', 'Faturamento ' + dePeriodoEmp()),
+      botaoDeInfo('servicos.resumo', 'Serviços e Vendas', [
+        'Faturamento é o valor dos serviços e vendas feitos no período, pela data do registro, pagos ou não. A seta compara com o mês anterior.',
+        'Despesas são os custos lançados dentro de cada registro (material, peças, mão de obra de terceiros). Lucro é o faturamento menos essas despesas.',
+        'Embaixo, cada linha abre a lista: os serviços, as vendas, o que foi recebido no período e o que os clientes ainda devem (A receber).',
+        'O recebido conta pela data do pagamento, não pela do serviço: pagamento de hoje de um serviço antigo entra no mês de hoje.'])));
     c.appendChild(no('div', 'valorao num ouro', emReais(n.faturamento)));
     c.appendChild(variacao(n.faturamento, nAnt.faturamento));
     var dl = no('div', 'despesa-lucro');
@@ -19760,7 +19792,10 @@
     // ---- membros ----
     var cmb = cartao('liso');
     // O "Meu lucro" fica no Início do Empreendedor; aqui, a divisão.
-    var tm = topoDeCartao('Membros da empresa', 'Ver a divisão', function () { abrirLucroDaEmpresa(); });
+    var tm = topoDeCartao('Membros da empresa', 'Ver a divisão', function () { abrirLucroDaEmpresa(); }, null, { chave: 'doces.membros', titulo: 'Membros da empresa', itens: [
+      'Quem divide o lucro da operação dos doces, com a % de cada um. Ao lado, quanto dá a parte de cada membro no período.',
+      'A sua parte é a % do membro com o e-mail da sua conta. Sem você na lista, fica com o que sobra das % dos outros.',
+      '"+ Membro" acrescenta um sócio; toque num membro para mudar a % dele. "Ver a divisão" mostra a conta inteira.'] });
     tm.style.padding = '16px 16px 0'; tm.style.marginBottom = '8px';
     cmb.appendChild(tm);
     cmb.appendChild(linhasDosMembros(r.lucro, d, function () { desenharInicio(); }, false));
@@ -24967,7 +25002,10 @@
       }
       function pintarDespesas(focarUltima) {
         cDesp.textContent = '';
-        cDesp.appendChild(topoDeCartao('Despesas', null, null, 'pagar'));
+        cDesp.appendChild(topoDeCartao('Despesas', null, null, 'pagar', { chave: 'servicos.despesas', titulo: 'Despesas do registro', itens: [
+          'O que saiu do seu bolso para esta venda ou serviço: o custo do produto, peças, material, frete.',
+          'Elas são descontadas do lucro deste registro e entram nas Despesas do Resumo de Serviços e Vendas.',
+          'Não saem de nenhuma conta sozinhas: para o dinheiro sair do extrato, lance a despesa na conta também.'] }));
         if (!despesas.length) {
           cDesp.appendChild(no('p', 'ajuda',
             'O que saiu do seu bolso para esta venda ou serviço: o custo do produto, peças, material, frete. O app desconta do lucro.'));
@@ -29017,7 +29055,7 @@
 
       forma.appendChild(no('p', 'linha-sub',
         'Compare o que está aqui com o extrato do banco. O saldo do app é o saldo inicial ' +
-        'da conta mais tudo o que entrou, menos tudo o que saiu.'));
+        'da conta mais tudo o que entrou, menos tudo o que saiu, até hoje. O que está agendado para depois de hoje não entra.'));
 
       // ---- bate com o banco? ----
       var conf = cartao();
@@ -29093,7 +29131,7 @@
       num.appendChild(grade);
       if (r.futuros) {
         num.appendChild(no('div', 'linha-nota vermelho',
-          r.futuros + ' lançamento(s) com data no futuro. Isso costuma ser ano lido errado no extrato.'));
+          r.futuros + ' lançamento(s) com data depois de hoje: só entram no saldo no dia deles. Se não for algo que você agendou, costuma ser ano lido errado no extrato.'));
       }
       forma.appendChild(num);
 
@@ -29575,7 +29613,12 @@
       var saldo = saldoConta(id, null);
 
       var topo = cartao();
-      var rotuloSaldo = no('div', 'rotulo', 'Saldo atual');
+      var rotuloSaldo = juntar(no('div', 'cabeca-resumo cabeca-saldo'), no('div', 'rotulo', 'Saldo atual'),
+        botaoDeInfo('conta.saldo', 'Saldo atual', [
+          'É o saldo de hoje: o saldo inicial da conta mais o que entrou, menos o que saiu, com as transferências, tudo até hoje.',
+          'O que tem data depois de hoje (agendado, parcela ou conta fixa dos próximos meses) aparece na lista, mas só entra no saldo no dia dele. Quando tem, uma nota embaixo do saldo diz como a conta fica depois.',
+          'Não bate com o banco? Toque no saldo e escreva o certo: a diferença vira uma receita ou uma despesa para você completar.',
+          '"O saldo está correto?" abre a conferência com o extrato do banco.']));
       topo.appendChild(rotuloSaldo);
       // O saldo se corrige tocando nele (pedido de 26/11/2026): digita o
       // certo e a diferença vira uma receita (a mais) ou uma despesa (a
@@ -29588,6 +29631,19 @@
       caixaSaldo.appendChild(valorSaldo);
       topo.appendChild(caixaSaldo);
       var notaSaldo = no('div', 'linha-nota', conta.tipo + ' · toque no saldo para corrigir');
+      // O agendado fica fora do saldo de hoje; a nota diz como a conta fica
+      // depois dele (revisão de 22/12/2026).
+      var futuros = estado.lancamentos.filter(function (l) {
+        return l.data > hojeTexto() && (l.contaId === id || (l.tipo === 'transferencia' && l.contaDestinoId === id));
+      });
+      if (futuros.length) {
+        var ultimoF = futuros.map(function (l) { return l.data; }).sort().pop();
+        var depoisF = saldoConta(id, ultimoF);
+        var linhaF = no('span', 'nota-agendado', (futuros.length === 1 ? '1 lançamento agendado' : futuros.length + ' lançamentos agendados') +
+          ' para depois de hoje. Com ' + (futuros.length === 1 ? 'ele' : 'eles') + ', fica ' + emReais(depoisF) + ' em ' + dataBr(ultimoF) + '.');
+        notaSaldo.appendChild(document.createElement('br'));
+        notaSaldo.appendChild(linhaF);
+      }
       topo.appendChild(notaSaldo);
       function editarSaldo() {
         caixaSaldo.textContent = '';
@@ -29628,8 +29684,11 @@
             r.valor = Math.abs(dif);
             r.data = hojeTexto();
             r.contaId = id;
-            fecharFolha();
-            setTimeout(function () { abrirFolhaLancamento(null, r); }, 240);
+            // Salvando (ou desistindo), volta para a conta com o saldo
+            // novo, como "Lançar nesta conta" (revisão de 22/12/2026).
+            // Antes caía no Início.
+            r.depois = function () { if (topoEh('aba')) voltarNavegacao(); };
+            porCima(function () { abrirExtratoConta(id); }, function () { abrirFolhaLancamento(null, r); });
           }));
         caixaSaldo.appendChild(acoesSaldo);
         setTimeout(function () { try { campoSaldo.focus(); } catch (e) { /* teclado */ } }, 120);
@@ -30501,7 +30560,7 @@
           'É quanto valem hoje os ativos que você cadastrou: o último valor anotado de cada um.',
           'A porcentagem compara com o que você aplicou neles: quanto renderam (ou perderam) sobre o dinheiro que entrou.',
           'O gráfico mostra o total dos últimos 30 dias, pelos valores anotados em cada ativo.',
-          '"+ Novo ativo" cadastra um investimento. Para anotar o valor de hoje de um ativo, toque nele na aba Ativos.']),
+          '"+ Novo ativo" cadastra um investimento. Para anotar o valor de hoje, um aporte ou um resgate, toque no ativo na aba Ativos.']),
         botao('cartao-acao', '+ Novo ativo', function () { abrirFolhaAtivo(null); })));
     cTotal.appendChild(topo);
     cTotal.appendChild(no('div', 'valorao num', emReais(total)));
@@ -30567,7 +30626,10 @@
       tela.appendChild(lista);
     } else {
       var cR = cartao();
-      cR.appendChild(no('div', 'cartao-titulo', 'Rentabilidade da carteira'));
+      cR.appendChild(topoDeCartao('Rentabilidade da carteira', null, null, null, { chave: 'investir.rentabilidade', itens: [
+        'Quanto a carteira rendeu: o valor de hoje dos ativos menos o que você aplicou neles, em reais e em %.',
+        'Embaixo, cada ativo com o rendimento dele, do maior para o menor.',
+        'Para a conta ficar certa, o "Valor aplicado" de cada ativo precisa estar preenchido. "+ Aporte" e "Resgate", no ativo, acertam ele sozinhos.'] }));
       var lucroTotal = total - aplicado;
       cR.appendChild(no('div', 'valorao pequeno num ' + (lucroTotal >= 0 ? 'verde' : 'vermelho'), comSinal(lucroTotal)));
       cR.appendChild(no('div', 'linha-nota',
@@ -34472,6 +34534,18 @@
       nota.style.marginBottom = '14px';
       forma.appendChild(nota);
 
+      // Aporte e resgate (revisão de 22/12/2026): antes era preciso somar à
+      // mão no "Valor aplicado" e no "Valor atual".
+      if (existente) {
+        var mov = no('div', 'duas acoes-ativo');
+        [['aporte', '+ Aporte', 'btn-aporte'], ['resgate', 'Resgate', 'btn-resgate']].forEach(function (x) {
+          mov.appendChild(botao('btn btn-fantasma ' + x[2], x[1], function () {
+            porCima(function () { abrirFolhaAtivo(id); }, function () { abrirMovimentoDoAtivo(id, x[0]); });
+          }));
+        });
+        forma.appendChild(mov);
+      }
+
       var acoes = no('div', 'acoes');
       acoes.appendChild(botao('btn btn-ouro', 'Salvar', function () {
         var nome = campoNome.value.trim();
@@ -34520,6 +34594,86 @@
         }));
       }
 
+      forma.appendChild(acoes);
+      folha.appendChild(forma);
+    });
+  }
+
+  // Aporte (dinheiro novo no ativo) e resgate (dinheiro tirado dele). A
+  // conta é opcional: escolhida, o app lança a saída ou a entrada nela.
+  function abrirMovimentoDoAtivo(id, tipo) {
+    var a = achar(estado.ativos, id);
+    if (!a) return;
+    var aporte = tipo === 'aporte';
+    abrirFolha(aporte ? 'Aporte' : 'Resgate', function (folha) {
+      var forma = no('div');
+      var atual = valorAtivo(a);
+      forma.appendChild(juntar(no('div', 'cabeca-resumo'), no('div', 'rotulo', (aporte ? 'Aporte em ' : 'Resgate de ') + a.nome),
+        botaoDeInfo('investir.movimento', 'Aporte e resgate', [
+          'Aporte é dinheiro novo que você pôs no ativo: o valor aplicado e o valor de hoje sobem o mesmo tanto.',
+          'Resgate é dinheiro que você tirou: o valor de hoje cai o tanto do resgate, e o aplicado cai na mesma proporção, para o rendimento do ativo não mudar.',
+          'Escolhendo uma conta, o app lança no extrato dela, com a data de hoje: a saída do aporte em Financeiro · Investimento, ou a entrada do resgate em Rendimentos · Resgate.',
+          'Se você importa o extrato do banco, deixe em "Não lançar em conta": o movimento vem no extrato e não entra duas vezes.'])));
+      forma.appendChild(no('p', 'linha-sub', 'Hoje ele vale ' + emReais(atual) + (a.aplicado > 0 ? ', com ' + emReais(a.aplicado) + ' aplicados.' : '.')));
+      var campoValor = entradaValor(0, true);
+      forma.appendChild(campo(aporte ? 'Quanto você pôs' : 'Quanto você tirou', campoValor));
+      var opcoes = [{ valor: '', rotulo: 'Não lançar em conta' }].concat(estado.contas.filter(function (c) { return !ehCartao(c); }).map(function (c) {
+        return { valor: c.id, rotulo: c.nome, detalhe: emReais(saldoConta(c.id, null)) };
+      }));
+      var campoConta = entradaSelecao(opcoes, '', aporte ? 'De qual conta saiu' : 'Para qual conta foi');
+      campoConta.classList.add('conta-movimento');
+      forma.appendChild(campo(aporte ? 'De qual conta saiu (opcional)' : 'Para qual conta foi (opcional)', campoConta));
+      var nota = no('div', 'linha-nota nota-movimento');
+      forma.appendChild(nota);
+      var contaEscolhida = function () { return campoConta.value ? achar(estado.contas, campoConta.value) : null; };
+      // O aplicado do resgate cai na proporção do que saiu: tirar metade
+      // do ativo tira metade do que foi aplicado nele.
+      var aplicadoDepois = function (v) {
+        if (aporte) return a.aplicado + v;
+        return atual > 0 ? Math.max(a.aplicado - Math.round(a.aplicado * Math.min(v, atual) / atual), 0) : a.aplicado;
+      };
+      var pintar = function () {
+        var v = digitosParaCentavos(campoValor.value);
+        var c = contaEscolhida();
+        var t = '';
+        if (!aporte && v > atual) t = 'O resgate passa do que o ativo vale hoje (' + emReais(atual) + '). ';
+        else if (v > 0) t = 'Fica valendo ' + emReais(aporte ? atual + v : atual - v) + ', com ' + emReais(aplicadoDepois(v)) + ' aplicados. ';
+        t += c ? (aporte ? 'A saída entra no extrato de ' + c.nome + ', em Financeiro · Investimento.'
+                         : 'A entrada vai para o extrato de ' + c.nome + ', em Rendimentos · Resgate.')
+               : 'Nada é lançado nas contas.';
+        nota.textContent = t;
+      };
+      campoValor.addEventListener('input', pintar);
+      campoConta.aoMudar = pintar;
+      pintar();
+      var acoes = no('div', 'acoes');
+      acoes.appendChild(botao('btn btn-ouro btn-salvar-movimento', aporte ? 'Salvar o aporte' : 'Salvar o resgate', function () {
+        var v = digitosParaCentavos(campoValor.value);
+        if (v <= 0) { mostrarErro(forma, 'Escreva o valor.'); return; }
+        if (!aporte && v > atual) { mostrarErro(forma, 'O resgate passa do que o ativo vale hoje (' + emReais(atual) + ').'); return; }
+        var hoje = hojeTexto();
+        var novoValor = aporte ? atual + v : atual - v;
+        a.aplicado = aplicadoDepois(v);
+        var ultimo = a.historico[a.historico.length - 1];
+        if (ultimo && ultimo.data === hoje) ultimo.valor = novoValor;
+        else a.historico.push({ data: hoje, valor: novoValor });
+        var c = contaEscolhida();
+        if (c) {
+          estado.lancamentos.push({
+            id: novoId(), tipo: aporte ? 'saida' : 'entrada', valor: v,
+            descricao: ((aporte ? 'Aporte em ' : 'Resgate de ') + a.nome).slice(0, 80),
+            categoria: aporte ? 'Financeiro' : 'Rendimentos', subcategoria: aporte ? 'Investimento' : 'Resgate',
+            data: hoje, contaId: c.id, contaDestinoId: '', importacaoId: '', grupo: '',
+            parTransferencia: '', fatura: '', criadoEm: Date.now()
+          });
+        }
+        comMotivo((aporte ? 'você lançou um aporte em ' : 'você lançou um resgate de ') + (a.nome || 'um ativo'));
+        salvar();
+        if (topoEh('aba')) voltarNavegacao(); else fecharFolha();
+        desenhar();
+        avisar((aporte ? 'Aporte de ' : 'Resgate de ') + emReais(v) + ' salvo' + (c ? ', e lançado em ' + c.nome : '') + '.' +
+          (!aporte && novoValor === 0 ? ' O ativo ficou zerado: se quiser, exclua ele.' : ''));
+      }));
       forma.appendChild(acoes);
       folha.appendChild(forma);
     });
