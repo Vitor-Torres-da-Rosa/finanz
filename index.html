@@ -380,6 +380,29 @@
   }
   .chip[aria-pressed="true"] { background: var(--dourado); border-color: transparent; color: #1A1408; font-weight: 600; }
   .chip-mais { border-style: dashed; color: var(--ouro); }
+  /* Finanz PRO (27/12/2026). */
+  .pro-topo { display:flex; align-items:center; gap:14px; margin:4px 0 10px; }
+  .pro-coroa { width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#E9B44C; flex:0 0 auto;
+    border:1px solid rgba(233,180,76,.6); background:radial-gradient(circle at 50% 35%, #1A140B, #0A0907); box-shadow:0 0 18px rgba(233,180,76,.18); }
+  .pro-coroa .cv-icone { width:28px; height:28px; }
+  .pro-topo-texto { flex:1 1 auto; }
+  .pro-nome { font-size:22px; font-weight:700; color:#F4EFE6; letter-spacing:.02em; }
+  .pro-preco { color:#E9B44C; font-size:15px; margin-top:2px; }
+  .pro-preco strong { font-size:20px; }
+  .pro-frase { color: var(--suave); font-size:14.5px; margin:0 0 14px; line-height:1.45; }
+  .pro-tabela { border:1px solid rgba(233,180,76,.3); border-radius:16px; overflow:hidden; margin-bottom:12px; }
+  .pro-linha { display:grid; grid-template-columns:1fr 70px 76px; gap:8px; align-items:center; padding:11px 12px; border-top:1px solid rgba(255,255,255,.06); font-size:14px; }
+  .pro-linha:first-child { border-top:0; }
+  .pro-cabeca { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color: var(--suave); background:rgba(233,180,76,.06); }
+  .pro-cabeca span:last-child { color:#E9B44C; font-weight:700; }
+  .pro-item { color:#F4EFE6; line-height:1.35; }
+  .pro-breve { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-style:normal; color:#E9B44C; border:1px solid rgba(233,180,76,.45); }
+  .pro-nao { color: var(--suave); font-size:12.5px; text-align:center; }
+  .pro-sim { color:#E9B44C; font-weight:600; font-size:13px; text-align:center; }
+  .pro-uso { color:#E9B44C; font-size:14px; margin:0 0 10px; }
+  .pro-assinar { width:100%; }
+  .pro-aviso { margin-top:10px; padding:12px 14px; border-radius:14px; background:rgba(233,180,76,.1); border:1px solid rgba(233,180,76,.35); color:#F4EFE6; font-size:14px; }
+  .pro-ver-gratis { width:100%; margin-top:10px; }
   /* Robô do staff (pedido de 27/12/2026). */
   .robo-staff { position:fixed; left:14px; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:60; width:60px; height:60px; border-radius:50%; padding:0; margin:0;
     border:0; background:transparent; cursor:pointer; filter:drop-shadow(0 6px 16px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(233,180,76,.35)); }
@@ -3248,7 +3271,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.145.0';
+  var VERSAO = '5.146.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3257,6 +3280,17 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.146.0',
+      data: '2026-12-27',
+      itens: [
+        { r: "Chat novo em tela cheia: mais bonito, com atalhos (Quem me deve, Mostrar dívidas, Resumo financeiro, Gastos do mês) e a foto da nota no ✦.", d: "abrirConversa refeito no desenho do Vitor: #folha.folha-conversa em tela cheia, cabeçalho FINANZ fixo com PRO (abre abrirPro) e ⚙ (Minimizar, Sair, Como funciona, O que eu não entendi, Apagar a conversa). Mensagens com avatar; a primeira linha da resposta vira título. Atalhos com ícones; respostaDividas e respostaResumo novas. Os atalhos somem enquanto o chat aprende ou lê foto. \"i\" automacoes.conversa.v7." },
+        { r: "\"O cliente já pagou todas\": o chat acha o cliente, mostra as parcelas que ficam pagas e dá baixa com o seu Sim. Errou? \"desfazer\".", d: "lerPagamentoCliente: verbo de pagamento + nome do cliente (clientesDaFrase). Com \"tudo/todas\" e parcelas a vencer, pergunta só as atrasadas ou tudo; com valor, entra na mais antiga (efeitoDoPagamento). registrarPagamentoCliente grava um pagamento por parcela (obs \"Pelo chat\", sem lançar no caixa), fecha as quitadas e chama acertarParcelas. Desfazer restaura as parcelas do cliente e tira os pagamentos." },
+        { r: "Resposta errada? Toque em \"↻ Reavaliar\": a frase e a resposta vão (sem nomes nem números) para revisão, e o chat responde de novo do jeito certo.", d: "pedirReavaliacao manda frase anonimizada e texto_imagem \"↻ REAVALIAR\" com a resposta anonimizada. Regras com antes=true (migração 34: antes, atualizado_em) valem antes do cérebro em responderConversa; respostaAprendida só aceita regra atualizada depois do pedido." },
+        { r: "Finanz PRO no Mais (R$ 19,90/mês): o app e o chat seguem grátis; o PRO tira o limite de fotos no chat (5 por mês no grátis) e terá WhatsApp e avisos.", d: "abrirPro: grátis × PRO, \"em breve\" nos recursos ainda não feitos, \"i\" pro.v1. Pagamento ainda não configurado: Assinar mostra o aviso. souPro() só é verdade para staff (com \"ver como conta grátis\"). Limite: finanz.pro.fotos:<uid>:<mês>, checado antes de abrir a câmera." },
+        { r: "Robô do staff: pedido direto para a Claude com o print da tela ou da parte riscada.", d: "Botão #botaoStaff (staff-claude.webp) só para souStaff. Painel: texto, Mostrar (tela toda ou riscar), anexar, enviar. Print com html2canvas (ferramentas/) e as partes embaixo do risco. pedidos_staff (migração 35, RLS só staff) avisa o finanz-aprendizado (pedido-staff). \"i\" staff.claude.v1.", so: 'staff' }
+      ]
+    },
     {
       versao: '5.145.0',
       data: '2026-12-27',
@@ -34161,6 +34195,86 @@
     return { texto: (reav ? 'Revisei! 🧠 Sobre “' : 'Aprendi! 🧠 Sobre “') + frase + '”:\n\n' + r.texto, opcoes: r.opcoes || [] };
   }
 
+
+  // ---------- Finanz PRO (pedido de 27/12/2026) ----------
+  //
+  // R$ 19,90 por mês. O app inteiro continua funcionando de graça; o que o
+  // PRO tira são os limites do chat e liga os recursos de automação. O
+  // pagamento ainda está sendo configurado: por enquanto ninguém é PRO,
+  // menos a conta staff (que pode "ver como conta grátis" para testar).
+  var PRECO_PRO = 'R$ 19,90';
+  var FOTOS_GRATIS_MES = 5;
+  var CHAVE_VER_GRATIS = 'finanz.pro.verGratis';
+  function souPro() {
+    if (!souStaff()) return false;
+    try { return localStorage.getItem(CHAVE_VER_GRATIS) !== '1'; } catch (e) { return true; }
+  }
+  function chaveFotosDoMes() { return 'finanz.pro.fotos:' + (eu() || 'local') + ':' + hojeTexto().slice(0, 7); }
+  function fotosUsadasNoMes() {
+    try { return +(localStorage.getItem(chaveFotosDoMes()) || 0) || 0; } catch (e) { return 0; }
+  }
+  function contarFotoDoMes() {
+    try { localStorage.setItem(chaveFotosDoMes(), String(fotosUsadasNoMes() + 1)); } catch (e) { /* segue */ }
+  }
+  function fotosRestantes() { return souPro() ? Infinity : Math.max(FOTOS_GRATIS_MES - fotosUsadasNoMes(), 0); }
+
+  var RECURSOS_PRO = [
+    { ic: '📷', t: 'Fotos de nota sem limite no chat', g: FOTOS_GRATIS_MES + ' por mês', pronto: true },
+    { ic: '💬', t: 'O chat pelo WhatsApp: lance gastos sem abrir o app', g: '—', pronto: false },
+    { ic: '🔔', t: 'Avisos automáticos: fatura vencendo, cliente atrasado, orçamento estourando', g: '—', pronto: false },
+    { ic: '📨', t: 'Cobrar cliente pelo chat: a mensagem pronta vai pelo WhatsApp', g: '—', pronto: false },
+    { ic: '📄', t: 'Resumo do mês automático em PDF', g: '—', pronto: false }
+  ];
+  function abrirPro() {
+    abrirFolha('Finanz PRO', function (folha) {
+      folha.classList.add('folha-pro');
+      var topo = no('div', 'pro-topo');
+      juntar(topo, juntar(no('div', 'pro-coroa'), iconeConversa('coroa')),
+        juntar(no('div', 'pro-topo-texto'), no('div', 'pro-nome', 'Finanz PRO'),
+          juntar(no('div', 'pro-preco'), no('strong', null, PRECO_PRO), no('span', null, ' por mês'))),
+        botaoDeInfo('pro.v1', 'Finanz PRO', [
+          'O Finanz continua funcionando de graça: lançamentos, contas, cartões, clientes, metas, relatórios, backup e o chat, sem pagar nada.',
+          'O PRO (' + PRECO_PRO + ' por mês) tira os limites do chat e liga os recursos de automação: fotos de nota sem limite, o chat pelo WhatsApp, avisos automáticos, cobrar cliente pelo chat e o resumo do mês em PDF.',
+          'Na conta grátis o chat lê ' + FOTOS_GRATIS_MES + ' fotos de nota por mês. O resto do chat (lançar, saldo, fatura, quem me deve, perguntas sobre o app) não tem limite.',
+          'Os itens marcados "em breve" ainda estão sendo feitos e entram no PRO quando ficarem prontos.',
+          'O pagamento ainda está sendo configurado. Quando estiver pronto, a assinatura é feita aqui mesmo.']));
+      folha.appendChild(topo);
+      folha.appendChild(no('p', 'pro-frase', 'O Finanz grátis continua completo. O PRO faz o trabalho chato por você.'));
+
+      var tabela = no('div', 'pro-tabela');
+      tabela.appendChild(juntar(no('div', 'pro-linha pro-cabeca'), no('span', null, ''), no('span', null, 'Grátis'), no('span', null, 'PRO')));
+      tabela.appendChild(juntar(no('div', 'pro-linha'), no('span', 'pro-item', '✅  O app inteiro e o chat para lançar e consultar'), no('span', 'pro-sim', '✓'), no('span', 'pro-sim', '✓')));
+      RECURSOS_PRO.forEach(function (r) {
+        var item = no('span', 'pro-item', r.ic + '  ' + r.t);
+        if (!r.pronto) item.appendChild(no('em', 'pro-breve', 'em breve'));
+        tabela.appendChild(juntar(no('div', 'pro-linha'), item, no('span', 'pro-nao', r.g), no('span', 'pro-sim', r.pronto ? 'Sem limite' : '✓')));
+      });
+      folha.appendChild(tabela);
+
+      if (!souPro()) {
+        var rest = fotosRestantes();
+        folha.appendChild(no('p', 'pro-uso', 'Este mês: ' + rest + ' de ' + FOTOS_GRATIS_MES + ' fotos grátis no chat.'));
+      }
+      var msg = no('div', 'pro-aviso');
+      msg.hidden = true;
+      msg.textContent = 'Estamos configurando o pagamento ainda. Em breve você vai poder assinar o PRO por aqui. 🙌';
+      folha.appendChild(botao('btn btn-ouro pro-assinar', souPro() ? 'Você é PRO ✓' : 'Assinar o PRO · ' + PRECO_PRO + '/mês', function () {
+        if (souPro()) return;
+        msg.hidden = false;
+        avisar('O pagamento ainda está sendo configurado.');
+      }));
+      folha.appendChild(msg);
+      if (souStaff()) {
+        var verGratis = false;
+        try { verGratis = localStorage.getItem(CHAVE_VER_GRATIS) === '1'; } catch (e) { /* segue */ }
+        folha.appendChild(botao('btn btn-fantasma pro-ver-gratis', verGratis ? 'Staff: voltar a ver como PRO' : 'Staff: ver como conta grátis', function () {
+          try { if (verGratis) localStorage.removeItem(CHAVE_VER_GRATIS); else localStorage.setItem(CHAVE_VER_GRATIS, '1'); } catch (e) { /* segue */ }
+          abrirPro();
+        }));
+      }
+    });
+  }
+
   // Ícones do chat (traço dourado), no desenho pedido em 27/12/2026.
   var ICONES_CONVERSA = {
     marca: '<svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="cvOuro" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#F7E2A8"/><stop offset=".45" stop-color="#E9B44C"/><stop offset="1" stop-color="#A8752A"/></linearGradient></defs><path fill="url(#cvOuro)" fill-rule="evenodd" d="M319.5 104.0L339.4 111.2L400.1 173.3L411.1 178.5L421.3 194.9L460.8 239.5L460.8 250.5L426.2 250.5L410.0 229.6L330.8 147.3L327.0 144.9L313.6 144.9L303.7 152.1L212.1 257.4L211.7 272.1L229.6 296.1L220.0 308.1L213.5 308.1L189.4 284.1L180.2 272.8L176.8 260.8L177.1 253.3L182.6 243.7L288.6 120.5L299.6 111.2L319.5 104.4ZM296.1 205.9L331.5 240.2L333.5 258.7L331.1 266.3L314.3 288.9L216.5 400.8L206.3 408.3L175.7 408.3L171.3 405.6L123.6 354.1L57.7 288.9L51.5 278.3L51.5 273.5L55.0 271.4L83.4 271.1L87.6 273.2L176.8 366.1L188.4 376.8L195.3 377.8L249.5 318.4L298.2 260.1L300.9 240.6L285.2 221.4L287.6 214.8L296.1 206.3ZM188.4 104.0L208.3 110.9L239.5 144.5L234.4 145.9L220.3 158.2L199.7 143.1L184.0 144.2L85.5 250.5L51.5 249.8L51.5 239.9L56.0 234.4L167.8 113.6L188.4 104.4ZM429.2 271.1L457.7 271.1L460.8 272.5L460.5 280.4L344.8 405.6L340.7 408.3L308.1 408.3L279.0 377.1L293.7 359.9L312.9 377.4L328.7 377.8L414.8 285.8L423.8 273.2L429.2 271.4ZM262.9 239.5L279.0 257.0L264.2 273.5L248.8 260.8L249.1 254.6L262.9 239.9Z"/></svg>',
@@ -34202,9 +34316,7 @@
       var topo = no('div', 'cv-topo');
       var marca = juntar(no('div', 'cv-marca'), iconeConversa('marca', 'cv-logo'), no('span', 'cv-divisor'),
         juntar(no('div', 'cv-marca-texto'), no('div', 'cv-nome', 'FINANZ'), no('div', 'cv-slogan', 'INTELIGÊNCIA FINANCEIRA')));
-      var pro = botao('cv-redondo cv-pro', null, function () {
-        avisar('Finanz PRO: em breve.');
-      });
+      var pro = botao('cv-redondo cv-pro', null, function () { abrirPro(); });
       juntar(pro, iconeConversa('coroa'), no('span', 'cv-pro-texto', 'PRO'));
       pro.setAttribute('aria-label', 'Finanz PRO');
       var config = botao('cv-redondo cv-config', null, function (ev) {
@@ -34220,13 +34332,13 @@
       // Menu da engrenagem: como funciona, minimizar, sair, o que não entendi.
       var menu = no('div', 'cv-menu');
       var linhaInfo = juntar(no('div', 'cv-menu-linha cv-menu-info'), no('span', null, 'Como funciona'),
-        botaoDeInfo('automacoes.conversa.v6', 'Conversar com o Finanz', [
+        botaoDeInfo('automacoes.conversa.v7', 'Conversar com o Finanz', [
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado". Ou toque num dos atalhos.',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Cliente pagou? Escreva "o cliente já pagou todas" ou "a Maria me pagou 200": eu acho o cliente, mostro quais parcelas ficam pagas e, com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
           'Resposta errada? Toque em "↻ Reavaliar" embaixo dela: a sua frase e a minha resposta vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
           'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
-          'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.',
+          'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar. Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.',
           'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?". Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
           'Só falo do Finanz e de dinheiro. Mensagem ofensiva, absurda ou sobre algo ilegal recebe uma advertência; se repetir, o chat fica bloqueado por 10 minutos, depois 1 hora, depois 24 horas. A contagem fica no servidor e some 30 dias depois da última advertência.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
@@ -34268,8 +34380,9 @@
 
       // Barra de escrever: ✦ (foto e atalhos), campo e enviar.
       var menuAcoes = no('div', 'cv-menu cv-menu-acoes');
-      var fotoBtn = botao('cv-menu-linha conversa-foto', '📷  Mandar foto da nota', function () {
+      var fotoBtn = botao('cv-menu-linha conversa-foto', '', function () {
         menuAcoes.classList.remove('aberto');
+        if (fotosRestantes() <= 0) { mandarFoto(null); return; }
         var inp = document.createElement('input');
         inp.type = 'file'; inp.accept = 'image/*'; inp.className = 'conversa-arquivo'; inp.style.display = 'none';
         inp.addEventListener('change', function () {
@@ -34281,11 +34394,14 @@
         inp.click();
       });
       menuAcoes.appendChild(fotoBtn);
+      function rotuloFoto() { fotoBtn.textContent = '📷  Mandar foto da nota' + (souPro() ? '' : ' · ' + fotosRestantes() + ' de ' + FOTOS_GRATIS_MES + ' grátis'); }
+      rotuloFoto();
       menuAcoes.appendChild(botao('cv-menu-linha', '💡  O que posso perguntar', function () { menuAcoes.classList.remove('aberto'); mandar('ajuda'); }));
       folha.appendChild(menuAcoes);
       var linha = no('div', 'conversa-envio');
       var brilho = botao('cv-brilho', null, function (ev) {
         if (ev) ev.stopPropagation();
+        rotuloFoto();
         menuAcoes.classList.toggle('aberto');
         menu.classList.remove('aberto');
       });
@@ -34377,7 +34493,10 @@
           var numerar = ops.length > 2 && c.pendente;
           rapidos.classList.add('cv-opcoes');
           ops.forEach(function (o, i) {
-            rapidos.appendChild(botao('conversa-opcao cv-atalho', (numerar ? (i + 1) + ') ' : '') + o, function () { mandar(numerar ? String(i + 1) : o); }));
+            rapidos.appendChild(botao('conversa-opcao cv-atalho', (numerar ? (i + 1) + ') ' : '') + o, function () {
+              if (o === 'Conhecer o PRO') { abrirPro(); return; }
+              mandar(numerar ? String(i + 1) : o);
+            }));
           });
         } else {
           rapidos.classList.remove('cv-opcoes');
@@ -34391,6 +34510,13 @@
         requestAnimationFrame(function () { folha.scrollTop = folha.scrollHeight; });
       }
       function mandarFoto(arq) {
+        if (fotosRestantes() <= 0) {
+          c.msgs.push({ de: 'eu', texto: '📷 Foto' });
+          c.msgs.push({ de: 'finanz', texto: 'Você já usou as ' + FOTOS_GRATIS_MES + ' fotos grátis deste mês. 📷\nNo Finanz PRO a leitura de fotos é sem limite (' + PRECO_PRO + '/mês). O resto do chat continua liberado: pode escrever o gasto, como "gastei 50 no mercado".', opcoes: ['Conhecer o PRO'], revisao: true });
+          guardarConversa(); pintar();
+          return;
+        }
+        if (!souPro()) contarFotoDoMes();
         c.msgs.push({ de: 'eu', texto: '📷 Foto' });
         var lendo = { de: 'finanz', texto: 'Lendo a foto…', opcoes: [] };
         c.msgs.push(lendo);
@@ -34446,6 +34572,16 @@
       cStaff.appendChild(lStaff);
       tela.appendChild(cStaff);
     }
+
+    // Finanz PRO (pedido de 27/12/2026).
+    var cPro = cartao('liso cartao-pro-mais');
+    var lPro = botao('linha botao-pro', null, abrirPro);
+    juntar(lPro, selo('#E9B44C', '♛'),
+      juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', souPro() ? 'Finanz PRO ✓' : 'Seja Finanz PRO'),
+        no('div', 'linha-sub', souPro() ? 'Você tem tudo liberado' : 'Chat sem limites e automações · ' + PRECO_PRO + '/mês')),
+      no('div', 'linha-nota', '›'));
+    cPro.appendChild(lPro);
+    tela.appendChild(cPro);
 
     tela.appendChild(blocoDeAnalise());
 
