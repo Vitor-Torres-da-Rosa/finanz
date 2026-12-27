@@ -3152,7 +3152,7 @@
       versao: '5.145.0',
       data: '2026-12-27',
       itens: [
-        { r: "Chat: o que ele não entender vai, sem nomes, números nem valores, para ele aprender frases novas todo dia. Com a \"Senha dos dados\" ligada, nada sai do aparelho.", d: "guardarNaoEntendida manda a frase já anonimizada (contas e clientes viram [conta]/[cliente], números viram 0) para conversa_nao_entendidas (migração 30, aplicada em 27/12/2026: RLS só com INSERT da própria pessoa, sem leitura pelo app). Com o cofre ativo não envia. Um workflow no repositório privado finanz-aprendizado busca as frases todo dia, guarda e apaga do servidor; uma tarefa agendada da Claude lê as novas e ensina regras ao chat. \"i\" automacoes.conversa v2. Teste t239 (29b)." }
+        { r: "Chat que aprende: quando não entende, ele pergunta o que você quis dizer e já aprende na hora. E toda frase nova (sem nomes nem valores) ensina o chat de todos.", d: "guardarNaoEntendida manda a frase já anonimizada (contas e clientes viram [conta]/[cliente], números viram 0) para conversa_nao_entendidas (migração 30, aplicada em 27/12/2026: RLS só com INSERT da própria pessoa, sem leitura pelo app). Com o cofre ativo não envia. Um workflow no repositório privado finanz-aprendizado busca as frases todo dia, guarda e apaga do servidor; uma tarefa agendada da Claude lê as novas e ensina regras ao chat. \"i\" automacoes.conversa v2. Ensinar na hora: ao não entender, pergunta (OPCOES_ENSINAR: gasto, recebimento, saldo, fatura, quem me deve, gastos do mês) e guarda a assinatura da frase (palavras sem números, datas e nomes) em finanz.conversa.aprendidas:<usuário>; a próxima frase que contém todas essas palavras segue a intenção ensinada. A frase ensinada também vai ao servidor como \"=intenção: frase\". Teste t239 (29b, 33-37)." }
       ]
     },
     {
@@ -32684,6 +32684,67 @@
     }
   }
 
+  // Ensinar na hora (pedido de 27/12/2026): quando eu não entendo, a pessoa
+  // me diz o que quis dizer e eu guardo a "assinatura" da frase (as palavras
+  // sem números, datas e nomes de contas). Da próxima vez entendo sozinho.
+  function chaveAprendidas() { return 'finanz.conversa.aprendidas:' + (eu() || 'local'); }
+  function aprendidas() {
+    try { return JSON.parse(localStorage.getItem(chaveAprendidas()) || '[]') || []; } catch (e) { return []; }
+  }
+  var PALAVRAS_FORA_DA_ASSINATURA = /^(reais|real|conto|contos|mil|pila|pilas|hoje|ontem|anteontem|dia|de|do|da|no|na|em|o|a|os|as|um|uma|e|que|pra|para|com|r)$/;
+  function assinaturaDaFrase(original) {
+    var t = ' ' + normalConversa(anonimizarFrase(original)).toLowerCase() + ' ';
+    return t.replace(/\[(conta|cliente|email)\]/g, ' ').replace(/[^a-z0 ]/g, ' ').split(/\s+/).filter(function (w) {
+      return w && !/\d/.test(w) && !NUMEROS_ESCRITOS.hasOwnProperty(w) && !PALAVRAS_FORA_DA_ASSINATURA.test(w);
+    });
+  }
+  function aprenderFrase(original, intencao) {
+    var palavras = assinaturaDaFrase(original);
+    if (!palavras.length) return;
+    var chave = palavras.join(' ');
+    var lista = aprendidas().filter(function (x) { return x.chave !== chave; });
+    lista.push({ chave: chave, intencao: intencao, em: hojeTexto() });
+    try { localStorage.setItem(chaveAprendidas(), JSON.stringify(lista.slice(-200))); } catch (e) { /* segue */ }
+  }
+  // A frase aprendida mais parecida: todas as palavras dela estão na frase
+  // nova (numa de 3 palavras ou mais, pode faltar uma). Fica com a que
+  // acerta mais palavras.
+  function intencaoAprendida(original) {
+    var nova = assinaturaDaFrase(original);
+    if (!nova.length) return '';
+    var melhor = null;
+    aprendidas().forEach(function (x) {
+      var ps = String(x.chave || '').split(' ').filter(Boolean);
+      if (!ps.length) return;
+      var acertos = ps.filter(function (w) { return nova.indexOf(w) >= 0; }).length;
+      if (ps.length - acertos > (ps.length >= 3 ? 1 : 0)) return;
+      if (!melhor || acertos > melhor.n) melhor = { n: acertos, intencao: x.intencao };
+    });
+    return melhor ? melhor.intencao : '';
+  }
+
+  var OPCOES_ENSINAR = ['Foi um gasto', 'Foi um recebimento', 'Ver saldo', 'Ver fatura', 'Quem me deve', 'Gastos do mês', 'Deixa pra lá'];
+  var INTENCOES_ENSINAR = ['gasto', 'recebimento', 'saldo', 'fatura', 'devedores', 'gastos', ''];
+
+  function executarIntencao(c, intencao, original) {
+    var t = normalConversa(original);
+    if (intencao === 'gasto' || intencao === 'recebimento') return lerMensagemNova(c, t, original, intencao === 'gasto' ? 'saida' : 'entrada');
+    if (intencao === 'saldo') return respostaSaldo(t);
+    if (intencao === 'fatura') return respostaFatura(null);
+    if (intencao === 'devedores') return respostaDevedores();
+    if (intencao === 'gastos') return respostaGastos(t);
+    return null;
+  }
+
+  function enviarEnsinada(original, intencao) {
+    var frase = anonimizarFrase(original);
+    if (!frase || !(NUVEM.ligada && sessaoNuvem && eu()) || (typeof cofre !== 'undefined' && cofre.ativo)) return;
+    pedirNuvem('/rest/v1/conversa_nao_entendidas', {
+      metodo: 'POST', corpo: { frase: ('=' + intencao + ': ' + frase).slice(0, 200), user_id: eu() },
+      cabecalhos: { 'Prefer': 'return=minimal' }
+    }).catch(function () { /* segue */ });
+  }
+
   function normalConversa(t) {
     return semAcentoSimples(t).replace(/[!?;]/g, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -33053,6 +33114,22 @@
   function responderEtapa(c, t, original) {
     var p = c.pendente;
     if (!p || !p.etapa) return null;
+    if (p.etapa === 'ensinar') {
+      var e = escolhaDaResposta(t, OPCOES_ENSINAR);
+      if (e < 0) {
+        if (/^(deixa|esquece|cancela|nada|nao|não)$/.test(t)) e = OPCOES_ENSINAR.length - 1;
+        else return null;
+      }
+      var frase = p.frase;
+      c.pendente = null;
+      if (e === OPCOES_ENSINAR.length - 1) return { texto: 'Tudo bem. Se quiser, tente de outro jeito.', opcoes: [] };
+      aprenderFrase(frase, INTENCOES_ENSINAR[e]);
+      enviarEnsinada(frase, INTENCOES_ENSINAR[e]);
+      var feito = executarIntencao(c, INTENCOES_ENSINAR[e], frase);
+      if (feito && c.pendente) c.pendente.etapa = feito.etapa || '';
+      var aviso = 'Aprendi! 🧠 Da próxima vez que você escrever assim, eu já entendo.';
+      return feito ? { texto: aviso + '\n\n' + feito.texto, opcoes: feito.opcoes, etapa: feito.etapa } : { texto: aviso, opcoes: [] };
+    }
     if (/^(cancela|cancelar|nao|não|deixa|esquece|para)$/.test(t) && p.etapa !== 'confirmar') {
       c.pendente = null;
       return { texto: 'Tudo bem, não lancei nada.', opcoes: [] };
@@ -33066,6 +33143,9 @@
       }
       if (i < 0) return null;
       p.tipo = i === 0 ? 'saida' : 'entrada';
+      // Frase sem verbo que a pessoa explicou ("120 pizza" → gasto): fica
+      // aprendida, da próxima vez não pergunto.
+      if (p.original) aprenderFrase(p.original, i === 0 ? 'gasto' : 'recebimento');
       if (p.contaId && p.tipo === 'entrada' && ehCartao(achar(estado.contas, p.contaId))) p.contaId = '';
     } else if (p.etapa === 'valor') {
       var v = valorDaFrase(t);
@@ -33102,14 +33182,14 @@
   }
 
   // Lê uma mensagem nova (não é resposta de etapa).
-  function lerMensagemNova(c, t, original) {
+  function lerMensagemNova(c, t, original, tipoForcado) {
     if (!t) return respostaAjuda();
     if (/^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|menu|ajuda|help|comandos|o que voce faz|\?)$/.test(t) || /\b(ajuda|como funciona|o que voce faz)\b/.test(t)) return respostaAjuda();
     if (/^(desfazer|desfaz|desfaca|apaga o ultimo|apagar o ultimo|errei)$/.test(t) || /\bdesfaz/.test(t)) return respostaDesfazer(c);
     if (/^(obrigad[oa]|valeu|vlw|brigad[oa]|show|top|beleza)$/.test(t)) return { texto: 'Por nada! 😉', opcoes: [] };
     var valor = valorDaFrase(t);
     var querSaber = /\b(quanto|qual|quais|quem|mostra|ver|me diz|consulta)\b/.test(t) || /\?$/.test(String(original).trim());
-    if (!valor || querSaber) {
+    if (!tipoForcado && (!valor || querSaber)) {
       if (/\b(quem (me )?deve|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
       if (/\bfatura|\bdevo no cartao\b|\bcartao\b/.test(t) && !/\bgast/.test(t)) {
         var ac = contaDaFrase(t);
@@ -33118,10 +33198,17 @@
       if (/\bsaldo\b|\bquanto (eu )?tenho\b|\bquanto tem\b|\bdinheiro na conta\b/.test(t)) return respostaSaldo(t);
       if (/\b(quanto gastei|gastos|gastei|despesas|resumo do mes|resumo|como (estou|to|ta))\b/.test(t)) return respostaGastos(t);
     }
-    var tipo = VERBOS_ENTRADA.test(t) && !VERBOS_SAIDA.test(t.replace(/\b(me pagou|pagou|pagaram)\b/g, '')) ? 'entrada'
-      : VERBOS_SAIDA.test(t) ? 'saida' : '';
+    var tipo = tipoForcado || (VERBOS_ENTRADA.test(t) && !VERBOS_SAIDA.test(t.replace(/\b(me pagou|pagou|pagaram)\b/g, '')) ? 'entrada'
+      : VERBOS_SAIDA.test(t) ? 'saida' : '');
+    // Frase parecida com uma que a pessoa já me ensinou ("rachei a conta
+    // do bar" = gasto): vale como se tivesse o verbo.
+    if (!tipo) {
+      var ensinada = intencaoAprendida(original);
+      if (ensinada === 'gasto') tipo = 'saida';
+      else if (ensinada === 'recebimento') tipo = 'entrada';
+    }
     if (!valor && !tipo) return null;
-    if (!valor && tipo && querSaber) return null;
+    if (!valor && tipo && querSaber && !tipoForcado) return null;
     var data = dataDaFrase(t);
     var conta = contaDaFrase(t);
     // Valor sem verbo só vale em frase curta ("120 pizza"); numa frase
@@ -33137,6 +33224,7 @@
     };
     if (p.tipo === 'entrada' && p.contaId && ehCartao(achar(estado.contas, p.contaId))) p.contaId = '';
     p.descricao = descricaoDaFrase(original, [valor && valor.trecho, data && data.trecho, conta && conta.trecho].filter(Boolean).map(normalConversa));
+    if (!p.tipo) p.original = String(original).slice(0, 200);
     c.pendente = p;
     var r = proximoPasso(c);
     if (c.pendente) c.pendente.etapa = r.etapa || '';
@@ -33153,8 +33241,16 @@
       r = lerMensagemNova(c, t, original);
     }
     if (!r) {
+      var aprendida = intencaoAprendida(original);
+      if (aprendida) {
+        r = executarIntencao(c, aprendida, original);
+        if (r && c.pendente) c.pendente.etapa = r.etapa || '';
+      }
+    }
+    if (!r) {
       guardarNaoEntendida(original);
-      r = { texto: 'Não entendi essa. 😅 Tente assim: "gastei 50 de gasolina", "recebi 200 no pix", "saldo" ou "quem me deve".', opcoes: ['Ajuda'] };
+      c.pendente = { etapa: 'ensinar', frase: String(original).slice(0, 200) };
+      r = { texto: 'Não entendi essa. 😅 Me ensina? O que você quis dizer?', opcoes: OPCOES_ENSINAR };
     }
     return { texto: r.texto, opcoes: r.opcoes || [] };
   }
@@ -33169,6 +33265,7 @@
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado".',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
+          'Não entendi? Eu pergunto o que você quis dizer (gasto, recebimento, saldo…). Você toca na opção e eu aprendo na hora: da próxima vez que escrever parecido, já entendo. Isso fica guardado neste aparelho.',
           'Não sou uma IA: sigo regras. O que eu não entender vai, sem nomes, números nem valores, para o servidor do Finanz. Uma vez por dia essas frases são lidas para eu aprender a responder, e depois são apagadas.',
           'Com a "Senha dos dados" ligada, nada disso sai do aparelho.',
           'Em breve: a mesma conversa pelo WhatsApp.']));

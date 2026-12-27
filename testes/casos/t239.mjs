@@ -2,7 +2,8 @@
 // depois vai atender o WhatsApp. Entende frases curtas, pergunta o que falta
 // com opções, confirma antes de lançar, desfaz, responde saldo, fatura,
 // devedores e gastos do mês, e guarda o que não entende sem nomes nem
-// números. Dados fictícios.
+// números. Quando não entende, pergunta o que era e aprende na hora.
+// Dados fictícios.
 import { chromium, dir, ENDERECO } from '../comum.mjs';
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch: true })).newPage();
@@ -134,6 +135,29 @@ const ne = await page.evaluate(() => Object.keys(localStorage).filter(k => k.ind
 await page.waitForTimeout(600);
 conferir('29b. e manda para o servidor só a frase anonimizada', enviados.length === 1 && /\[cliente\]/.test(enviados[0]) && !/Exemplo|345/.test(enviados[0]), enviados.join(' | '));
 conferir('29. e guarda a frase sem o nome do cliente nem o número', /\[cliente\]/.test(ne) && /000/.test(ne) && !/Exemplo|345/.test(ne), ne);
+
+// Ensinar na hora: quando não entende, pergunta o que era e aprende.
+conferir('33. ao não entender, pergunta o que era, com opções', /Me ensina\?/.test(r) && (await page.locator('#folha .conversa-opcao:has-text("Foi um gasto")').count()) === 1, r);
+r = await diz('deixa pra lá');
+r = await diz('rachei com a galera a conta do bar 80');
+conferir('34. frase nova também pergunta', /Me ensina\?/.test(r), r);
+r = await diz('Foi um gasto');
+conferir('35. "Foi um gasto": aprende e segue o lançamento com o valor da frase', /Aprendi!/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
+r = await diz('cancelar');
+r = await diz('rachei a conta do bar 45 ontem');
+conferir('36. frase parecida depois: já entende como gasto, sem perguntar de novo', !/Me ensina|Não entendi|gasto ou um recebimento/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
+r = await diz('cancelar');
+r = await diz('e a bufunfa');
+r = await diz('Ver saldo');
+conferir('37. ensinar uma consulta: "Ver saldo" responde o saldo', /Aprendi!/.test(r) && /850,00/.test(r), r);
+await page.screenshot({ path: dir + '/z239-conversa-ensinar.png' });
+r = await diz('cade a bufunfa');
+conferir('38. e da próxima vez responde direto', /850,00/.test(r) && !/Me ensina/.test(r), r);
+r = await diz('80 pizza');
+conferir('40. "120 pizza" explicado como gasto antes: "80 pizza" já vai como gasto', !/gasto ou um recebimento|Me ensina/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
+r = await diz('cancelar');
+const ens = await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('finanz.conversa.aprendidas') === 0).map(k => localStorage.getItem(k)).join(''));
+conferir('39. o que aprendeu fica guardado sem números', /rachei galera conta bar/.test(ens) && /pizza/.test(ens) && /bufunfa/.test(ens) && !/\d{2}/.test(ens.replace(/"em":"[^"]*"/g, '')), ens);
 
 // A conversa fica guardada: reabrindo, as mensagens continuam.
 await page.goBack(); await page.waitForTimeout(500);
