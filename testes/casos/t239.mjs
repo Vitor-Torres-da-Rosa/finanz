@@ -47,7 +47,7 @@ await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeou
 conferir('1. o Mais tem o cartão "Automações" com "Conversar com o Finanz"', await page.locator('#telaMais .cartao-automacoes .botao-conversa').count() === 1);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(700);
 conferir('2. abre a conversa com a ajuda e o "i"', /Conversar com o Finanz/.test(limpo(await page.textContent('#folhaTitulo'))) &&
-  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
+  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v2"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
 
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
@@ -126,9 +126,13 @@ conferir('27. "gasto" segue a conversa', /Saiu de qual conta\?|Lançar assim\?|E
 r = await diz('cancelar');
 
 // Não entendida: guarda sem nome nem número.
+const enviados = [];
+page.on('request', rq => { if (rq.method() === 'POST' && /\/rest\/v1\/conversa_nao_entendidas/.test(rq.url())) enviados.push(rq.postData() || ''); });
 r = await diz('aquela parada do Cliente Exemplo de 345 que te falei');
 conferir('28. frase solta: responde que não entendeu, com exemplos', /Não entendi/.test(r), r);
 const ne = await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('finanz.conversa.naoEntendidas') === 0).map(k => localStorage.getItem(k)).join(''));
+await page.waitForTimeout(600);
+conferir('29b. e manda para o servidor só a frase anonimizada', enviados.length === 1 && /\[cliente\]/.test(enviados[0]) && !/Exemplo|345/.test(enviados[0]), enviados.join(' | '));
 conferir('29. e guarda a frase sem o nome do cliente nem o número', /\[cliente\]/.test(ne) && /000/.test(ne) && !/Exemplo|345/.test(ne), ne);
 
 // A conversa fica guardada: reabrindo, as mensagens continuam.

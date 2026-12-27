@@ -32662,9 +32662,19 @@
     var lista = naoEntendidas();
     var frase = anonimizarFrase(texto);
     if (!frase) return;
+    var nova = !lista.some(function (x) { return x.frase === frase; });
     lista = lista.filter(function (x) { return x.frase !== frase; });
     lista.push({ frase: frase, em: hojeTexto() });
     try { localStorage.setItem(chaveNaoEntendidas(), JSON.stringify(lista.slice(-100))); } catch (e) { /* segue */ }
+    // Vai também para o servidor, para eu aprender a responder (pedido de
+    // 27/12/2026). Com a senha dos dados ligada, nada sai do aparelho: a
+    // promessa ali é que só a pessoa lê o que é dela.
+    if (nova && NUVEM.ligada && sessaoNuvem && eu() && !(typeof cofre !== 'undefined' && cofre.ativo)) {
+      pedirNuvem('/rest/v1/conversa_nao_entendidas', {
+        metodo: 'POST', corpo: { frase: frase.slice(0, 200), user_id: eu() },
+        cabecalhos: { 'Prefer': 'return=minimal' }
+      }).catch(function () { /* sem a tabela ou sem rede: fica só aqui */ });
+    }
   }
 
   function normalConversa(t) {
@@ -33148,11 +33158,12 @@
       folha.classList.add('folha-conversa');
       var cab = juntar(no('div', 'cabeca-resumo cabeca-conversa'),
         no('div', 'cabeca-conversa-texto', 'Escreva como no WhatsApp. Eu entendo frases curtas de dinheiro e sempre confirmo antes de lançar.'),
-        botaoDeInfo('automacoes.conversa', 'Conversar com o Finanz', [
+        botaoDeInfo('automacoes.conversa.v2', 'Conversar com o Finanz', [
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado".',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
-          'Não sou uma IA: sigo regras. O que eu não entender fica numa lista sem nomes, números nem valores, para eu aprender frases novas nas próximas versões.',
+          'Não sou uma IA: sigo regras. O que eu não entender vai, sem nomes, números nem valores, para o servidor do Finanz. Uma vez por dia essas frases são lidas para eu aprender a responder, e depois são apagadas.',
+          'Com a "Senha dos dados" ligada, nada disso sai do aparelho.',
           'Em breve: a mesma conversa pelo WhatsApp.']));
       folha.appendChild(cab);
       var lista = no('div', 'conversa-lista');
@@ -33171,7 +33182,7 @@
       if (naoEnt.length) {
         var det = no('details', 'conversa-nao-entendidas');
         det.appendChild(no('summary', null, 'O que eu não entendi (' + naoEnt.length + ')'));
-        det.appendChild(no('p', 'ajuda', 'Guardado sem nomes, números nem valores. Serve para eu aprender frases novas.'));
+        det.appendChild(no('p', 'ajuda', 'Guardado sem nomes, números nem valores. Uma vez por dia eu aprendo com essas frases e passo a responder.'));
         naoEnt.slice(-20).reverse().forEach(function (x) { det.appendChild(no('div', 'conversa-ne-item', '“' + x.frase + '”')); });
         det.appendChild(botao('btn btn-fantasma conversa-ne-apagar', 'Apagar a lista', function () {
           try { localStorage.removeItem(chaveNaoEntendidas()); } catch (e) { /* segue */ }
