@@ -32763,12 +32763,41 @@
   function textoDeBloqueio(p) {
     return '⛔ O chat está bloqueado por mensagens fora do assunto. Ele volta ' + horaCurta(p.ate) + '.';
   }
+  // A contagem de verdade fica no servidor (conversa_punicoes, migração 32):
+  // apagar os dados do navegador ou trocar de aparelho não tira o bloqueio.
+  // Aqui fica só uma cópia, para responder na hora e sem internet.
+  function guardarPunicao(p) {
+    try { localStorage.setItem(chavePunicao(), JSON.stringify(p)); } catch (e) { /* segue */ }
+  }
+  function punicaoDoServidor(linha) {
+    if (!linha) return { avisos: 0, ate: 0, ultimo: 0 };
+    return { avisos: +linha.avisos || 0, ate: Date.parse(linha.ate) || 0, ultimo: linha.ultimo ? Date.parse(linha.ultimo) || Date.now() : Date.now() };
+  }
+  function nuvemDaPunicao() { return !!(NUVEM.ligada && sessaoNuvem && eu()); }
+  function buscarPunicao() {
+    if (!nuvemDaPunicao()) return Promise.resolve(punicao());
+    return pedirNuvem('/rest/v1/conversa_punicoes?select=avisos,ate,ultimo').then(function (lista) {
+      if (Array.isArray(lista)) {
+        var local = punicao();
+        var srv = punicaoDoServidor(lista[0]);
+        // Advertência feita sem internet ainda não chegou lá: fica a maior.
+        guardarPunicao(local.avisos > srv.avisos && local.ultimo > (srv.ultimo || 0) ? local : srv);
+      }
+      return punicao();
+    }, function () { return punicao(); });
+  }
   function advertir(c) {
     var p = punicao();
     p.avisos += 1; p.ultimo = Date.now();
     var min = BLOQUEIOS_MIN[Math.min(p.avisos - 1, BLOQUEIOS_MIN.length - 1)];
     if (min) p.ate = Date.now() + min * 60000;
-    try { localStorage.setItem(chavePunicao(), JSON.stringify(p)); } catch (e) { /* segue */ }
+    guardarPunicao(p);
+    if (nuvemDaPunicao()) {
+      pedirNuvem('/rest/v1/rpc/registrar_advertencia', { metodo: 'POST', corpo: {} }).then(function (linhas) {
+        var l = Array.isArray(linhas) ? linhas[0] : linhas;
+        if (l && l.avisos) guardarPunicao({ avisos: +l.avisos, ate: Date.parse(l.ate) || 0, ultimo: Date.now() });
+      }).catch(function () { /* sem rede: vale a cópia daqui */ });
+    }
     if (c) { c.pendente = null; c.aprendendo = null; }
     if (!min) return { texto: '⚠️ Aqui eu só falo do Finanz e do seu dinheiro. Essa mensagem não tem a ver com isso, e eu não vou aprender a responder. Se continuar, o chat fica bloqueado por um tempo.', opcoes: [] };
     var tempo = min >= 1440 ? '24 horas' : min >= 60 ? '1 hora' : min + ' minutos';
@@ -33247,7 +33276,10 @@
     if (/^(obrigad[oa]|valeu|vlw|brigad[oa]|show|top|beleza)$/.test(t)) return { texto: 'Por nada! 😉', opcoes: [] };
     var valor = valorDaFrase(t);
     var querSaber = /\b(quanto|qual|quais|quem|mostra|ver|me diz|consulta)\b/.test(t) || /\?$/.test(String(original).trim());
-    if (!tipoForcado && (!valor || querSaber)) {
+    // "Como cadastro um cartão?", "onde vejo a fatura?": pergunta sobre o app,
+    // não pedido de dados da conta. Vai para as regras ensinadas.
+    var sobreOApp = /\b(como|onde)\b/.test(t) && !/\bquanto\b/.test(t);
+    if (!tipoForcado && !sobreOApp && (!valor || querSaber)) {
       if (/\b(quem (me )?deve|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
       if (/\bfatura|\bdevo no cartao\b|\bcartao\b/.test(t) && !/\bgast/.test(t)) {
         var ac = contaDaFrase(t);
@@ -33302,6 +33334,7 @@
     var c = carregarConversa();
     var pun = punicao();
     if (pun.ate && Date.now() < pun.ate) return { texto: textoDeBloqueio(pun), opcoes: [] };
+    if (FORA_DO_ASSUNTO.test(normalConversa(original).toLowerCase())) { var adv = advertir(c); guardarConversa(); return adv; }
     var t = normalConversa(original);
     var r = responderEtapa(c, t, original);
     if (!r) {
@@ -33315,7 +33348,6 @@
         if (r && c.pendente) c.pendente.etapa = r.etapa || '';
       }
     }
-    if (!r && FORA_DO_ASSUNTO.test(normalConversa(original).toLowerCase())) r = advertir(c);
     if (!r) {
       if (guardarNaoEntendida(original)) {
         c.aprendendo = { frase: String(original).slice(0, 200), desde: Date.now() };
@@ -33435,7 +33467,7 @@
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Mande a foto da nota ou do comprovante no 📷: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.',
           'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?". Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
-          'Só falo do Finanz e de dinheiro. Mensagem ofensiva, absurda ou sobre algo ilegal recebe uma advertência; se repetir, o chat fica bloqueado por 10 minutos, depois 1 hora, depois 24 horas.',
+          'Só falo do Finanz e de dinheiro. Mensagem ofensiva, absurda ou sobre algo ilegal recebe uma advertência; se repetir, o chat fica bloqueado por 10 minutos, depois 1 hora, depois 24 horas. A contagem fica no servidor e some 30 dias depois da última advertência.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
           'Não sei responder? Eu aprendo na hora: a frase vai, sem nomes, números nem valores, para o servidor do Finanz, a Claude me ensina a resposta e eu respondo em seguida, normalmente em poucos minutos.',
           'Foto que eu não sei ler: vai só o texto dela, sem o cabeçalho da loja, sem CPF ou nome e sem nenhum número. A foto em si não sai do aparelho.',
@@ -33545,7 +33577,9 @@
         if (r.aprendendo) esperarAprender();
       }
       pintar();
-      // Ao abrir: traz as regras novas e responde o que estava esperando.
+      // Ao abrir: confere o bloqueio no servidor, traz as regras novas e
+      // responde o que estava esperando.
+      buscarPunicao();
       buscarRegras().then(function () {
         var r = respostaAprendida(c);
         if (r) { c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes }); guardarConversa(); pintar(); }

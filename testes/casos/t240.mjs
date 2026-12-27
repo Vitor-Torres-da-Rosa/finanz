@@ -62,6 +62,17 @@ for (const nome of ['nota-mercado', 'comprovante-loja']) {
 }
 const regras = [];
 await page.route('**/rest/v1/conversa_regras*', rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(regras) }));
+// O servidor da contagem de advertências (conversa_punicoes), simulado.
+let agoraPagina = new Date(2026, 11, 27, 9, 0, 0).getTime();
+const srvPun = { avisos: 0, ate: 0 };
+await page.route('**/rest/v1/rpc/registrar_advertencia*', rt => {
+  srvPun.avisos += 1;
+  const min = [0, 10, 60, 1440][Math.min(srvPun.avisos - 1, 3)];
+  srvPun.ate = agoraPagina + min * 60000;
+  rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ avisos: srvPun.avisos, ate: new Date(srvPun.ate).toISOString() }]) });
+});
+await page.route('**/rest/v1/conversa_punicoes*', rt => rt.fulfill({ status: 200, contentType: 'application/json',
+  body: JSON.stringify(srvPun.avisos ? [{ avisos: srvPun.avisos, ate: new Date(srvPun.ate).toISOString(), ultimo: new Date(agoraPagina).toISOString() }] : []) }));
 const enviados = [];
 page.on('request', rq => { if (rq.method() === 'POST' && /\/rest\/v1\/conversa_nao_entendidas/.test(rq.url())) enviados.push(rq.postData() || ''); });
 
@@ -135,14 +146,19 @@ await page.goBack(); await page.waitForTimeout(400);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(1200);
 r = await diz('qual a capital da franca');
 conferir('18. o que a Claude marcou como fora do assunto: 2ª vez bloqueia por 10 minutos', /bloqueado por 10 minutos/.test(r), r);
+await page.waitForTimeout(500);
+conferir('18b. a contagem foi para o servidor', srvPun.avisos === 2, JSON.stringify(srvPun));
+await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('finanz.conversa.punicao') === 0).forEach(k => localStorage.removeItem(k)));
+await page.goBack(); await page.waitForTimeout(400);
+await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(1200);
 r = await diz('saldo');
-conferir('19. bloqueado: nem o saldo responde', /O chat está bloqueado/.test(r) && !/850,00/.test(r), r);
+conferir('19. apagando a cópia do aparelho, continua bloqueado (veio do servidor): nem o saldo responde', /O chat está bloqueado/.test(r) && !/Saldo de hoje/.test(r), r);
 await page.goBack(); await page.waitForTimeout(400);
 conferir('20. o resto do app segue funcionando', await page.locator('#telaMais .botao-conversa').isVisible());
-await page.clock.setFixedTime(new Date(2026, 11, 27, 9, 12, 0));
+await page.clock.setFixedTime(new Date(2026, 11, 27, 9, 12, 0)); agoraPagina = new Date(2026, 11, 27, 9, 12, 0).getTime();
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(800);
 r = await diz('saldo');
-conferir('21. passados os 10 minutos, volta a responder', /850,00/.test(r), r);
+conferir('21. passados os 10 minutos, volta a responder', /Saldo de hoje/.test(r), r);
 r = await diz('que porra de app');
 conferir('22. 3ª vez: bloqueio de 1 hora', /bloqueado por 1 hora/.test(r), r);
 await page.screenshot({ path: dir + '/z240-bloqueio.png' });
