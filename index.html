@@ -390,6 +390,7 @@
   .conversa-envio { display:flex; gap:8px; align-items:center; position:sticky; bottom:0; padding:8px 0 4px; background: #08080A; }
   .conversa-envio .conversa-campo { flex:1 1 auto; min-width:0; margin:0; }
   .conversa-envio .conversa-enviar { width:auto; flex:0 0 auto; margin:0; padding-left:18px; padding-right:18px; }
+  .conversa-envio .conversa-foto { width:auto; flex:0 0 auto; margin:0; padding-left:12px; padding-right:12px; font-size:18px; }
   .conversa-nao-entendidas { margin-top:14px; color: var(--suave); font-size:14px; }
   .conversa-nao-entendidas summary { cursor:pointer; padding:6px 0; }
   .conversa-ne-item { padding:4px 0; }
@@ -32725,7 +32726,7 @@
   function buscarRegras() {
     if (buscandoRegras) return buscandoRegras;
     if (!NUVEM.ligada) return Promise.resolve(regrasEnsinadas());
-    buscandoRegras = pedirNuvem('/rest/v1/conversa_regras?select=palavras,intencao,resposta,categoria,subcategoria&limit=2000')
+    buscandoRegras = pedirNuvem('/rest/v1/conversa_regras?select=*&limit=2000')
       .then(function (lista) {
         if (Array.isArray(lista)) { try { localStorage.setItem(CHAVE_REGRAS, JSON.stringify(lista)); } catch (e) { /* segue */ } }
         return regrasEnsinadas();
@@ -32736,17 +32737,18 @@
 
   // A regra mais parecida: todas as palavras dela estão na frase nova (numa
   // de 3 palavras ou mais, pode faltar uma). Fica com a que acerta mais.
-  var INTENCOES_VALIDAS = /^(gasto|recebimento|saldo|fatura|devedores|gastos|texto)$/;
+  var INTENCOES_VALIDAS = /^(gasto|recebimento|saldo|fatura|devedores|gastos|texto)$/; // 'imagem' só serve à leitura de foto
   function regraAprendida(original) {
     var nova = assinaturaDaFrase(original);
     if (!nova.length) return null;
     var melhor = null;
     var todas = aprendidas().map(function (x) { return { chave: x.chave, intencao: x.intencao }; })
       .concat(regrasEnsinadas().map(function (x) {
-        return { chave: semAcentoSimples(String(x.palavras || '')).toLowerCase(), intencao: x.intencao, resposta: x.resposta, categoria: x.categoria, subcategoria: x.subcategoria };
+        return { chave: semAcentoSimples(String(x.palavras || '')).toLowerCase(), intencao: x.intencao, resposta: x.resposta, categoria: x.categoria, subcategoria: x.subcategoria, canal: x.canal || '' };
       }));
     todas.forEach(function (x) {
       if (!INTENCOES_VALIDAS.test(String(x.intencao || ''))) return;
+      if (x.canal && x.canal !== 'todos' && x.canal !== canalConversa) return;
       if (x.intencao === 'texto' && !x.resposta) return;
       var ps = String(x.chave || '').split(' ').filter(Boolean);
       if (!ps.length) return;
@@ -32763,7 +32765,11 @@
 
   function executarIntencao(c, intencao, original, regra) {
     var t = normalConversa(original);
-    if (intencao === 'texto') return { texto: String((regra && regra.resposta) || '').slice(0, 1200), opcoes: [] };
+    if (intencao === 'texto') {
+      var txt = String((regra && regra.resposta) || '').slice(0, 1200);
+      if (canalConversa === 'whatsapp' && (!regra || regra.canal !== 'whatsapp')) txt = 'No app do Finanz: ' + txt;
+      return { texto: txt, opcoes: [] };
+    }
     if (intencao === 'gasto' || intencao === 'recebimento') return lerMensagemNova(c, t, original, intencao === 'gasto' ? 'saida' : 'entrada', regra);
     if (intencao === 'saldo') return respostaSaldo(t);
     if (intencao === 'fatura') return respostaFatura(null);
@@ -33116,6 +33122,10 @@
   }
 
   function respostaAjuda() {
+    if (canalConversa === 'whatsapp') return {
+      texto: 'Oi! Sou o Finanz. Pode escrever do seu jeito:\n• gastei 50 de gasolina ontem\n• recebi 1500 do cliente no pix\n• saldo\n• fatura\n• quem me deve\n• quanto gastei com mercado\nOu mande a foto da nota. Antes de lançar eu sempre confirmo.',
+      opcoes: ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês']
+    };
     return {
       texto: 'Pode escrever do seu jeito. Por exemplo:\n' +
         '• gastei 50 de gasolina ontem no nubank\n• recebi 1500 do cliente no pix\n• saldo\n• fatura\n• quem me deve\n• quanto gastei com mercado\n' +
@@ -33243,8 +33253,15 @@
     return r;
   }
 
+  // De onde a pessoa fala (pedido de 27/12/2026): 'app' (dentro do Finanz,
+  // pode perguntar sobre o próprio app) ou 'whatsapp' (informações da conta
+  // e lançar gastos e receitas; pergunta sobre o app vira "No app do
+  // Finanz…"). As regras ensinadas dizem onde valem: app, whatsapp ou todos.
+  var canalConversa = 'app';
+
   // A porta de entrada: recebe a frase e devolve { texto, opcoes }.
-  function responderConversa(original) {
+  function responderConversa(original, opcoesDeCanal) {
+    canalConversa = (opcoesDeCanal && opcoesDeCanal.canal) === 'whatsapp' ? 'whatsapp' : 'app';
     var c = carregarConversa();
     var t = normalConversa(original);
     var r = responderEtapa(c, t, original);
@@ -33270,12 +33287,92 @@
     return { texto: r.texto, opcoes: r.opcoes || [], aprendendo: !!r.aprendendo };
   }
 
+  // Foto no chat (pedido de 27/12/2026): o leitor do próprio app
+  // (lerFotoDaNota, o mesmo da compra de mercado) tira o texto da foto, no
+  // aparelho. Daqui sai o valor (A PAGAR, TOTAL ou um rótulo ensinado), a
+  // loja e a data, e vira um gasto para confirmar. Foto que eu não sei ler:
+  // vai para o servidor só o TEXTO, sem cabeçalho (loja/endereço), sem
+  // linhas de CPF/consumidor e com todo número virando 0, para a Claude me
+  // ensinar onde fica o valor naquele tipo de nota.
+  function valorPorRotuloEnsinado(texto) {
+    var rotulos = regrasEnsinadas().filter(function (x) {
+      return x.intencao === 'imagem' && x.palavras && (!x.canal || x.canal === 'todos' || x.canal === canalConversa);
+    }).map(function (x) { return semAcentoSimples(String(x.palavras)).toLowerCase().split(/\s+/).filter(Boolean); });
+    if (!rotulos.length) return 0;
+    var linhas = String(texto || '').split(/\r?\n/);
+    for (var i = 0; i < linhas.length; i++) {
+      var l = semAcentoSimples(linhas[i]).toLowerCase();
+      var m = DINHEIRO_NA_NOTA.exec(linhas[i].replace(/\s+/g, ' ').trim());
+      if (!m) continue;
+      for (var k = 0; k < rotulos.length; k++) {
+        if (rotulos[k].every(function (w) { return l.indexOf(w) >= 0; })) return centavosDaNota(m[1]);
+      }
+    }
+    return 0;
+  }
+  function dataDaImagem(texto) {
+    var re = /\b(\d{2})\/(\d{2})\/(\d{2,4})\b/g, m;
+    while ((m = re.exec(String(texto || '')))) {
+      var ano = m[3].length === 2 ? '20' + m[3] : m[3];
+      var d = ano + '-' + m[2] + '-' + m[1];
+      if (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31 && d <= hojeTexto() && d >= somaDias(hojeTexto(), -400)) return d;
+    }
+    return hojeTexto();
+  }
+  function anonimizarTextoDeImagem(texto) {
+    var linhas = String(texto || '').split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    return linhas.slice(3)
+      .filter(function (l) { return !/CPF|CNPJ|CONSUMIDOR|CLIENTE|NOME|ENDERE|\bRUA\b|\bAV\b|FONE|TEL|E-?MAIL|@/i.test(l); })
+      .map(function (l) { return anonimizarFrase(l); })
+      .join('\n').slice(0, 1500);
+  }
+  function lerImagemDaConversa(c, texto, jaEnviada) {
+    var nota = lerTextoDaNota(texto);
+    var valor = nota.aPagar || nota.total || valorPorRotuloEnsinado(texto);
+    if (valor > 0) {
+      c.pendente = {
+        tipo: 'saida', valor: valor, data: dataDaImagem(texto), contaId: '', soCartao: false,
+        descricao: nota.local || 'Compra', categoria: '', subcategoria: ''
+      };
+      var r = proximoPasso(c);
+      if (c.pendente) c.pendente.etapa = r.etapa || '';
+      return { texto: 'Li a foto: ' + emReais(valor) + (nota.local ? ' em ' + nota.local : '') + '.\n\n' + r.texto, opcoes: r.opcoes };
+    }
+    if (jaEnviada) return null;
+    var anon = anonimizarTextoDeImagem(texto);
+    if (podeAprender() && anon.replace(/[\s0]/g, '').length >= 8) {
+      pedirNuvem('/rest/v1/conversa_nao_entendidas', {
+        metodo: 'POST', corpo: { frase: '📷 foto', texto_imagem: anon, user_id: eu() },
+        cabecalhos: { 'Prefer': 'return=minimal' }
+      }).catch(function () { /* segue */ });
+      c.aprendendo = { frase: '📷 foto', textoImagem: String(texto).slice(0, 4000), desde: Date.now() };
+      return { texto: 'Ainda não sei ler essa foto. 🧠 Estou aprendendo agora, um instante…', opcoes: [], aprendendo: true };
+    }
+    return { texto: 'Não consegui achar o valor nessa foto. 😅 Tente uma foto mais de perto e reta, ou escreva: "gastei 50 no mercado".', opcoes: [] };
+  }
+
+  // Para o WhatsApp, que não tem botões: as opções viram lista numerada
+  // (o cérebro já entende a resposta pelo número).
+  function responderWhatsapp(original) {
+    var r = responderConversa(original, { canal: 'whatsapp' });
+    guardarConversa();
+    var ops = r.opcoes || [];
+    return r.texto + (ops.length ? '\n\n' + ops.map(function (o, i) { return (i + 1) + ') ' + o; }).join('\n') : '');
+  }
+  window.finanzResponderWhatsapp = responderWhatsapp;
+
   // Frase esperando a Claude ensinar: devolve a resposta quando a regra
   // chega (ou null). Depois de 5 minutos para de esperar na tela, mas a
   // frase continua: quando a regra chegar, respondo na próxima vez.
   var ESPERA_APRENDER = 5 * 60 * 1000;
   function respostaAprendida(c) {
     if (!c.aprendendo) return null;
+    if (c.aprendendo.textoImagem) {
+      var ri = lerImagemDaConversa(c, c.aprendendo.textoImagem, true);
+      if (!ri) return null;
+      c.aprendendo = null;
+      return { texto: 'Aprendi a ler essa foto! 🧠\n\n' + ri.texto, opcoes: ri.opcoes || [] };
+    }
     var regra = regraAprendida(c.aprendendo.frase);
     if (!regra) return null;
     var frase = c.aprendendo.frase;
@@ -33292,11 +33389,14 @@
       folha.classList.add('folha-conversa');
       var cab = juntar(no('div', 'cabeca-resumo cabeca-conversa'),
         no('div', 'cabeca-conversa-texto', 'Escreva como no WhatsApp. Eu entendo frases curtas de dinheiro e sempre confirmo antes de lançar.'),
-        botaoDeInfo('automacoes.conversa.v3', 'Conversar com o Finanz', [
+        botaoDeInfo('automacoes.conversa.v4', 'Conversar com o Finanz', [
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado".',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
+          'Mande a foto da nota ou do comprovante no 📷: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.',
+          'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?".',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
           'Não sei responder? Eu aprendo na hora: a frase vai, sem nomes, números nem valores, para o servidor do Finanz, a Claude me ensina a resposta e eu respondo em seguida, normalmente em poucos minutos.',
+          'Foto que eu não sei ler: vai só o texto dela, sem o cabeçalho da loja, sem CPF ou nome e sem nenhum número. A foto em si não sai do aparelho.',
           'Cada coisa é ensinada uma vez só. Depois eu respondo sozinho, para todo mundo que escrever parecido. A frase é apagada do servidor depois de lida.',
           'Com a "Senha dos dados" ligada, nada disso sai do aparelho.',
           'Em breve: a mesma conversa pelo WhatsApp.']));
@@ -33311,7 +33411,19 @@
       campo.setAttribute('enterkeyhint', 'send');
       var enviar = botao('btn btn-ouro conversa-enviar', 'Enviar', function () { mandar(campo.value); });
       campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mandar(campo.value); } });
-      juntar(linha, campo, enviar);
+      var foto = botao('btn btn-fantasma conversa-foto', '📷', function () {
+        var inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.className = 'conversa-arquivo'; inp.style.display = 'none';
+        inp.addEventListener('change', function () {
+          var arq = inp.files && inp.files[0];
+          inp.remove();
+          if (arq) mandarFoto(arq);
+        });
+        document.body.appendChild(inp);
+        inp.click();
+      });
+      foto.setAttribute('aria-label', 'Mandar foto da nota');
+      juntar(linha, foto, campo, enviar);
       folha.appendChild(linha);
       var naoEnt = naoEntendidas();
       if (naoEnt.length) {
@@ -33363,6 +33475,21 @@
             }
           });
         }, 8000);
+      }
+      function mandarFoto(arq) {
+        c.msgs.push({ de: 'eu', texto: '📷 Foto' });
+        var lendo = { de: 'finanz', texto: 'Lendo a foto…', opcoes: [] };
+        c.msgs.push(lendo);
+        pintar();
+        lerFotoDaNota(arq).then(function (texto) {
+          var r = lerImagemDaConversa(c, texto, false);
+          lendo.texto = r.texto; lendo.opcoes = r.opcoes || [];
+          guardarConversa(); pintar();
+          if (r.aprendendo) esperarAprender();
+        }, function () {
+          lendo.texto = 'Não consegui ler essa foto agora. Tente de novo ou escreva o gasto.';
+          guardarConversa(); pintar();
+        });
       }
       function mandar(texto) {
         texto = String(texto || '').trim();
