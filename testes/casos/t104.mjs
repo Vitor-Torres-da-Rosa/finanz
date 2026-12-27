@@ -143,7 +143,10 @@ conferir('7. "Vence em" virou campo de data, não texto fixo',
   campos.length === 2, campos.length + ' campo(s)');
 
 // o primeiro é o vencimento, o segundo é a data do pagamento
-await campos[0].fill('2026-12-25');
+// Um vencimento 30 dias à frente: a data fixa de antes (25/12/2026) virou
+// passado e o pagamento de hoje deixou de ser "antes do vencimento".
+const vencFuturo = (() => { const d = new Date(Date.now() + 30 * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+await campos[0].fill(vencFuturo);
 await page.waitForTimeout(900);
 const comNovoVenc = limpo(await page.textContent('#folha'));
 conferir('8. o recado acompanha a data nova na hora',
@@ -166,7 +169,7 @@ console.log('parcelas (inteira):', listaParcelas);
 // depois do "vencia", justamente porque uma data só não responde se
 // pagou em dia.
 conferir('9. a lista mostra as duas datas na parcela paga',
-  /Vencimento 25\/12\/2026\s*Paga em \d\d\/\d\d\/\d{4}/.test(listaParcelas),
+  new RegExp('Vencimento ' + vencFuturo.split('-').reverse().join('/') + '\\s*Paga em \\d\\d/\\d\\d/\\d{4}').test(listaParcelas),
   (listaParcelas.match(/Vencimento[^R]*/) || ['(não achei)'])[0]);
 
 // E a prova de que gravou mesmo: reabrir e ler o campo.
@@ -176,7 +179,7 @@ const vencGravado = await page.evaluate(() => {
   return cs.length ? cs[0].value : '(sem campo)';
 });
 conferir('10. e o campo reabre com o vencimento novo',
-  vencGravado === '2026-12-25', vencGravado);
+  vencGravado === vencFuturo, vencGravado);
 await page.screenshot({ path: dir+'/o03-vencimento-editado.png', fullPage: true });
 
 await browser.close();
