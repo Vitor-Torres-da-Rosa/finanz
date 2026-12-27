@@ -1,0 +1,115 @@
+// Chat mais esperto (pedido de 27/12/2026): "o cliente já pagou todas" dá
+// baixa nas parcelas sem perguntar valor (com confirmação e desfazer), e
+// toda resposta tem "↻ Reavaliar", que manda frase e resposta (sem nomes
+// nem números) para a Claude revisar; a regra revisada vale antes da
+// resposta pronta. Os atalhos somem enquanto o chat processa. Dados fictícios.
+import { chromium, dir, ENDERECO } from '../comum.mjs';
+import path from 'path';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch: true })).newPage();
+const erros = [];
+page.on('pageerror', e => { erros.push(e.message); console.log('PAGEERROR:', e.message); });
+let falhas = 0;
+const conferir = (rotulo, ok, achado) => { if (!ok) falhas++; console.log((ok ? 'ok   ' : 'FALHA') + ' · ' + rotulo + (achado === undefined ? '' : ' · ' + achado)); };
+const limpo = (t) => (t || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+
+await page.clock.setFixedTime(new Date(2026, 11, 27, 9, 0, 0));
+await page.goto(ENDERECO, { waitUntil:'networkidle' }); await page.waitForTimeout(400);
+await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem('finanz.privado', '0'); });
+await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1600);
+await page.evaluate(() => { document.getElementById('entrada').scrollTop = 99999; });
+await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(500);
+const c = page.locator('.ent-campo input');
+await c.nth(0).fill('Fulana'); await c.nth(1).fill('t241-' + Date.now() + '-' + process.pid + '@exemplo.com'); await c.nth(3).fill('senha123');
+await page.click('.btn-dourado:has-text("Continuar")'); await page.waitForTimeout(400);
+await page.click('.btn-dourado:has-text("Continuar")'); await page.waitForTimeout(400);
+await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(3000);
+
+await page.evaluate(() => new Promise(res => {
+  const m = Math.random().toString(36).slice(2, 8);
+  const nu = m + 'nu', ca = m + 'ca', c6 = m + 'c6', cli = m + 'cl', sv = m + 'sv';
+  const parcelas = [];
+  for (let i = 0; i < 4; i++) parcelas.push({ id: m + 'p' + i, clienteId: cli, servicoId: sv, numero: i + 1, total: 4, valor: 50000, vencimento: i < 3 ? '2026-' + String(10 + i).padStart(2, '0') + '-10' : '2027-01-10', minimo: 0, jurosAtraso: 0, quitadaEm: '', pagamentoId: '' });
+  const dados = {
+    contas: [{ id: nu, nome: 'Nubank Exemplo', tipo: 'Conta corrente', saldoInicial: 100000 },
+             { id: ca, nome: 'Carteira', tipo: 'Dinheiro físico', saldoInicial: 20000 },
+             { id: c6, nome: 'Cartão C6', tipo: 'Cartão de crédito', saldoInicial: 0, fechamento: 5, vencimento: 12 }],
+    lancamentos: [{ id: m + 'a', tipo: 'saida', valor: 30000, descricao: 'Supermercado Exemplo', categoria: 'Alimentação', subcategoria: 'Mercado', data: '2026-12-03', contaId: nu }],
+    clientes: [{ id: cli, nome: 'Cliente Exemplo', telefone: '(51) 90000-0000', endereco: '', obs: '', whatsapp: true }],
+    servicos: [{ id: sv, clienteId: cli, nome: 'Serviço Exemplo', tipo: 'Serviço', valor: 200000, data: '2026-09-20', obs: '', despesas: [] }],
+    parcelas, pagamentos: [] };
+  const f = new File([JSON.stringify({ app: 'finanz', dados })], 'b.json', { type: 'application/json' });
+  const inp = document.getElementById('arquivoRestaurar'); const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files;
+  inp.dispatchEvent(new Event('change')); setTimeout(() => res(true), 900);
+}));
+await page.click('#dialogoAcoes button:has-text("Restaurar")'); await page.waitForTimeout(3000);
+
+
+
+const regras = [];
+await page.route('**/rest/v1/conversa_regras*', rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(regras) }));
+await page.route('**/rest/v1/conversa_punicoes*', rt => rt.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+const enviados = [];
+page.on('request', rq => { if (rq.method() === 'POST' && /\/rest\/v1\/conversa_nao_entendidas/.test(rq.url())) enviados.push(rq.postData() || ''); });
+
+await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
+await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
+const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
+const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
+const dizer = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(500); };
+
+conferir('1. abre com a saudação e os 4 atalhos', /Olá, Fulana!/.test(await ultima()) && (await opcoes()).length === 4, (await opcoes()).join('|'));
+await dizer('Atualiza pra mim que o cliente exemplo ja pagou todas');
+let u = await ultima();
+conferir('2. "pagou todas" não pergunta valor: mostra atraso e a vencer', /R\$ 1\.500,00 em atraso \(3 parcelas\)/.test(u) && /R\$ 500,00 a vencer/.test(u) && !/Qual foi o valor/.test(u), u);
+const ops2 = await opcoes();
+conferir('3. opções: só as atrasadas ou tudo', ops2.some(o => /Só as atrasadas/.test(o)) && ops2.some(o => /Tudo, até as a vencer/.test(o)), ops2.join('|'));
+await page.click('#folha .conversa-opcao:has-text("Só as atrasadas")'); await page.waitForTimeout(500);
+u = await ultima();
+conferir('4. confirma 1.500 com as 3 parcelas pagas e o que falta', /Registrar pagamento de R\$ 1\.500,00 de Cliente Exemplo, hoje/.test(u) && (u.match(/→ paga/g) || []).length === 3 && /ainda faltam R\$ 500,00/.test(u), u);
+await page.click('#folha .conversa-opcao:has-text("Sim")'); await page.waitForTimeout(600);
+u = await ultima();
+conferir('5. registrado: 3 parcelas pagas', /Pronto! ✅ Pagamento de R\$ 1\.500,00/.test(u) && /3 parcelas marcadas como pagas/.test(u), u);
+await dizer('quem me deve');
+conferir('6. ninguém mais em atraso', /Ninguém está em atraso/.test(await ultima()), await ultima());
+await dizer('desfazer');
+conferir('7. desfazer volta as parcelas', /Desfeito: o pagamento de Cliente Exemplo/.test(await ultima()), await ultima());
+await dizer('quem me deve');
+conferir('8. o atraso voltou', /1 cliente em atraso, somando R\$ 1\.500,00/.test(await ultima()), await ultima());
+await dizer('o exemplo me pagou 200');
+u = await ultima();
+conferir('9. com valor: entra na parcela mais antiga', /Registrar pagamento de R\$ 200,00/.test(u) && /entra R\$ 200,00, fica faltando R\$ 300,00/.test(u), u);
+await dizer('não');
+conferir('10. "não" cancela', /não registrei nada/.test(await ultima()), await ultima());
+await dizer('cliente exemplo pagou tudo inclusive as a vencer');
+u = await ultima();
+conferir('11. "inclusive as a vencer" vai direto para os 2.000', /Registrar pagamento de R\$ 2\.000,00/.test(u) && /Com isso fica tudo pago/.test(u), u);
+await dizer('sim');
+conferir('12. tudo pago', /Não deve mais nada/.test(await ultima()), await ultima());
+await dizer('cliente exemplo pagou todas');
+conferir('13. sem parcela em aberto: avisa', /não tem parcela em aberto/.test(await ultima()), await ultima());
+
+// Reavaliar
+await dizer('saldo');
+const nReav = await page.locator('#folha .cv-reavaliar').count();
+conferir('14. as respostas têm "↻ Reavaliar"', nReav >= 5, nReav);
+const antes = enviados.length;
+await page.locator('#folha .cv-reavaliar').last().click(); await page.waitForTimeout(700);
+const env = enviados.slice(antes).join(' ');
+conferir('15. manda frase e resposta, sem números', /REAVALIAR/.test(env) && /saldo/.test(env) && !/[1-9]/.test(env.replace(/"user_id":"[^"]*"/, '')), env.slice(0, 200));
+conferir('16. "Vou revisar" e a bolha de aprendendo', /Vou revisar essa resposta/.test(await ultima()) && await page.locator('#folha .conversa-aprendendo').count() === 1);
+conferir('17. atalhos somem enquanto processa', await page.locator('#folha .conversa-rapidos').count() === 0);
+await page.screenshot({ path: dir + '/t241-reavaliando.png' });
+regras.push({ palavras: 'saldo', intencao: 'texto', resposta: 'Resposta revisada de teste.', categoria: '', subcategoria: '', canal: 'todos', antes: true, atualizado_em: '2026-12-27T12:00:30Z', criado_em: '2026-12-27T12:00:30Z' });
+await page.waitForTimeout(9500);
+u = await ultima();
+conferir('18. chega "Revisei!" com a resposta nova', /Revisei! 🧠/.test(u) && /Resposta revisada de teste/.test(u), u);
+conferir('19. atalhos voltam', (await opcoes()).length === 4, (await opcoes()).join('|'));
+await dizer('saldo');
+conferir('20. a regra revisada vale antes da resposta pronta', /Resposta revisada de teste/.test(await ultima()) && !/Saldo de hoje/.test(await ultima()), await ultima());
+await page.screenshot({ path: dir + '/t241-fim.png' });
+
+conferir('21. sem erro na página', !erros.length, erros.join(' | '));
+console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
+await browser.close();
+process.exit(falhas ? 1 : 0);

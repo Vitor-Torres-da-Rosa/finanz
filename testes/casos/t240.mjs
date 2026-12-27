@@ -78,9 +78,10 @@ page.on('request', rq => { if (rq.method() === 'POST' && /\/rest\/v1\/conversa_n
 
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
-const ultima = async () => limpo(await page.locator('#folha .conversa-finanz').last().textContent());
+const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 const diz = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(250); return ultima(); };
 const mandaFoto = async (arq) => {
+  await page.click('#folha .cv-brilho'); await page.waitForTimeout(200);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#folha .conversa-foto')]);
   await fc.setFiles(arq);
   await page.waitForTimeout(400);

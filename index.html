@@ -380,20 +380,97 @@
   }
   .chip[aria-pressed="true"] { background: var(--dourado); border-color: transparent; color: #1A1408; font-weight: 600; }
   .chip-mais { border-style: dashed; color: var(--ouro); }
-  .cabeca-conversa { display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
-  .cabeca-conversa-texto { flex:1 1 auto; color: var(--suave); font-size:14px; line-height:1.45; }
-  .conversa-lista { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
-  .conversa-msg { max-width:86%; padding:10px 13px; border-radius:16px; font-size:15px; line-height:1.45; overflow-wrap:anywhere; }
-  .conversa-finanz { align-self:flex-start; background: rgba(255,255,255,.06); border:1px solid rgba(198,158,78,.22); border-bottom-left-radius:6px; }
-  .conversa-eu { align-self:flex-end; background: rgba(233,180,76,.18); border:1px solid rgba(233,180,76,.35); border-bottom-right-radius:6px; }
-  .conversa-rapidos { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
-  .conversa-envio { display:flex; gap:8px; align-items:center; position:sticky; bottom:0; padding:8px 0 4px; background: #08080A; }
-  .conversa-envio .conversa-campo { flex:1 1 auto; min-width:0; margin:0; }
-  .conversa-envio .conversa-enviar { width:auto; flex:0 0 auto; margin:0; padding-left:18px; padding-right:18px; }
-  .conversa-envio .conversa-foto { width:auto; flex:0 0 auto; margin:0; padding-left:12px; padding-right:12px; font-size:18px; }
-  .conversa-nao-entendidas { margin-top:14px; color: var(--suave); font-size:14px; }
-  .conversa-nao-entendidas summary { cursor:pointer; padding:6px 0; }
+  /* Chat em tela cheia (desenho do Vitor, 27/12/2026). */
+  #folha.folha-conversa { top:0; bottom:0; max-height:none; height:100%; border-radius:0; border-top:0; box-shadow:none;
+    padding:0 18px calc(18px + var(--baixo)); background:#050506; display:flex; flex-direction:column; overflow-y:auto; }
+  #folha.folha-conversa > .puxador, #folha.folha-conversa > .folha-titulo { display:none; }
+  .cv-fundo { position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(120% 60% at 110% 8%, transparent 58%, rgba(233,180,76,.22) 58.3%, transparent 58.9%),
+      radial-gradient(140% 70% at -20% 62%, transparent 62%, rgba(233,180,76,.16) 62.25%, transparent 62.8%),
+      radial-gradient(130% 55% at 120% 72%, transparent 60%, rgba(233,180,76,.14) 60.25%, transparent 60.8%),
+      radial-gradient(90% 50% at 85% 10%, rgba(233,180,76,.07), transparent 70%),
+      radial-gradient(90% 60% at 10% 95%, rgba(233,180,76,.06), transparent 70%),
+      #050506; }
+  .folha-conversa > *:not(.cv-fundo) { position:relative; z-index:1; }
+  .cv-topo { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:calc(18px + env(safe-area-inset-top)) 0 18px; }
+  .cv-marca { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 auto; overflow:hidden; }
+  .cv-icone { display:inline-flex; align-items:center; justify-content:center; line-height:0; }
+  .cv-icone svg { width:100%; height:100%; }
+  .cv-logo { width:46px; height:46px; flex:0 0 auto; }
+  .cv-divisor { width:1px; height:44px; background:linear-gradient(180deg, transparent, rgba(233,180,76,.75), transparent); flex:0 0 auto; }
+  .cv-nome { font-size:19px; font-weight:600; letter-spacing:.5em; color:#F4EFE6; line-height:1.1; }
+  .cv-slogan { font-size:10px; letter-spacing:.06em; color:#E9B44C; margin-top:5px; white-space:nowrap; }
+  .cv-topo-botoes { display:flex; gap:10px; flex:0 0 auto; }
+  .cv-redondo { width:46px; height:46px; border-radius:50%; padding:0; margin:0; background:radial-gradient(circle at 50% 35%, #1A140B, #0A0907);
+    border:1px solid rgba(233,180,76,.55); color:#E9B44C; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer;
+    box-shadow:0 0 14px rgba(233,180,76,.10); }
+  .cv-pro .cv-icone { width:20px; height:20px; }
+  .cv-pro-texto { font-size:10px; font-weight:700; color:#F4EFE6; letter-spacing:.04em; margin-top:1px; }
+  .cv-config .cv-icone { width:24px; height:24px; }
+  .cv-menu { display:none; position:absolute; z-index:5; background:#120F0A; border:1px solid rgba(233,180,76,.4); border-radius:16px; padding:6px;
+    box-shadow:0 14px 34px rgba(0,0,0,.7); min-width:220px; }
+  .cv-menu.aberto { display:block; }
+  .folha-conversa > .cv-menu:not(.cv-menu-acoes) { right:18px; top:calc(80px + env(safe-area-inset-top)); position:absolute; z-index:30; }
+  .folha-conversa > .cv-menu-acoes { position:sticky; bottom:84px; left:0; align-self:flex-start; margin-bottom:-1px; z-index:30; }
+  .cv-menu-linha { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:11px 12px; margin:0; background:none; border:0;
+    border-radius:10px; color:#F4EFE6; font-size:15px; text-align:left; cursor:pointer; }
+  .cv-menu-linha:hover, button.cv-menu-linha:active { background:rgba(233,180,76,.08); }
+  details.cv-menu-linha { display:block; color: var(--suave); font-size:14px; }
+  .conversa-nao-entendidas summary { cursor:pointer; }
   .conversa-ne-item { padding:4px 0; }
+  .conversa-lista { display:flex; flex-direction:column; gap:22px; padding:6px 0 14px; flex:1 0 auto; }
+  .cv-linha { display:flex; align-items:center; gap:12px; }
+  .cv-linha-eu { justify-content:flex-end; }
+  .cv-avatar { width:52px; height:52px; flex:0 0 auto; border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center;
+    border:1px solid rgba(233,180,76,.6); background:radial-gradient(circle at 50% 35%, #17120A, #070605); box-shadow:0 0 16px rgba(233,180,76,.12); }
+  .cv-avatar-finanz .cv-icone { width:32px; height:32px; }
+  .cv-avatar-eu { width:44px; height:44px; color:#E9B44C; }
+  .cv-avatar-eu .cv-icone { width:24px; height:24px; }
+  .cv-online { position:absolute; top:1px; right:1px; width:11px; height:11px; border-radius:50%; background:#F7D58C; box-shadow:0 0 8px rgba(247,213,140,.9); }
+  .conversa-msg { max-width:calc(100% - 76px); padding:16px 20px; border-radius:24px; font-size:16px; line-height:1.4; overflow-wrap:anywhere; }
+  .conversa-finanz { background:linear-gradient(180deg, rgba(34,32,30,.92), rgba(18,17,16,.92)); border:1px solid rgba(255,255,255,.10);
+    box-shadow:0 10px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05); color:#F4EFE6; }
+  .conversa-eu { background:linear-gradient(180deg, #5A4318, #3A2B10); border:1px solid rgba(233,180,76,.75); color:#FFF8EA;
+    box-shadow:0 8px 22px rgba(0,0,0,.45), 0 0 14px rgba(233,180,76,.12); }
+  .cv-titulo { font-size:17px; color:#F7F2EA; }
+  .cv-reavaliar { display:inline-flex; margin:10px 0 -4px; padding:4px 0; background:none; border:0; color:#C9A45C; font-size:13px; cursor:pointer; opacity:.85; }
+  .cv-texto { font-size:15.5px; color:#B9B3AA; margin-top:4px; }
+  .cv-destaque { position:relative; padding-left:34px; }
+  .cv-destaque::before { content:''; position:absolute; left:18px; top:18px; bottom:18px; width:2px; border-radius:2px; background:#E9B44C; }
+  .cv-destaque .cv-titulo { font-size:20px; }
+  .conversa-aprendendo { display:flex; flex-direction:column; gap:6px; }
+  .conversa-aprendendo-tempo { font-size:12.5px; color:#9E978C; }
+  .conversa-rapidos { display:grid; grid-template-columns:auto auto; justify-content:center; gap:14px 0; padding:2px 0 0; }
+  .cv-atalho { display:flex; align-items:center; gap:10px; padding:6px 14px; white-space:nowrap; margin:0; background:none; border:0; color:#EDE7DC; font-size:15px; cursor:pointer;
+    text-align:left; position:relative; min-height:40px; }
+  .cv-atalho .cv-icone { width:24px; height:24px; color:#E9B44C; flex:0 0 auto; }
+  .conversa-rapidos .cv-atalho:nth-child(odd)::after { content:''; position:absolute; right:0; top:6px; bottom:6px; width:1px; background:rgba(233,180,76,.55); }
+  .conversa-rapidos.cv-opcoes .cv-atalho { border:1px solid rgba(233,180,76,.45); border-radius:999px; justify-content:center; margin:0 5px; }
+  .conversa-rapidos.cv-opcoes .cv-atalho::after { display:none; }
+  .conversa-envio { position:sticky; bottom:0; display:flex; align-items:center; gap:10px; margin-top:auto; padding:0 0 0 18px; height:64px; border-radius:999px;
+    border:1px solid rgba(233,180,76,.6); background:linear-gradient(180deg, #0E0C09, #070605); box-shadow:0 -8px 24px rgba(5,5,6,.9), 0 0 18px rgba(233,180,76,.08); }
+  .cv-brilho { width:32px; height:32px; padding:0; margin:0; background:none; border:0; color:#E9B44C; cursor:pointer; flex:0 0 auto; }
+  .cv-brilho .cv-icone { width:28px; height:28px; }
+  .conversa-envio .conversa-campo { flex:1 1 auto; min-width:0; margin:0; background:transparent; border:0; box-shadow:none; color:#F4EFE6; font-size:16px; padding:0 4px; height:100%; }
+  .conversa-envio .conversa-campo::placeholder { color:#8E887E; }
+  .conversa-envio .conversa-campo:focus { outline:none; box-shadow:none; }
+  .conversa-enviar { width:64px; height:64px; margin:-1px; border-radius:50%; flex:0 0 auto; padding:0; cursor:pointer; color:#E9B44C;
+    background:radial-gradient(circle at 50% 35%, #1B150C, #090807); border:1px solid rgba(233,180,76,.6); }
+  .conversa-enviar .cv-icone { width:26px; height:26px; }
+  .conversa-pontos { display:inline-flex; gap:4px; height:10px; align-items:center; }
+  .conversa-pontos i { width:7px; height:7px; border-radius:50%; background:#E9B44C; opacity:.35; animation: pontoConversa 1.2s infinite ease-in-out; }
+  .conversa-pontos i:nth-child(2) { animation-delay:.2s; }
+  .conversa-pontos i:nth-child(3) { animation-delay:.4s; }
+  @keyframes pontoConversa { 0%, 80%, 100% { opacity:.35; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
+  .bolha-conversa { position:fixed; right:16px; bottom:calc(88px + env(safe-area-inset-bottom)); z-index:60; width:54px; height:54px; border-radius:50%;
+    border:1px solid rgba(233,180,76,.55); background:linear-gradient(180deg,#2A2112,#14100A); box-shadow:0 8px 24px rgba(0,0,0,.55);
+    display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; }
+  .bolha-conversa-icone { font-size:24px; line-height:1; }
+  .bolha-conversa.esperando { animation: bolhaEsperando 1.6s infinite ease-in-out; }
+  @keyframes bolhaEsperando { 0%, 100% { box-shadow:0 0 0 0 rgba(233,180,76,.45), 0 8px 24px rgba(0,0,0,.55); } 50% { box-shadow:0 0 0 8px rgba(233,180,76,0), 0 8px 24px rgba(0,0,0,.55); } }
+  .bolha-conversa-nova { position:absolute; top:-3px; right:-3px; min-width:20px; height:20px; border-radius:10px; background:#E5484D; color:#fff;
+    font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 5px; }
   .chip-mais[aria-pressed="true"] { background: var(--cartao-2); border-color: var(--borda);
                                     color: var(--ouro); font-weight: 400; }
 
@@ -32635,14 +32712,14 @@
     if (conversaEstado && conversaEstado.dono === chaveConversa()) return conversaEstado;
     var c = null;
     try { c = JSON.parse(localStorage.getItem(chaveConversa()) || 'null'); } catch (e) { c = null; }
-    conversaEstado = { dono: chaveConversa(), msgs: (c && c.msgs) || [], pendente: (c && c.pendente) || null, ultimos: (c && c.ultimos) || [], aprendendo: (c && c.aprendendo) || null };
+    conversaEstado = { dono: chaveConversa(), msgs: (c && c.msgs) || [], pendente: (c && c.pendente) || null, ultimos: (c && c.ultimos) || [], aprendendo: (c && c.aprendendo) || null, desfazerPg: (c && c.desfazerPg) || {}, ultimoClienteId: (c && c.ultimoClienteId) || '' };
     return conversaEstado;
   }
 
   function guardarConversa() {
     var c = carregarConversa();
     c.msgs = c.msgs.slice(-CONVERSA_MAX);
-    try { localStorage.setItem(chaveConversa(), JSON.stringify({ msgs: c.msgs, pendente: c.pendente, ultimos: c.ultimos.slice(-20), aprendendo: c.aprendendo || null })); } catch (e) { /* segue */ }
+    try { localStorage.setItem(chaveConversa(), JSON.stringify({ msgs: c.msgs, pendente: c.pendente, ultimos: c.ultimos.slice(-20), aprendendo: c.aprendendo || null, desfazerPg: c.desfazerPg || {}, ultimoClienteId: c.ultimoClienteId || '' })); } catch (e) { /* segue */ }
   }
 
   function naoEntendidas() {
@@ -32664,6 +32741,21 @@
     });
     t = t.replace(/\S+@\S+/g, '[email]').replace(/\d/g, '0');
     return t.replace(/(\[(conta|cliente)\]\s*)+/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+
+  // Reavaliar (pedido de 27/12/2026): a pessoa achou a resposta errada. A
+  // frase e a resposta dada vão, sem nomes nem números, para a Claude
+  // revisar; a regra revisada volta marcada "antes" e passa a valer antes
+  // do que o app respondia sozinho.
+  function pedirReavaliacao(c, frase, resposta) {
+    if (!podeAprender()) return { texto: 'Com a "Senha dos dados" ligada nada sai do aparelho, então não dá para eu revisar essa resposta.', opcoes: [] };
+    var anonResposta = String(resposta || '').split('\n').map(function (l) { return anonimizarFrase(l); }).filter(Boolean).join('\n').slice(0, 1500);
+    pedirNuvem('/rest/v1/conversa_nao_entendidas', {
+      metodo: 'POST', corpo: { frase: anonimizarFrase(frase).slice(0, 200), texto_imagem: '↻ REAVALIAR\nResposta que o chat deu:\n' + anonResposta, user_id: eu() },
+      cabecalhos: { 'Prefer': 'return=minimal' }
+    }).catch(function () { /* segue */ });
+    c.aprendendo = { frase: String(frase).slice(0, 200), desde: Date.now(), reavaliar: true };
+    return { texto: 'Vou revisar essa resposta. 🧠\nJá te respondo de novo, um instante…', opcoes: [], aprendendo: true };
   }
 
   function guardarNaoEntendida(texto) {
@@ -32803,15 +32895,18 @@
     var tempo = min >= 1440 ? '24 horas' : min >= 60 ? '1 hora' : min + ' minutos';
     return { texto: '⛔ Mensagem fora do assunto de novo. O chat fica bloqueado por ' + tempo + ' (volta ' + horaCurta(p.ate) + ').', opcoes: [] };
   }
-  function regraAprendida(original) {
+  function regraAprendida(original, soAntes, depoisDe) {
     var nova = assinaturaDaFrase(original);
     if (!nova.length) return null;
     var melhor = null;
     var todas = aprendidas().map(function (x) { return { chave: x.chave, intencao: x.intencao }; })
       .concat(regrasEnsinadas().map(function (x) {
-        return { chave: semAcentoSimples(String(x.palavras || '')).toLowerCase(), intencao: x.intencao, resposta: x.resposta, categoria: x.categoria, subcategoria: x.subcategoria, canal: x.canal || '' };
+        return { chave: semAcentoSimples(String(x.palavras || '')).toLowerCase(), intencao: x.intencao, resposta: x.resposta, categoria: x.categoria, subcategoria: x.subcategoria, canal: x.canal || '',
+          antes: !!x.antes, quando: Date.parse(x.atualizado_em || x.criado_em || '') || 0 };
       }));
     todas.forEach(function (x) {
+      if (soAntes && !x.antes) return;
+      if (depoisDe && !(x.quando > depoisDe)) return;
       if (!INTENCOES_VALIDAS.test(String(x.intencao || ''))) return;
       if (x.canal && x.canal !== 'todos' && x.canal !== canalConversa) return;
       if (x.intencao === 'texto' && !x.resposta) return;
@@ -33142,6 +33237,8 @@
       return { nome: c.nome, total: a.total, desde: a.desde };
     }).sort(function (a, b) { return b.total - a.total; });
     if (!lista.length) return { texto: 'Ninguém está em atraso agora. 👍', opcoes: [] };
+    var cv = carregarConversa();
+    cv.ultimoClienteId = lista.length === 1 ? (estado.clientes.filter(function (c) { return c.nome === lista[0].nome; })[0] || {}).id : '';
     var soma = lista.reduce(function (s, x) { return s + x.total; }, 0);
     return {
       texto: lista.length + (lista.length === 1 ? ' cliente em atraso' : ' clientes em atraso') + ', somando ' + emReais(soma) + ':\n' +
@@ -33187,6 +33284,41 @@
     };
   }
 
+  // "Mostrar dívidas": o que a pessoa deve (faturas dos cartões).
+  function respostaDividas() {
+    var cartoes = estado.contas.filter(ehCartao);
+    if (!cartoes.length) return { texto: 'Você não tem dívidas de cartão cadastradas. 👍', opcoes: [] };
+    var total = 0;
+    var linhas = cartoes.map(function (c) {
+      var f = faturaEmDestaque(c.id);
+      var valor = f.valorDestaque != null ? f.valorDestaque : Math.max((f.total || 0) - (f.pago || 0), 0);
+      total += valor;
+      return '• Fatura ' + c.nome + ': ' + emReais(valor) + (f.rotuloCurto ? ' (' + f.rotuloCurto.charAt(0).toLowerCase() + f.rotuloCurto.slice(1) + ')' : '');
+    });
+    return { texto: 'Suas dívidas: ' + emReais(total) + '\n' + linhas.join('\n'), opcoes: [] };
+  }
+
+  // "Resumo financeiro": saldo, o mês, o que tem a receber e a pagar.
+  function respostaResumo() {
+    var hoje = hojeTexto().split('-');
+    var f = faixaDoMes(+hoje[0], +hoje[1] - 1);
+    var tot = totaisDaLista(estado.lancamentos.filter(function (l) { return l.data >= f.de && l.data <= f.ate; }));
+    var receber = (estado.clientes || []).reduce(function (s, c) { return s + (clienteAtrasado(c.id) ? atrasoDoCliente(c.id).total : 0); }, 0);
+    var pagar = estado.contas.filter(ehCartao).reduce(function (s, c) {
+      var fa = faturaEmDestaque(c.id);
+      return s + (fa.valorDestaque != null ? fa.valorDestaque : Math.max((fa.total || 0) - (fa.pago || 0), 0));
+    }, 0);
+    return {
+      texto: 'Resumo de ' + MESES[+hoje[1] - 1] + '\n' +
+        '• Saldo nas contas: ' + emReais(totalEmContas()) + '\n' +
+        '• Entrou no mês: ' + emReais(tot.entradas) + '\n' +
+        '• Saiu no mês: ' + emReais(tot.saidas) + '\n' +
+        '• A receber em atraso: ' + emReais(receber) + '\n' +
+        '• Faturas a pagar: ' + emReais(pagar),
+      opcoes: []
+    };
+  }
+
   function respostaAjuda() {
     if (canalConversa === 'whatsapp') return {
       texto: 'Oi! Sou o Finanz. Pode escrever do seu jeito:\n• gastei 50 de gasolina ontem\n• recebi 1500 do cliente no pix\n• saldo\n• fatura\n• quem me deve\n• quanto gastei com mercado\nOu mande a foto da nota. Antes de lançar eu sempre confirmo.',
@@ -33202,6 +33334,7 @@
 
   function respostaDesfazer(c) {
     var id = c.ultimos.pop();
+    if (id && String(id).indexOf('pg:') === 0) return desfazerPagamentoCliente(c, String(id));
     var l = id ? achar(estado.lancamentos, id) : null;
     if (!l) return { texto: 'Não tem lançamento meu para desfazer agora.', opcoes: [] };
     excluirLancamentos([l.id]);
@@ -33217,6 +33350,10 @@
   function responderEtapa(c, t, original) {
     var p = c.pendente;
     if (!p || !p.etapa) return null;
+    if (p.acao === 'pgcliente') {
+      if (/^(cancela|cancelar|deixa|esquece|para)$/.test(t)) { c.pendente = null; return { texto: 'Tudo bem, não registrei nada.', opcoes: [] }; }
+      return etapaPagamentoCliente(c, t);
+    }
     if (/^(cancela|cancelar|nao|não|deixa|esquece|para)$/.test(t) && p.etapa !== 'confirmar') {
       c.pendente = null;
       return { texto: 'Tudo bem, não lancei nada.', opcoes: [] };
@@ -33268,23 +33405,226 @@
     return r;
   }
 
+  // Cliente pagou (pedido de 27/12/2026): "o cliente já pagou todas",
+  // "a maria me pagou 200". O chat acha o cliente pelo nome, vê as parcelas
+  // em aberto e dá baixa nelas como o app faz no "Registrar pagamento"
+  // (sem lançar no caixa, igual ao padrão de lá). Nunca pergunta um valor
+  // que o app já sabe.
+  var VERBO_PAGOU = /\b(pagou|pagaram|quitou|quitaram|acertou|acertaram|liquidou|depositou|pago|paga|pagas|quitad[oa]s?)\b/;
+  var TUDO_PAGO = /\b(tudo|todas?|todos|total|quitou|quitad[oa]s?|liquidou|o que (ele |ela )?devia|as parcelas|tudinho|integral)\b/;
+  function clientesDaFrase(t) {
+    var achados = [];
+    (estado.clientes || []).forEach(function (cl) {
+      var nome = normalConversa(cl.nome || '');
+      if (!nome) return;
+      var partes = nome.split(' ').filter(function (x) { return x.length >= 3; });
+      var pontos = temPalavra(t, nome) ? 100 : partes.filter(function (x) { return temPalavra(t, x); }).length;
+      if (pontos) achados.push({ cliente: cl, pontos: pontos });
+    });
+    if (!achados.length) return [];
+    var max = Math.max.apply(null, achados.map(function (a) { return a.pontos; }));
+    return achados.filter(function (a) { return a.pontos === max; }).map(function (a) { return a.cliente; });
+  }
+  function abertasDoCliente(id) {
+    return parcelasDoCliente(id).filter(function (x) { return !parcelaPaga(x); });
+  }
+  function faltaSemJuros(x) { return Math.max(x.valor - pagoNaParcela(x), 0); }
+  function somaFalta(lista) { return lista.reduce(function (s2, x) { return s2 + faltaSemJuros(x); }, 0); }
+  function parcelasTexto(n) { return n + (n === 1 ? ' parcela' : ' parcelas'); }
+
+  function comecarPagamentoCliente(c, t, cliente) {
+    var abertas = abertasDoCliente(cliente.id);
+    var nome = cliente.nome;
+    if (!abertas.length) { c.pendente = null; return { texto: nome + ' não tem parcela em aberto. 👍\nJá está tudo pago.', opcoes: [] }; }
+    var hoje = hojeTexto();
+    var atrasadas = abertas.filter(function (x) { return x.vencimento < hoje; });
+    var valor = valorDaFrase(t);
+    var p = { acao: 'pgcliente', clienteId: cliente.id, data: (dataDaFrase(t) || {}).data || hoje };
+    c.pendente = p;
+    if (valor) { p.valor = valor.centavos; return confirmarPagamentoCliente(c); }
+    if (TUDO_PAGO.test(t)) {
+      if (atrasadas.length && atrasadas.length < abertas.length && !/\b(a vencer|futuras|inclusive|ate as proximas|todas as parcelas do combinado)\b/.test(t)) {
+        p.escolhas = ['atrasadas', 'todas'];
+        p.etapa = 'pgescopo';
+        return {
+          texto: nome + ' tem ' + emReais(somaFalta(atrasadas)) + ' em atraso (' + parcelasTexto(atrasadas.length) + ') e mais ' +
+            emReais(somaFalta(abertas) - somaFalta(atrasadas)) + ' a vencer (' + parcelasTexto(abertas.length - atrasadas.length) + ').\nO que foi pago?',
+          opcoes: ['Só as atrasadas · ' + emReais(somaFalta(atrasadas)), 'Tudo, até as a vencer · ' + emReais(somaFalta(abertas))],
+          etapa: 'pgescopo'
+        };
+      }
+      p.valor = somaFalta(abertas);
+      return confirmarPagamentoCliente(c);
+    }
+    p.etapa = 'pgquanto';
+    var ops = [];
+    if (atrasadas.length) ops.push('O que estava atrasado · ' + emReais(somaFalta(atrasadas)));
+    ops.push('Tudo · ' + emReais(somaFalta(abertas)));
+    ops.push('Só a próxima parcela · ' + emReais(faltaSemJuros(abertas[0])));
+    p.escolhas = ops.map(function (o, i) { return atrasadas.length ? ['atrasadas', 'todas', 'proxima'][i] : ['todas', 'proxima'][i]; });
+    return { texto: 'Quanto ' + nome + ' pagou?\nEscolha abaixo ou escreva o valor.', opcoes: ops, etapa: 'pgquanto' };
+  }
+  function valorDaEscolhaPg(c, escolha) {
+    var abertas = abertasDoCliente(c.pendente.clienteId);
+    var hoje = hojeTexto();
+    if (escolha === 'atrasadas') return somaFalta(abertas.filter(function (x) { return x.vencimento < hoje; }));
+    if (escolha === 'proxima') return abertas.length ? faltaSemJuros(abertas[0]) : 0;
+    return somaFalta(abertas);
+  }
+  // Quais parcelas o valor quita, da mais antiga para a mais nova.
+  function efeitoDoPagamento(clienteId, valor) {
+    var resto = valor, quitadas = [], parcial = null;
+    abertasDoCliente(clienteId).forEach(function (x) {
+      if (resto <= 0) return;
+      var f = faltaSemJuros(x);
+      if (resto >= f) { quitadas.push(x); resto -= f; }
+      else { parcial = { parcela: x, valor: resto }; resto = 0; }
+    });
+    return { quitadas: quitadas, parcial: parcial, sobra: resto };
+  }
+  function confirmarPagamentoCliente(c) {
+    var p = c.pendente;
+    var cliente = achar(estado.clientes, p.clienteId);
+    var ef = efeitoDoPagamento(p.clienteId, p.valor);
+    var linhas = ef.quitadas.map(function (x) {
+      return '• ' + (x.total ? 'Parcela ' + x.numero + ' de ' + x.total : 'Parcela') + ' (' + dataBr(x.vencimento) + '): ' + emReais(faltaSemJuros(x)) + ' → paga';
+    });
+    if (ef.parcial) linhas.push('• ' + (ef.parcial.parcela.total ? 'Parcela ' + ef.parcial.parcela.numero + ' de ' + ef.parcial.parcela.total : 'Parcela') + ': entra ' + emReais(ef.parcial.valor) + ', fica faltando ' + emReais(faltaSemJuros(ef.parcial.parcela) - ef.parcial.valor));
+    if (ef.sobra > 0) linhas.push('• Sobram ' + emReais(ef.sobra) + ' além do que ele devia (não entram).');
+    var resta = somaFalta(abertasDoCliente(p.clienteId)) - (p.valor - ef.sobra);
+    p.etapa = 'pgconfirmar';
+    return {
+      texto: 'Registrar pagamento de ' + emReais(p.valor - ef.sobra) + ' de ' + cliente.nome + (p.data !== hojeTexto() ? ' em ' + dataBr(p.data) : ', hoje') + '?\n' +
+        linhas.join('\n') + '\n' + (resta > 0 ? 'Depois disso ainda faltam ' + emReais(resta) + '.' : 'Com isso fica tudo pago. ✅'),
+      opcoes: ['Sim', 'Não'], etapa: 'pgconfirmar'
+    };
+  }
+  function registrarPagamentoCliente(c) {
+    var p = c.pendente;
+    var cliente = achar(estado.clientes, p.clienteId);
+    var ef = efeitoDoPagamento(p.clienteId, p.valor);
+    var antes = JSON.stringify(estado.parcelas.filter(function (x) { return x.clienteId === p.clienteId; }));
+    var ids = [];
+    var porServico = {};
+    ef.quitadas.forEach(function (x) { (porServico[x.servicoId || ''] = porServico[x.servicoId || ''] || []).push({ parcela: x, valor: faltaSemJuros(x), fecha: true }); });
+    if (ef.parcial) (porServico[ef.parcial.parcela.servicoId || ''] = porServico[ef.parcial.parcela.servicoId || ''] || []).push({ parcela: ef.parcial.parcela, valor: ef.parcial.valor, fecha: false });
+    Object.keys(porServico).forEach(function (sv) {
+      porServico[sv].forEach(function (it) {
+        var id = novoId();
+        ids.push(id);
+        estado.pagamentos.push({
+          id: id, clienteId: p.clienteId, servicoId: it.parcela.servicoId || '', valor: it.valor, data: p.data,
+          parcelaId: it.parcela.id, lancamentoId: '', obs: 'Pelo chat', criadoEm: Date.now()
+        });
+        if (it.fecha) it.parcela.quitadaEm = p.data;
+      });
+      acertarParcelas(p.clienteId, null, null, sv);
+    });
+    renumerarCliente(p.clienteId);
+    comMotivo('pagamento de ' + cliente.nome + ' registrado pela conversa');
+    salvar();
+    if (typeof desenhar === 'function') desenhar();
+    c.ultimos.push('pg:' + p.clienteId + ':' + ids.join(','));
+    c.desfazerPg = c.desfazerPg || {};
+    c.desfazerPg[p.clienteId] = antes;
+    var total = p.valor - ef.sobra;
+    var resta = somaFalta(abertasDoCliente(p.clienteId));
+    c.pendente = null;
+    return {
+      texto: 'Pronto! ✅ Pagamento de ' + emReais(total) + ' de ' + cliente.nome + ' registrado.\n' +
+        (ef.quitadas.length ? parcelasTexto(ef.quitadas.length) + (ef.quitadas.length === 1 ? ' marcada como paga.' : ' marcadas como pagas.') + '\n' : '') +
+        (resta > 0 ? 'Ainda faltam ' + emReais(resta) + '.' : 'Não deve mais nada.') + ' Errou? Escreva "desfazer".',
+      opcoes: []
+    };
+  }
+  function desfazerPagamentoCliente(c, marca) {
+    var partes = marca.split(':');
+    var clienteId = partes[1], ids = (partes[2] || '').split(',').filter(Boolean);
+    var antes = c.desfazerPg && c.desfazerPg[clienteId];
+    estado.pagamentos = estado.pagamentos.filter(function (g) { return ids.indexOf(g.id) < 0; });
+    if (antes) {
+      try {
+        var velhas = JSON.parse(antes);
+        estado.parcelas = estado.parcelas.filter(function (x) { return x.clienteId !== clienteId; }).concat(velhas);
+      } catch (e) { /* segue */ }
+      delete c.desfazerPg[clienteId];
+    }
+    var cl = achar(estado.clientes, clienteId);
+    comMotivo('você desfez um pagamento registrado pela conversa');
+    salvar();
+    if (typeof desenhar === 'function') desenhar();
+    return { texto: 'Desfeito: o pagamento de ' + (cl ? cl.nome : 'cliente') + ' saiu e as parcelas voltaram como estavam.', opcoes: [] };
+  }
+  function etapaPagamentoCliente(c, t) {
+    var p = c.pendente;
+    if (p.etapa === 'pgescopo' || p.etapa === 'pgquanto') {
+      var v = valorDaFrase(t);
+      if (v && !/^\d\)?$/.test(t)) { p.valor = v.centavos; return confirmarPagamentoCliente(c); }
+      var i = escolhaDaResposta(t, (p.escolhas || []).map(function (e) { return { atrasadas: 'atrasadas', todas: 'tudo', proxima: 'proxima' }[e]; }));
+      if (i < 0) {
+        if (/\batras/.test(t)) i = p.escolhas.indexOf('atrasadas');
+        else if (/\b(tudo|todas|a vencer)\b/.test(t)) i = p.escolhas.indexOf('todas');
+        else if (/\bproxima\b/.test(t)) i = p.escolhas.indexOf('proxima');
+        else if (/^\d$/.test(t)) i = +t - 1;
+      }
+      if (i < 0 || !p.escolhas[i]) return null;
+      p.valor = valorDaEscolhaPg(c, p.escolhas[i]);
+      return confirmarPagamentoCliente(c);
+    }
+    if (p.etapa === 'pgcliente') {
+      var k = escolhaDaResposta(t, (p.escolhasCl || []).map(function (id) { var x = achar(estado.clientes, id); return x ? x.nome : ''; }));
+      if (k < 0) return null;
+      return comecarPagamentoCliente(c, p.frase || t, achar(estado.clientes, p.escolhasCl[k]));
+    }
+    if (p.etapa === 'pgconfirmar') {
+      if (/^(s|sim|ok|pode|isso|confirmo|confirma|certo|beleza|blz|manda|registra|bora|1)$/.test(t)) return registrarPagamentoCliente(c);
+      if (/^(n|nao|cancela|cancelar|deixa|esquece|2)$/.test(t)) { c.pendente = null; return { texto: 'Tudo bem, não registrei nada.', opcoes: [] }; }
+      var v2 = valorDaFrase(t);
+      if (v2) { p.valor = v2.centavos; return confirmarPagamentoCliente(c); }
+      return null;
+    }
+    return null;
+  }
+  function lerPagamentoCliente(c, t) {
+    if (!VERBO_PAGOU.test(t) || !(estado.clientes || []).length) return null;
+    if (/\b(paguei|pagar|pagamos|quanto|quem)\b/.test(t) && !/\b(ja pagou|me pagou)\b/.test(t)) return null;
+    var achados = clientesDaFrase(t);
+    if (!achados.length) {
+      // "me pagou tudo" logo depois de falar de um cliente.
+      if (c.ultimoClienteId && /\b(me pagou|pagou tudo|pagou todas|quitou)\b/.test(t)) {
+        var ul = achar(estado.clientes, c.ultimoClienteId);
+        if (ul) return comecarPagamentoCliente(c, t, ul);
+      }
+      return null;
+    }
+    if (achados.length > 1) {
+      c.pendente = { acao: 'pgcliente', etapa: 'pgcliente', frase: t, escolhasCl: achados.map(function (x) { return x.id; }) };
+      return { texto: 'Qual deles?', opcoes: achados.map(function (x) { return x.nome; }), etapa: 'pgcliente' };
+    }
+    c.ultimoClienteId = achados[0].id;
+    return comecarPagamentoCliente(c, t, achados[0]);
+  }
+
   // Lê uma mensagem nova (não é resposta de etapa).
   function lerMensagemNova(c, t, original, tipoForcado, regra) {
     if (!t) return respostaAjuda();
     if (/^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|menu|ajuda|help|comandos|o que voce faz|\?)$/.test(t) || /\b(ajuda|como funciona|o que voce faz)\b/.test(t)) return respostaAjuda();
     if (/^(desfazer|desfaz|desfaca|apaga o ultimo|apagar o ultimo|errei)$/.test(t) || /\bdesfaz/.test(t)) return respostaDesfazer(c);
     if (/^(obrigad[oa]|valeu|vlw|brigad[oa]|show|top|beleza)$/.test(t)) return { texto: 'Por nada! 😉', opcoes: [] };
+    if (!tipoForcado) { var pg = lerPagamentoCliente(c, t); if (pg) return pg; }
     var valor = valorDaFrase(t);
     var querSaber = /\b(quanto|qual|quais|quem|mostra|ver|me diz|consulta)\b/.test(t) || /\?$/.test(String(original).trim());
     // "Como cadastro um cartão?", "onde vejo a fatura?": pergunta sobre o app,
     // não pedido de dados da conta. Vai para as regras ensinadas.
     var sobreOApp = /\b(como|onde)\b/.test(t) && !/\bquanto\b/.test(t);
     if (!tipoForcado && !sobreOApp && (!valor || querSaber)) {
-      if (/\b(quem (me )?deve|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
+      if (/\b(quem (me )?deve|me devem|devem|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
       if (/\bfatura|\bdevo no cartao\b|\bcartao\b/.test(t) && !/\bgast/.test(t)) {
         var ac = contaDaFrase(t);
         return respostaFatura(ac && ac.conta && ehCartao(ac.conta) ? ac.conta : null);
       }
+      if (/\b(resumo financeiro|resumo geral|minhas financas|como estao (as )?(minhas )?financas)\b/.test(t)) return respostaResumo();
+      if (/\b(dividas?|minhas dividas|o que (eu )?devo|quanto (eu )?devo)\b/.test(t)) return respostaDividas();
       if (/\bsaldo\b|\bquanto (eu )?tenho\b|\bquanto tem\b|\bdinheiro na conta\b/.test(t)) return respostaSaldo(t);
       if (/\b(quanto gastei|gastos|gastei|despesas|resumo do mes|resumo|como (estou|to|ta))\b/.test(t)) return respostaGastos(t);
     }
@@ -33339,8 +33679,14 @@
     var r = responderEtapa(c, t, original);
     if (!r) {
       if (c.pendente && c.pendente.etapa) c.pendente = null;
-      r = lerMensagemNova(c, t, original);
+      // Regra revisada por "Reavaliar" vale antes do que eu já sabia.
+      var revisada = regraAprendida(original, true);
+      if (revisada) {
+        r = revisada.intencao === 'fora' ? advertir(c) : executarIntencao(c, revisada.intencao, original, revisada);
+        if (r && c.pendente) c.pendente.etapa = r.etapa || '';
+      }
     }
+    if (!r) r = lerMensagemNova(c, t, original);
     if (!r) {
       var aprendida = regraAprendida(original);
       if (aprendida) {
@@ -33351,7 +33697,7 @@
     if (!r) {
       if (guardarNaoEntendida(original)) {
         c.aprendendo = { frase: String(original).slice(0, 200), desde: Date.now() };
-        r = { texto: 'Ainda não sei essa. 🧠 Estou aprendendo agora, um instante…', opcoes: [], aprendendo: true };
+        r = { texto: 'Ainda não sei essa. 🤔\nEstou aprendendo agora, um instante…', opcoes: [], aprendendo: true };
       } else {
         r = { texto: 'Não entendi essa. 😅 Tente assim: "gastei 50 de gasolina", "recebi 200 no pix", "saldo" ou "quem me deve".', opcoes: ['Ajuda'] };
       }
@@ -33433,6 +33779,69 @@
   }
   window.finanzResponderWhatsapp = responderWhatsapp;
 
+  // Ícone no canto (pedido de 27/12/2026): aparece em qualquer tela quando a
+  // resposta que eu estava aprendendo chega com o chat fechado, ou sempre
+  // que o chat foi minimizado. Tocar abre o chat. "Sair" tira o ícone.
+  var CHAVE_BOLHA = 'finanz.conversa.minimizado';
+  var CHAVE_RESPOSTA_NOVA = 'finanz.conversa.respostaNova';
+  var ESTIMATIVA_APRENDER = '2 min';
+  function conversaNaTela() {
+    var f = $('folha');
+    return !!(f && f.classList.contains('aberta') && f.classList.contains('folha-conversa'));
+  }
+  function tempoDeEspera(desde) {
+    var s = Math.max(0, Math.round((Date.now() - (desde || Date.now())) / 1000));
+    if (s > 5 * 60) return 'Está demorando mais que o normal. Pode sair: eu aviso no canto da tela.';
+    return 'cerca de ' + ESTIMATIVA_APRENDER + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function bolhaAprendendo(c) {
+    var b = no('div', 'conversa-msg conversa-finanz conversa-aprendendo');
+    b.appendChild(juntar(no('span', 'conversa-pontos'), no('i'), no('i'), no('i')));
+    b.appendChild(no('span', 'conversa-aprendendo-texto', c.aprendendo && c.aprendendo.textoImagem ? 'Aprendendo a ler a foto…' : 'Aprendendo…'));
+    b.appendChild(no('span', 'conversa-aprendendo-tempo', tempoDeEspera(c.aprendendo && c.aprendendo.desde)));
+    return b;
+  }
+  function atualizarBolha() {
+    var c = carregarConversa();
+    var minimizado = false, nova = false;
+    try { minimizado = localStorage.getItem(CHAVE_BOLHA) === '1'; nova = localStorage.getItem(CHAVE_RESPOSTA_NOVA) === '1'; } catch (e) { /* segue */ }
+    var el = document.getElementById('bolhaConversa');
+    var mostrar = !conversaNaTela() && (minimizado || nova) && !!eu();
+    if (!mostrar) { if (el) el.remove(); return; }
+    if (!el) {
+      el = botao('bolha-conversa', null, function () { abrirConversa(); });
+      el.id = 'bolhaConversa';
+      el.setAttribute('aria-label', 'Abrir o chat do Finanz');
+      document.body.appendChild(el);
+    }
+    el.textContent = '';
+    el.appendChild(no('span', 'bolha-conversa-icone', '💬'));
+    el.classList.toggle('esperando', !!c.aprendendo && !nova);
+    if (nova) el.appendChild(no('span', 'bolha-conversa-nova', '1'));
+  }
+  // Fora do chat, segue esperando a regra; quando chega, a resposta entra
+  // na conversa e o ícone aparece no canto.
+  var vigiaGlobalConversa = null;
+  function vigiarAprendizado() {
+    if (vigiaGlobalConversa) return;
+    vigiaGlobalConversa = setInterval(function () {
+      if (!eu()) return;
+      var c = carregarConversa();
+      if (!c.aprendendo || Date.now() - c.aprendendo.desde > 30 * 60000) { clearInterval(vigiaGlobalConversa); vigiaGlobalConversa = null; atualizarBolha(); return; }
+      if (conversaNaTela()) return;
+      buscarRegras().then(function () {
+        if (conversaNaTela()) return;
+        var r = respostaAprendida(c);
+        if (!r) return;
+        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
+        guardarConversa();
+        try { localStorage.setItem(CHAVE_RESPOSTA_NOVA, '1'); } catch (e) { /* segue */ }
+        atualizarBolha();
+      });
+    }, 10000);
+  }
+  [3000, 9000].forEach(function (ms) { setTimeout(function () { if (eu() && carregarConversa().aprendendo) vigiarAprendizado(); atualizarBolha(); }, ms); });
+
   // Frase esperando a Claude ensinar: devolve a resposta quando a regra
   // chega (ou null). Depois de 5 minutos para de esperar na tela, mas a
   // frase continua: quando a regra chegar, respondo na próxima vez.
@@ -33445,7 +33854,8 @@
       c.aprendendo = null;
       return { texto: 'Aprendi a ler essa foto! 🧠\n\n' + ri.texto, opcoes: ri.opcoes || [] };
     }
-    var regra = regraAprendida(c.aprendendo.frase);
+    var reav = !!c.aprendendo.reavaliar;
+    var regra = reav ? regraAprendida(c.aprendendo.frase, true, c.aprendendo.desde - 60000) : regraAprendida(c.aprendendo.frase);
     if (!regra) return null;
     var frase = c.aprendendo.frase;
     c.aprendendo = null;
@@ -33453,39 +33863,118 @@
     var r = executarIntencao(c, regra.intencao, frase, regra);
     if (r && c.pendente) c.pendente.etapa = r.etapa || '';
     if (!r) return null;
-    return { texto: 'Aprendi! 🧠 Sobre “' + frase + '”:\n\n' + r.texto, opcoes: r.opcoes || [] };
+    return { texto: (reav ? 'Revisei! 🧠 Sobre “' : 'Aprendi! 🧠 Sobre “') + frase + '”:\n\n' + r.texto, opcoes: r.opcoes || [] };
+  }
+
+  // Ícones do chat (traço dourado), no desenho pedido em 27/12/2026.
+  var ICONES_CONVERSA = {
+    marca: '<svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="cvOuro" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#F7E2A8"/><stop offset=".45" stop-color="#E9B44C"/><stop offset="1" stop-color="#A8752A"/></linearGradient></defs><path fill="url(#cvOuro)" fill-rule="evenodd" d="M319.5 104.0L339.4 111.2L400.1 173.3L411.1 178.5L421.3 194.9L460.8 239.5L460.8 250.5L426.2 250.5L410.0 229.6L330.8 147.3L327.0 144.9L313.6 144.9L303.7 152.1L212.1 257.4L211.7 272.1L229.6 296.1L220.0 308.1L213.5 308.1L189.4 284.1L180.2 272.8L176.8 260.8L177.1 253.3L182.6 243.7L288.6 120.5L299.6 111.2L319.5 104.4ZM296.1 205.9L331.5 240.2L333.5 258.7L331.1 266.3L314.3 288.9L216.5 400.8L206.3 408.3L175.7 408.3L171.3 405.6L123.6 354.1L57.7 288.9L51.5 278.3L51.5 273.5L55.0 271.4L83.4 271.1L87.6 273.2L176.8 366.1L188.4 376.8L195.3 377.8L249.5 318.4L298.2 260.1L300.9 240.6L285.2 221.4L287.6 214.8L296.1 206.3ZM188.4 104.0L208.3 110.9L239.5 144.5L234.4 145.9L220.3 158.2L199.7 143.1L184.0 144.2L85.5 250.5L51.5 249.8L51.5 239.9L56.0 234.4L167.8 113.6L188.4 104.4ZM429.2 271.1L457.7 271.1L460.8 272.5L460.5 280.4L344.8 405.6L340.7 408.3L308.1 408.3L279.0 377.1L293.7 359.9L312.9 377.4L328.7 377.8L414.8 285.8L423.8 273.2L429.2 271.4ZM262.9 239.5L279.0 257.0L264.2 273.5L248.8 260.8L249.1 254.6L262.9 239.9Z"/></svg>',
+    coroa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 7.5l4.5 3.5L12 4l4.5 7L21 7.5 19.5 17h-15L3 7.5zM4.5 18.5h15V20h-15z"/></svg>',
+    engrenagem: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.8h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+    pessoa: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path fill="currentColor" d="M4 20.5c0-4.1 3.6-6.5 8-6.5s8 2.4 8 6.5z"/></svg>',
+    pessoas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.3" fill="currentColor"/><circle cx="5.5" cy="9" r="2.5" fill="currentColor"/><circle cx="18.5" cy="9" r="2.5" fill="currentColor"/><path fill="currentColor" d="M6 19.5c0-3.6 2.7-6 6-6s6 2.4 6 6zM.8 18.5c0-2.6 1.9-4.4 4.5-4.4.6 0 1.1.1 1.6.3-1.2 1.1-1.9 2.6-2.1 4.1zM23.2 18.5c0-2.6-1.9-4.4-4.5-4.4-.6 0-1.1.1-1.6.3 1.2 1.1 1.9 2.6 2.1 4.1z"/></svg>',
+    conta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2.5h11l3 3V21l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3V3.5z" opacity=".95"/><path fill="#14100A" d="M8 7.5h7v1.6H8zM8 11h7v1.6H8zM8 14.5h4.5v1.6H8z"/><circle cx="17.5" cy="17.5" r="3.6" fill="currentColor" stroke="#14100A" stroke-width="1.3"/></svg>',
+    barras: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 14h4v7H3zM10 9h4v12h-4zM17 4h4v17h-4z"/></svg>',
+    carteira: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.5C4 5.1 5.1 4 6.5 4H17l1.5 2.5H6.5c-.3 0-.5.2-.5.5s.2.5.5.5H20c.6 0 1 .4 1 1V19c0 .6-.4 1-1 1H6c-1.1 0-2-.9-2-2z"/><rect x="14.5" y="11.5" width="7" height="5" rx="2.5" fill="#14100A"/><circle cx="17.5" cy="14" r="1.2" fill="currentColor"/></svg>',
+    brilho: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM18.5 2l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
+    enviar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M21 3L3 10.5l7.2 2.6L13 21z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M21 3L10.2 13.1"/></svg>'
+  };
+  function iconeConversa(nome, classe) {
+    var s = no('span', 'cv-icone ' + (classe || ''));
+    s.innerHTML = ICONES_CONVERSA[nome] || '';
+    return s;
+  }
+  var ATALHOS_CONVERSA = [
+    { rot: 'Quem me deve', ic: 'pessoas', msg: 'quem me deve' },
+    { rot: 'Mostrar dívidas', ic: 'conta', msg: 'mostrar dívidas' },
+    { rot: 'Resumo financeiro', ic: 'barras', msg: 'resumo financeiro' },
+    { rot: 'Gastos do mês', ic: 'carteira', msg: 'gastos do mês' }
+  ];
+  function saudacaoDaConversa() {
+    var nome = String((estado.perfil && estado.perfil.nome) || (sessaoNuvem && sessaoNuvem.usuario && sessaoNuvem.usuario.nome) || '').trim().split(/\s+/)[0];
+    return 'Olá' + (nome ? ', ' + nome : '') + '!\nComo posso te ajudar com suas finanças hoje?';
   }
 
   function abrirConversa() {
     var c = carregarConversa();
+    try { localStorage.removeItem(CHAVE_RESPOSTA_NOVA); } catch (e) { /* segue */ }
+    setTimeout(atualizarBolha, 0);
     abrirFolha('Conversar com o Finanz', function (folha) {
       folha.classList.add('folha-conversa');
-      var cab = juntar(no('div', 'cabeca-resumo cabeca-conversa'),
-        no('div', 'cabeca-conversa-texto', 'Escreva como no WhatsApp. Eu entendo frases curtas de dinheiro e sempre confirmo antes de lançar.'),
-        botaoDeInfo('automacoes.conversa.v5', 'Conversar com o Finanz', [
-          'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado".',
+      folha.appendChild(no('div', 'cv-fundo'));
+
+      // Cabeçalho: marca, PRO e configurações.
+      var topo = no('div', 'cv-topo');
+      var marca = juntar(no('div', 'cv-marca'), iconeConversa('marca', 'cv-logo'), no('span', 'cv-divisor'),
+        juntar(no('div', 'cv-marca-texto'), no('div', 'cv-nome', 'FINANZ'), no('div', 'cv-slogan', 'INTELIGÊNCIA FINANCEIRA')));
+      var pro = botao('cv-redondo cv-pro', null, function () {
+        avisar('Finanz PRO: em breve.');
+      });
+      juntar(pro, iconeConversa('coroa'), no('span', 'cv-pro-texto', 'PRO'));
+      pro.setAttribute('aria-label', 'Finanz PRO');
+      var config = botao('cv-redondo cv-config', null, function (ev) {
+        if (ev) ev.stopPropagation();
+        menu.classList.toggle('aberto');
+        menuAcoes.classList.remove('aberto');
+      });
+      config.appendChild(iconeConversa('engrenagem'));
+      config.setAttribute('aria-label', 'Configurações do chat');
+      juntar(topo, marca, juntar(no('div', 'cv-topo-botoes'), pro, config));
+      folha.appendChild(topo);
+
+      // Menu da engrenagem: como funciona, minimizar, sair, o que não entendi.
+      var menu = no('div', 'cv-menu');
+      var linhaInfo = juntar(no('div', 'cv-menu-linha cv-menu-info'), no('span', null, 'Como funciona'),
+        botaoDeInfo('automacoes.conversa.v6', 'Conversar com o Finanz', [
+          'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado". Ou toque num dos atalhos.',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
-          'Mande a foto da nota ou do comprovante no 📷: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.',
+          'Cliente pagou? Escreva "o cliente já pagou todas" ou "a Maria me pagou 200": eu acho o cliente, mostro quais parcelas ficam pagas e, com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
+          'Resposta errada? Toque em "↻ Reavaliar" embaixo dela: a sua frase e a minha resposta vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
+          'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
+          'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.',
           'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?". Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
           'Só falo do Finanz e de dinheiro. Mensagem ofensiva, absurda ou sobre algo ilegal recebe uma advertência; se repetir, o chat fica bloqueado por 10 minutos, depois 1 hora, depois 24 horas. A contagem fica no servidor e some 30 dias depois da última advertência.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
           'Não sei responder? Eu aprendo na hora: a frase vai, sem nomes, números nem valores, para o servidor do Finanz, a Claude me ensina a resposta e eu respondo em seguida, normalmente em poucos minutos.',
           'Foto que eu não sei ler: vai só o texto dela, sem o cabeçalho da loja, sem CPF ou nome e sem nenhum número. A foto em si não sai do aparelho.',
           'Cada coisa é ensinada uma vez só. Depois eu respondo sozinho, para todo mundo que escrever parecido. A frase é apagada do servidor depois de lida.',
+          'Esperando eu aprender, pode sair do chat: quando a resposta chegar, aparece um ícone no canto da tela. Na ⚙: "Minimizar" fecha o chat e deixa o ícone para voltar; "Sair" fecha e tira o ícone.',
           'Com a "Senha dos dados" ligada, nada disso sai do aparelho.',
           'Em breve: a mesma conversa pelo WhatsApp.']));
-      folha.appendChild(cab);
+      menu.appendChild(linhaInfo);
+      menu.appendChild(botao('cv-menu-linha conversa-minimizar', 'Minimizar', function () {
+        try { localStorage.setItem(CHAVE_BOLHA, '1'); } catch (e) { /* segue */ }
+        fecharFolha(); setTimeout(atualizarBolha, 400);
+      }));
+      menu.appendChild(botao('cv-menu-linha conversa-sair', 'Sair do chat', function () {
+        try { localStorage.removeItem(CHAVE_BOLHA); localStorage.removeItem(CHAVE_RESPOSTA_NOVA); } catch (e) { /* segue */ }
+        fecharFolha(); setTimeout(atualizarBolha, 400);
+      }));
+      var naoEnt = naoEntendidas();
+      if (naoEnt.length) {
+        var det = no('details', 'conversa-nao-entendidas cv-menu-linha');
+        det.appendChild(no('summary', null, 'O que eu não entendi (' + naoEnt.length + ')'));
+        det.appendChild(no('p', 'ajuda', 'Guardado sem nomes, números nem valores. Cada frase destas vai para eu aprender a responder.'));
+        naoEnt.slice(-20).reverse().forEach(function (x) { det.appendChild(no('div', 'conversa-ne-item', '“' + x.frase + '”')); });
+        det.appendChild(botao('btn btn-fantasma conversa-ne-apagar', 'Apagar a lista', function () {
+          try { localStorage.removeItem(chaveNaoEntendidas()); } catch (e) { /* segue */ }
+          det.remove(); avisar('Lista apagada.');
+        }));
+        menu.appendChild(det);
+      }
+      menu.appendChild(botao('cv-menu-linha cv-apagar-conversa', 'Apagar a conversa', function () {
+        c.msgs = []; c.pendente = null; guardarConversa(); menu.classList.remove('aberto'); pintar();
+      }));
+      folha.appendChild(menu);
+
       var lista = no('div', 'conversa-lista');
       folha.appendChild(lista);
       var rapidos = no('div', 'conversa-rapidos');
-      folha.appendChild(rapidos);
-      var linha = no('div', 'conversa-envio');
-      var campo = entradaTexto('', 'Ex.: gastei 50 de gasolina', 200);
-      campo.classList.add('conversa-campo');
-      campo.setAttribute('enterkeyhint', 'send');
-      var enviar = botao('btn btn-ouro conversa-enviar', 'Enviar', function () { mandar(campo.value); });
-      campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mandar(campo.value); } });
-      var foto = botao('btn btn-fantasma conversa-foto', '📷', function () {
+
+      // Barra de escrever: ✦ (foto e atalhos), campo e enviar.
+      var menuAcoes = no('div', 'cv-menu cv-menu-acoes');
+      var fotoBtn = botao('cv-menu-linha conversa-foto', '📷  Mandar foto da nota', function () {
+        menuAcoes.classList.remove('aberto');
         var inp = document.createElement('input');
         inp.type = 'file'; inp.accept = 'image/*'; inp.className = 'conversa-arquivo'; inp.style.display = 'none';
         inp.addEventListener('change', function () {
@@ -33496,45 +33985,68 @@
         document.body.appendChild(inp);
         inp.click();
       });
-      foto.setAttribute('aria-label', 'Mandar foto da nota');
-      juntar(linha, foto, campo, enviar);
+      menuAcoes.appendChild(fotoBtn);
+      menuAcoes.appendChild(botao('cv-menu-linha', '💡  O que posso perguntar', function () { menuAcoes.classList.remove('aberto'); mandar('ajuda'); }));
+      folha.appendChild(menuAcoes);
+      var linha = no('div', 'conversa-envio');
+      var brilho = botao('cv-brilho', null, function (ev) {
+        if (ev) ev.stopPropagation();
+        menuAcoes.classList.toggle('aberto');
+        menu.classList.remove('aberto');
+      });
+      brilho.appendChild(iconeConversa('brilho'));
+      brilho.setAttribute('aria-label', 'Mandar foto e mais opções');
+      var campo = entradaTexto('', 'Digite sua pergunta...', 200);
+      campo.classList.add('conversa-campo');
+      campo.setAttribute('enterkeyhint', 'send');
+      var enviar = botao('conversa-enviar', null, function () { mandar(campo.value); });
+      enviar.appendChild(iconeConversa('enviar'));
+      enviar.setAttribute('aria-label', 'Enviar');
+      campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mandar(campo.value); } });
+      juntar(linha, brilho, campo, enviar);
       folha.appendChild(linha);
-      var naoEnt = naoEntendidas();
-      if (naoEnt.length) {
-        var det = no('details', 'conversa-nao-entendidas');
-        det.appendChild(no('summary', null, 'O que eu não entendi (' + naoEnt.length + ')'));
-        det.appendChild(no('p', 'ajuda', 'Guardado sem nomes, números nem valores. Cada frase destas vai para eu aprender a responder.'));
-        naoEnt.slice(-20).reverse().forEach(function (x) { det.appendChild(no('div', 'conversa-ne-item', '“' + x.frase + '”')); });
-        det.appendChild(botao('btn btn-fantasma conversa-ne-apagar', 'Apagar a lista', function () {
-          try { localStorage.removeItem(chaveNaoEntendidas()); } catch (e) { /* segue */ }
-          det.remove(); avisar('Lista apagada.');
-        }));
-        folha.appendChild(det);
+      folha.addEventListener('click', function (ev) {
+        if (!menu.contains(ev.target) && ev.target !== config) menu.classList.remove('aberto');
+        if (!menuAcoes.contains(ev.target)) menuAcoes.classList.remove('aberto');
+      });
+
+      function avatar(de) {
+        if (de === 'eu') return juntar(no('div', 'cv-avatar cv-avatar-eu'), iconeConversa('pessoa'));
+        return juntar(no('div', 'cv-avatar cv-avatar-finanz'), iconeConversa('marca'), no('span', 'cv-online'));
+      }
+      var lendoFoto = false;
+      function bolha(m, i) {
+        var b = no('div', 'conversa-msg ' + (m.de === 'eu' ? 'conversa-eu' : 'conversa-finanz') + (m.destaque ? ' cv-destaque' : ''));
+        var partes = String(m.texto).split('\n');
+        if (m.de === 'eu') {
+          partes.forEach(function (l, i) { if (i) b.appendChild(document.createElement('br')); b.appendChild(document.createTextNode(l)); });
+        } else {
+          b.appendChild(no('div', 'cv-titulo', partes[0]));
+          var resto = partes.slice(1).filter(function (l, i, arr) { return l || (i > 0 && i < arr.length - 1); });
+          if (resto.length) {
+            var sub = no('div', 'cv-texto');
+            resto.forEach(function (l, i) { if (i) sub.appendChild(document.createElement('br')); sub.appendChild(document.createTextNode(l)); });
+            b.appendChild(sub);
+          }
+        }
+        if (m.de !== 'eu' && i > 0 && c.msgs[i - 1] && c.msgs[i - 1].de === 'eu' && !m.revisao && !/^📷/.test(c.msgs[i - 1].texto) && m.texto !== 'Lendo a foto…') {
+          b.appendChild(botao('cv-reavaliar', '↻ Reavaliar', function () {
+            if (c.aprendendo) { avisar('Espere eu terminar o que estou aprendendo.'); return; }
+            var r = pedirReavaliacao(c, c.msgs[i - 1].texto, m.texto);
+            c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: [], revisao: true });
+            guardarConversa(); pintar();
+            if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); }
+          }));
+        }
+        return juntar(no('div', 'cv-linha ' + (m.de === 'eu' ? 'cv-linha-eu' : 'cv-linha-finanz')),
+          m.de === 'eu' ? b : avatar(m.de), m.de === 'eu' ? avatar(m.de) : b);
       }
 
-      function bolha(m) {
-        var b = no('div', 'conversa-msg ' + (m.de === 'eu' ? 'conversa-eu' : 'conversa-finanz'));
-        String(m.texto).split('\n').forEach(function (l, i) { if (i) b.appendChild(document.createElement('br')); b.appendChild(document.createTextNode(l)); });
-        return b;
-      }
-      function pintar() {
-        lista.textContent = '';
-        if (!c.msgs.length) c.msgs.push({ de: 'finanz', texto: respostaAjuda().texto, opcoes: respostaAjuda().opcoes });
-        c.msgs.forEach(function (m) { lista.appendChild(bolha(m)); });
-        rapidos.textContent = '';
-        var ult = c.msgs[c.msgs.length - 1];
-        var ops = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length ? ult.opcoes : ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês'];
-        var numerar = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length > 2 && c.pendente;
-        ops.forEach(function (o, i) {
-          rapidos.appendChild(botao('chip conversa-opcao', (numerar ? (i + 1) + ') ' : '') + o, function () { mandar(numerar ? String(i + 1) : o); }));
-        });
-        requestAnimationFrame(function () { folha.scrollTop = folha.scrollHeight; });
-      }
       var vigia = null;
       function esperarAprender() {
         if (vigia) return;
         vigia = setInterval(function () {
-          if (!document.body.contains(folha)) { clearInterval(vigia); vigia = null; return; }
+          if (!conversaNaTela()) { clearInterval(vigia); vigia = null; return; }
           if (!c.aprendendo) { clearInterval(vigia); vigia = null; return; }
           buscarRegras().then(function () {
             var r = respostaAprendida(c);
@@ -33543,24 +34055,60 @@
               guardarConversa(); pintar();
             } else if (c.aprendendo && Date.now() - c.aprendendo.desde > ESPERA_APRENDER && !c.aprendendo.avisado) {
               c.aprendendo.avisado = true;
-              c.msgs.push({ de: 'finanz', texto: 'Ainda estou aprendendo essa. Quando eu souber, respondo aqui. Pode seguir usando.', opcoes: [] });
+              c.msgs.push({ de: 'finanz', texto: 'Ainda estou aprendendo essa.\nPode sair do chat: quando eu souber, aparece um ícone no canto da tela.', opcoes: [] });
               guardarConversa(); pintar();
               clearInterval(vigia); vigia = null;
             }
           });
         }, 8000);
       }
+      var relogio = setInterval(function () {
+        if (!conversaNaTela()) { clearInterval(relogio); return; }
+        var t = lista.querySelector('.conversa-aprendendo-tempo');
+        if (t && c.aprendendo) t.textContent = tempoDeEspera(c.aprendendo.desde);
+      }, 1000);
+
+      function pintar() {
+        lista.textContent = '';
+        if (!c.msgs.length) c.msgs.push({ de: 'finanz', texto: saudacaoDaConversa(), opcoes: [], destaque: true });
+        c.msgs.forEach(function (m, i) { lista.appendChild(bolha(m, i)); });
+        if (c.aprendendo) lista.appendChild(juntar(no('div', 'cv-linha cv-linha-finanz'), avatar('finanz'), bolhaAprendendo(c)));
+        rapidos.textContent = '';
+        var ult = c.msgs[c.msgs.length - 1];
+        var ops = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length ? ult.opcoes : null;
+        // Atalhos só quando eu não estou processando nada (pedido de 27/12/2026).
+        if (c.aprendendo || lendoFoto) { /* nada */ }
+        else if (ops) {
+          var numerar = ops.length > 2 && c.pendente;
+          rapidos.classList.add('cv-opcoes');
+          ops.forEach(function (o, i) {
+            rapidos.appendChild(botao('conversa-opcao cv-atalho', (numerar ? (i + 1) + ') ' : '') + o, function () { mandar(numerar ? String(i + 1) : o); }));
+          });
+        } else {
+          rapidos.classList.remove('cv-opcoes');
+          ATALHOS_CONVERSA.forEach(function (a) {
+            var b = botao('conversa-opcao cv-atalho', null, function () { mandar(a.msg); });
+            juntar(b, iconeConversa(a.ic), no('span', null, a.rot));
+            rapidos.appendChild(b);
+          });
+        }
+        if (rapidos.childNodes.length) lista.appendChild(rapidos);
+        requestAnimationFrame(function () { folha.scrollTop = folha.scrollHeight; });
+      }
       function mandarFoto(arq) {
         c.msgs.push({ de: 'eu', texto: '📷 Foto' });
         var lendo = { de: 'finanz', texto: 'Lendo a foto…', opcoes: [] };
         c.msgs.push(lendo);
+        lendoFoto = true;
         pintar();
         lerFotoDaNota(arq).then(function (texto) {
+          lendoFoto = false;
           var r = lerImagemDaConversa(c, texto, false);
           lendo.texto = r.texto; lendo.opcoes = r.opcoes || [];
           guardarConversa(); pintar();
-          if (r.aprendendo) esperarAprender();
+          if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); }
         }, function () {
+          lendoFoto = false;
           lendo.texto = 'Não consegui ler essa foto agora. Tente de novo ou escreva o gasto.';
           guardarConversa(); pintar();
         });
@@ -33574,7 +34122,7 @@
         guardarConversa();
         campo.value = '';
         pintar();
-        if (r.aprendendo) esperarAprender();
+        if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); }
       }
       pintar();
       // Ao abrir: confere o bloqueio no servidor, traz as regras novas e
@@ -34033,6 +34581,7 @@
   function abrirFolha(titulo, montar) {
     var folha = $('folha');
     folha.textContent = '';
+    folha.classList.remove('folha-conversa');
     folha.appendChild(no('div', 'puxador'));
     var h = no('div', 'folha-titulo', titulo);
     h.id = 'folhaTitulo';
@@ -34054,6 +34603,7 @@
     document.body.style.overflow = telaEntrada && !$('entrada').classList.contains('escondida') ? 'hidden' : '';
     folhaAberta = false;
     fichaClienteAberta = '';
+    setTimeout(atualizarBolha, 0);
   }
 
   function fecharFolha() {

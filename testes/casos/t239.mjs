@@ -47,10 +47,10 @@ await page.click('#dialogoAcoes button:has-text("Restaurar")'); await page.waitF
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
 conferir('1. o Mais tem o cartão "Automações" com "Conversar com o Finanz"', await page.locator('#telaMais .cartao-automacoes .botao-conversa').count() === 1);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(700);
-conferir('2. abre a conversa com a ajuda e o "i"', /Conversar com o Finanz/.test(limpo(await page.textContent('#folhaTitulo'))) &&
-  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v5"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
+conferir('2. abre a conversa com a saudação e o "i" (na ⚙)', /Olá, Fulana!/.test(limpo(await page.textContent('#folha .conversa-lista'))) &&
+  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v6"]').count() === 1 && await page.locator('#folha .cv-atalho').count() === 4);
 
-const ultima = async () => limpo(await page.locator('#folha .conversa-finanz').last().textContent());
+const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
 const diz = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(250); return ultima(); };
 
@@ -143,10 +143,20 @@ conferir('29. e guarda a frase sem o nome do cliente nem o número', /\[cliente\
 conferir('33. não pergunta nada à pessoa: só espera aprender', !/Me ensina/.test(r) && (await page.locator('#folha .conversa-opcao:has-text("Foi um gasto")').count()) === 0, r);
 r = await diz('rachei com a galera a conta do bar 80');
 conferir('34. frase nova também fica esperando', /Ainda não sei essa/.test(r), r);
+const carregando = limpo(await page.locator('#folha .conversa-aprendendo').textContent().catch(() => ''));
+conferir('34b. mostra o carregando com a estimativa de tempo', /Aprendendo…/.test(carregando) && /cerca de 2 min · 0:0\d/.test(carregando), carregando);
+// Minimiza e vai para outra tela: quando a resposta chega, o ícone avisa no canto.
+await page.click('#folha .cv-config'); await page.waitForTimeout(200); await page.click('#folha .conversa-minimizar'); await page.waitForTimeout(700);
+conferir('34c. minimizar fecha o chat e deixa o ícone no canto', !(await page.locator('#folha.aberta').count()) && await page.locator('#bolhaConversa').isVisible());
+await page.click('#navegacao button:has-text("Início")'); await page.waitForTimeout(500);
 await page.evaluate(() => { localStorage.removeItem('finanz.conversa.regras'); });
 regras.push({ palavras: 'rachei galera conta bar', intencao: 'gasto', resposta: '', categoria: 'Lazer', subcategoria: '' });
-await page.waitForFunction(() => /Aprendi!/.test(document.querySelector('#folha .conversa-lista').textContent), null, { timeout: 20000 }).catch(() => {});
-r = await ultima();
+await page.waitForSelector('#bolhaConversa .bolha-conversa-nova', { timeout: 25000 }).catch(() => {});
+conferir('34d. a resposta chegou com o chat fechado: o ícone mostra que tem novidade, em outra tela', await page.locator('#bolhaConversa .bolha-conversa-nova').count() === 1);
+await page.screenshot({ path: dir + '/z239-icone-resposta.png' });
+await page.click('#bolhaConversa'); await page.waitForTimeout(900);
+conferir('34e. tocar no ícone abre o chat e o ícone some', await page.locator('#folha.aberta .conversa-lista').count() === 1 && await page.locator('#bolhaConversa').count() === 0);
+r = limpo(await page.locator('#folha .conversa-finanz').filter({ hasText: 'Aprendi!' }).last().textContent().catch(() => ''));
 conferir('35. a Claude ensinou: o Finanz responde sozinho, já montando o gasto com o valor da frase', /Aprendi!/.test(r) && /rachei com a galera/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
 r = await diz('cancelar');
 r = await diz('rachei a conta do bar 45 ontem');
@@ -154,6 +164,7 @@ conferir('36. frase parecida depois: responde direto, sem esperar', !/Ainda não
 r = await diz('cancelar');
 regras.push({ palavras: 'onde mudo senha', intencao: 'texto', resposta: 'Em Mais › Minha conta › Trocar a senha.', categoria: '', subcategoria: '' });
 await page.goBack(); await page.waitForTimeout(400);
+await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(500);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(1200);
 r = await diz('onde que eu mudo a minha senha');
 conferir('37. regra de explicação: responde o texto que a Claude ensinou', /Trocar a senha/.test(r), r);
@@ -166,6 +177,11 @@ r = await diz('cancelar');
 const ens = await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('finanz.conversa.aprendidas') === 0).map(k => localStorage.getItem(k)).join(''));
 conferir('39. o que aprendeu fica guardado sem números', /pizza/.test(ens) && !/\d{2}/.test(ens.replace(/"em":"[^"]*"/g, '')), ens);
 
+// Sair: fecha o chat e o ícone não fica.
+await page.click('#folha .cv-config'); await page.waitForTimeout(200); await page.click('#folha .conversa-sair'); await page.waitForTimeout(700);
+conferir('30b. "Sair" fecha o chat e tira o ícone', !(await page.locator('#folha.aberta').count()) && await page.locator('#bolhaConversa').count() === 0);
+await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(600);
+await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(600);
 // A conversa fica guardada: reabrindo, as mensagens continuam.
 await page.goBack(); await page.waitForTimeout(500);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(600);
