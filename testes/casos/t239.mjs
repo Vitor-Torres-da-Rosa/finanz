@@ -2,7 +2,7 @@
 // depois vai atender o WhatsApp. Entende frases curtas, pergunta o que falta
 // com opções, confirma antes de lançar, desfaz, responde saldo, fatura,
 // devedores e gastos do mês, e guarda o que não entende sem nomes nem
-// números. Quando não entende, pergunta o que era e aprende na hora.
+// números. Quando não sabe, espera a Claude ensinar a regra e responde.
 // Dados fictícios.
 import { chromium, dir, ENDERECO } from '../comum.mjs';
 const browser = await chromium.launch();
@@ -48,7 +48,7 @@ await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeou
 conferir('1. o Mais tem o cartão "Automações" com "Conversar com o Finanz"', await page.locator('#telaMais .cartao-automacoes .botao-conversa').count() === 1);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(700);
 conferir('2. abre a conversa com a ajuda e o "i"', /Conversar com o Finanz/.test(limpo(await page.textContent('#folhaTitulo'))) &&
-  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v2"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
+  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v3"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
 
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
@@ -128,36 +128,43 @@ r = await diz('cancelar');
 
 // Não entendida: guarda sem nome nem número.
 const enviados = [];
+const regras = [];
+await page.route('**/rest/v1/conversa_regras*', rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(regras) }));
 page.on('request', rq => { if (rq.method() === 'POST' && /\/rest\/v1\/conversa_nao_entendidas/.test(rq.url())) enviados.push(rq.postData() || ''); });
 r = await diz('aquela parada do Cliente Exemplo de 345 que te falei');
-conferir('28. frase solta: responde que não entendeu, com exemplos', /Não entendi/.test(r), r);
+conferir('28. frase solta: avisa que ainda não sabe e que está aprendendo', /Ainda não sei essa/.test(r) && /aprendendo/.test(r), r);
 const ne = await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('finanz.conversa.naoEntendidas') === 0).map(k => localStorage.getItem(k)).join(''));
 await page.waitForTimeout(600);
 conferir('29b. e manda para o servidor só a frase anonimizada', enviados.length === 1 && /\[cliente\]/.test(enviados[0]) && !/Exemplo|345/.test(enviados[0]), enviados.join(' | '));
 conferir('29. e guarda a frase sem o nome do cliente nem o número', /\[cliente\]/.test(ne) && /000/.test(ne) && !/Exemplo|345/.test(ne), ne);
 
-// Ensinar na hora: quando não entende, pergunta o que era e aprende.
-conferir('33. ao não entender, pergunta o que era, com opções', /Me ensina\?/.test(r) && (await page.locator('#folha .conversa-opcao:has-text("Foi um gasto")').count()) === 1, r);
-r = await diz('deixa pra lá');
+// Aprender na hora: a frase vai para o servidor, a Claude ensina a regra em
+// conversa_regras e o Finanz, que estava esperando, responde sozinho.
+conferir('33. não pergunta nada à pessoa: só espera aprender', !/Me ensina/.test(r) && (await page.locator('#folha .conversa-opcao:has-text("Foi um gasto")').count()) === 0, r);
 r = await diz('rachei com a galera a conta do bar 80');
-conferir('34. frase nova também pergunta', /Me ensina\?/.test(r), r);
-r = await diz('Foi um gasto');
-conferir('35. "Foi um gasto": aprende e segue o lançamento com o valor da frase', /Aprendi!/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
+conferir('34. frase nova também fica esperando', /Ainda não sei essa/.test(r), r);
+await page.evaluate(() => { localStorage.removeItem('finanz.conversa.regras'); });
+regras.push({ palavras: 'rachei galera conta bar', intencao: 'gasto', resposta: '', categoria: 'Lazer', subcategoria: '' });
+await page.waitForFunction(() => /Aprendi!/.test(document.querySelector('#folha .conversa-lista').textContent), null, { timeout: 20000 }).catch(() => {});
+r = await ultima();
+conferir('35. a Claude ensinou: o Finanz responde sozinho, já montando o gasto com o valor da frase', /Aprendi!/.test(r) && /rachei com a galera/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
 r = await diz('cancelar');
 r = await diz('rachei a conta do bar 45 ontem');
-conferir('36. frase parecida depois: já entende como gasto, sem perguntar de novo', !/Me ensina|Não entendi|gasto ou um recebimento/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
+conferir('36. frase parecida depois: responde direto, sem esperar', !/Ainda não sei|gasto ou um recebimento/.test(r) && /Saiu de qual conta\?|Lançar assim\?/.test(r), r);
 r = await diz('cancelar');
-r = await diz('e a bufunfa');
-r = await diz('Ver saldo');
-conferir('37. ensinar uma consulta: "Ver saldo" responde o saldo', /Aprendi!/.test(r) && /850,00/.test(r), r);
-await page.screenshot({ path: dir + '/z239-conversa-ensinar.png' });
-r = await diz('cade a bufunfa');
-conferir('38. e da próxima vez responde direto', /850,00/.test(r) && !/Me ensina/.test(r), r);
+regras.push({ palavras: 'onde mudo senha', intencao: 'texto', resposta: 'Em Mais › Minha conta › Trocar a senha.', categoria: '', subcategoria: '' });
+await page.goBack(); await page.waitForTimeout(400);
+await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(1200);
+r = await diz('onde que eu mudo a minha senha');
+conferir('37. regra de explicação: responde o texto que a Claude ensinou', /Trocar a senha/.test(r), r);
+await page.screenshot({ path: dir + '/z239-conversa-aprendeu.png' });
+r = await diz('aquela outra coisa la do negocio que eu nao lembro');
+conferir('38. sem a regra, continua esperando sem travar', /Ainda não sei essa/.test(r), r);
 r = await diz('80 pizza');
 conferir('40. "120 pizza" explicado como gasto antes: "80 pizza" já vai como gasto', !/gasto ou um recebimento|Me ensina/.test(r) && /Saiu de qual conta\?|Lançar assim\?|Em qual categoria\?/.test(r), r);
 r = await diz('cancelar');
 const ens = await page.evaluate(() => Object.keys(localStorage).filter(k => k.indexOf('finanz.conversa.aprendidas') === 0).map(k => localStorage.getItem(k)).join(''));
-conferir('39. o que aprendeu fica guardado sem números', /rachei galera conta bar/.test(ens) && /pizza/.test(ens) && /bufunfa/.test(ens) && !/\d{2}/.test(ens.replace(/"em":"[^"]*"/g, '')), ens);
+conferir('39. o que aprendeu fica guardado sem números', /pizza/.test(ens) && !/\d{2}/.test(ens.replace(/"em":"[^"]*"/g, '')), ens);
 
 // A conversa fica guardada: reabrindo, as mensagens continuam.
 await page.goBack(); await page.waitForTimeout(500);
