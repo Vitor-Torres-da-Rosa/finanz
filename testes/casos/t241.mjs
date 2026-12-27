@@ -67,6 +67,7 @@ conferir('3. opções: só as atrasadas ou tudo', ops2.some(o => /Só as atrasad
 await page.click('#folha .conversa-opcao:has-text("Só as atrasadas")'); await page.waitForTimeout(500);
 u = await ultima();
 conferir('4. confirma 1.500 com as 3 parcelas pagas e o que falta', /Registrar pagamento de R\$ 1\.500,00 de Cliente Exemplo, hoje/.test(u) && (u.match(/→ paga/g) || []).length === 3 && /ainda faltam R\$ 500,00/.test(u), u);
+await page.screenshot({ path: dir + '/t241-pagou.png' });
 await page.click('#folha .conversa-opcao:has-text("Sim")'); await page.waitForTimeout(600);
 u = await ultima();
 conferir('5. registrado: 3 parcelas pagas', /Pronto! ✅ Pagamento de R\$ 1\.500,00/.test(u) && /3 parcelas marcadas como pagas/.test(u), u);
