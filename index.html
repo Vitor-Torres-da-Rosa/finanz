@@ -380,6 +380,19 @@
   }
   .chip[aria-pressed="true"] { background: var(--dourado); border-color: transparent; color: #1A1408; font-weight: 600; }
   .chip-mais { border-style: dashed; color: var(--ouro); }
+  .cabeca-conversa { display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
+  .cabeca-conversa-texto { flex:1 1 auto; color: var(--suave); font-size:14px; line-height:1.45; }
+  .conversa-lista { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+  .conversa-msg { max-width:86%; padding:10px 13px; border-radius:16px; font-size:15px; line-height:1.45; overflow-wrap:anywhere; }
+  .conversa-finanz { align-self:flex-start; background: rgba(255,255,255,.06); border:1px solid rgba(198,158,78,.22); border-bottom-left-radius:6px; }
+  .conversa-eu { align-self:flex-end; background: rgba(233,180,76,.18); border:1px solid rgba(233,180,76,.35); border-bottom-right-radius:6px; }
+  .conversa-rapidos { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .conversa-envio { display:flex; gap:8px; align-items:center; position:sticky; bottom:0; padding:8px 0 4px; background: #08080A; }
+  .conversa-envio .conversa-campo { flex:1 1 auto; min-width:0; margin:0; }
+  .conversa-envio .conversa-enviar { width:auto; flex:0 0 auto; margin:0; padding-left:18px; padding-right:18px; }
+  .conversa-nao-entendidas { margin-top:14px; color: var(--suave); font-size:14px; }
+  .conversa-nao-entendidas summary { cursor:pointer; padding:6px 0; }
+  .conversa-ne-item { padding:4px 0; }
   .chip-mais[aria-pressed="true"] { background: var(--cartao-2); border-color: var(--borda);
                                     color: var(--ouro); font-weight: 400; }
 
@@ -32587,6 +32600,611 @@
     });
   }
 
+  // ---------- Conversar com o Finanz (pedido de 27/12/2026) ----------
+  //
+  // O "cérebro" do robô: regras, sem IA. Entende frases curtas de dinheiro
+  // ("gastei 50 de gasolina ontem no nubank", "saldo", "quem me deve"),
+  // pergunta o que falta com opções numeradas e confirma antes de lançar.
+  // A mesma lógica vai servir ao WhatsApp depois: responderConversa(texto)
+  // recebe a frase e devolve { texto, opcoes } sem mexer na tela.
+  // O que ele não entende vai, sem nome, número de verdade nem valor, para
+  // a lista de "não entendidas", que a Claude usa para ensinar regras novas.
+
+  var CONVERSA_MAX = 80;
+  var conversaEstado = null; // { msgs: [], pendente: null, ultimos: [] }
+
+  function chaveConversa() { return 'finanz.conversa:' + (eu() || 'local'); }
+  function chaveNaoEntendidas() { return 'finanz.conversa.naoEntendidas:' + (eu() || 'local'); }
+
+  function carregarConversa() {
+    if (conversaEstado && conversaEstado.dono === chaveConversa()) return conversaEstado;
+    var c = null;
+    try { c = JSON.parse(localStorage.getItem(chaveConversa()) || 'null'); } catch (e) { c = null; }
+    conversaEstado = { dono: chaveConversa(), msgs: (c && c.msgs) || [], pendente: (c && c.pendente) || null, ultimos: (c && c.ultimos) || [] };
+    return conversaEstado;
+  }
+
+  function guardarConversa() {
+    var c = carregarConversa();
+    c.msgs = c.msgs.slice(-CONVERSA_MAX);
+    try { localStorage.setItem(chaveConversa(), JSON.stringify({ msgs: c.msgs, pendente: c.pendente, ultimos: c.ultimos.slice(-20) })); } catch (e) { /* segue */ }
+  }
+
+  function naoEntendidas() {
+    try { return JSON.parse(localStorage.getItem(chaveNaoEntendidas()) || '[]') || []; } catch (e) { return []; }
+  }
+
+  // Tira o que é da pessoa antes de guardar: números viram 0, nomes de
+  // contas e de clientes viram [conta] e [cliente].
+  function anonimizarFrase(texto) {
+    var t = ' ' + String(texto || '').slice(0, 200) + ' ';
+    var nomes = [];
+    estado.contas.forEach(function (c) { if (c.nome) nomes.push([c.nome, '[conta]']); });
+    (estado.clientes || []).forEach(function (c) { if (c.nome) nomes.push([c.nome, '[cliente]']); });
+    nomes.sort(function (a, b) { return b[0].length - a[0].length; });
+    nomes.forEach(function (n) {
+      String(n[0]).split(/\s+/).filter(function (p) { return p.length >= 3; }).forEach(function (p) {
+        t = t.replace(new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), n[1]);
+      });
+    });
+    t = t.replace(/\S+@\S+/g, '[email]').replace(/\d/g, '0');
+    return t.replace(/(\[(conta|cliente)\]\s*)+/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+
+  function guardarNaoEntendida(texto) {
+    var lista = naoEntendidas();
+    var frase = anonimizarFrase(texto);
+    if (!frase) return;
+    lista = lista.filter(function (x) { return x.frase !== frase; });
+    lista.push({ frase: frase, em: hojeTexto() });
+    try { localStorage.setItem(chaveNaoEntendidas(), JSON.stringify(lista.slice(-100))); } catch (e) { /* segue */ }
+  }
+
+  function normalConversa(t) {
+    return semAcentoSimples(t).replace(/[!?;]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  var NUMEROS_ESCRITOS = {
+    um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10,
+    onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19,
+    vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90,
+    cem: 100, cento: 100, duzentos: 200, trezentos: 300, quatrocentos: 400, quinhentos: 500, seiscentos: 600,
+    setecentos: 700, oitocentos: 800, novecentos: 900
+  };
+
+  // O valor da frase, em centavos, e o pedaço do texto que era o valor.
+  function valorDaFrase(t) {
+    // "1.500,50", "1500,50", "1500.50", "50", "r$ 50", "1,5 mil", "2 mil"
+    var m = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(\s*mil\b)?(\s*(?:reais|real|conto|contos|pila|pilas)\b)?/.exec(t);
+    while (m) {
+      var antes = t.slice(Math.max(0, m.index - 4), m.index);
+      var depois = t.slice(m.index + m[0].length, m.index + m[0].length + 1);
+      // "dia 5", "5/12", "12:30" não são valor
+      var ehData = /dia\s*$/.test(antes) || depois === '/' || depois === ':' || /\/$/.test(antes);
+      if (!ehData) {
+        var bruto = m[1];
+        var num;
+        if (/\.\d{3}/.test(bruto)) num = parseFloat(bruto.replace(/\./g, '').replace(',', '.'));
+        else num = parseFloat(bruto.replace(',', '.'));
+        if (m[2]) num = num * 1000;
+        if (num > 0) return { centavos: Math.round(num * 100), trecho: m[0] };
+      }
+      var resto = t.slice(m.index + m[0].length);
+      var proximo = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(\s*mil\b)?(\s*(?:reais|real|conto|contos|pila|pilas)\b)?/.exec(resto);
+      if (!proximo) break;
+      proximo.index += m.index + m[0].length;
+      m = proximo;
+    }
+    // Por extenso: "oitenta reais", "cento e vinte", "dois mil e quinhentos"
+    var palavras = t.split(' ');
+    for (var i = 0; i < palavras.length; i++) {
+      if (!(palavras[i] in NUMEROS_ESCRITOS) && palavras[i] !== 'mil') continue;
+      var total = 0, grupo = 0, j = i, usadas = [];
+      while (j < palavras.length) {
+        var p = palavras[j];
+        if (p in NUMEROS_ESCRITOS) { grupo += NUMEROS_ESCRITOS[p]; usadas.push(p); }
+        else if (p === 'mil') { total += (grupo || 1) * 1000; grupo = 0; usadas.push(p); }
+        else if (p === 'e' && j + 1 < palavras.length && (palavras[j + 1] in NUMEROS_ESCRITOS)) { usadas.push(p); }
+        else break;
+        j++;
+      }
+      total += grupo;
+      // "uma" sozinha é artigo ("uma pizza"), não valor
+      if (total > 1 || (total === 1 && /reais|real/.test(palavras[j] || ''))) {
+        if (/^(reais|real|conto|contos)$/.test(palavras[j] || '')) usadas.push(palavras[j]);
+        return { centavos: total * 100, trecho: usadas.join(' ') };
+      }
+    }
+    return null;
+  }
+
+  function dataDaFrase(t) {
+    var hoje = hojeTexto();
+    if (/\banteontem\b/.test(t)) return { data: somaDias(hoje, -2), trecho: 'anteontem' };
+    if (/\bontem\b/.test(t)) return { data: somaDias(hoje, -1), trecho: 'ontem' };
+    if (/\bhoje\b/.test(t)) return { data: hoje, trecho: 'hoje' };
+    var p = hoje.split('-');
+    var m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(t);
+    if (m) {
+      var ano = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : +p[0];
+      var d = textoDeData(ano, +m[2] - 1, +m[1]);
+      if (ehData(d) && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) {
+        if (!m[3] && d > hoje) d = textoDeData(ano - 1, +m[2] - 1, +m[1]);
+        return { data: d, trecho: m[0] };
+      }
+    }
+    m = /\bdia (\d{1,2})\b/.exec(t);
+    if (m && +m[1] >= 1 && +m[1] <= 31) {
+      var dd = textoDeData(+p[0], +p[1] - 1, +m[1]);
+      if (dd > hoje) { var x = new Date(+p[0], +p[1] - 2, 1); dd = textoDeData(x.getFullYear(), x.getMonth(), +m[1]); }
+      return { data: dd, trecho: m[0] };
+    }
+    return null;
+  }
+
+  // A conta citada na frase: pelo nome inteiro, por uma palavra própria do
+  // nome ("nubank", "c6"), por "cartão" (havendo um cartão só) ou por
+  // "carteira"/"dinheiro".
+  function contaDaFrase(t) {
+    var contas = estado.contas.slice();
+    var achadas = [];
+    contas.forEach(function (c) {
+      var nome = normalConversa(c.nome || '');
+      if (!nome) return;
+      if ((' ' + t + ' ').indexOf(' ' + nome + ' ') >= 0) { achadas.push({ conta: c, trecho: nome, forca: 3 }); return; }
+      var genericas = ['banco', 'conta', 'cartao', 'credito', 'debito', 'corrente', 'poupanca', 'do', 'da', 'de', 'meu', 'minha'];
+      nome.split(' ').forEach(function (p) {
+        if (p.length < 2 || genericas.indexOf(p) >= 0) return;
+        if (new RegExp('\\b' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t)) achadas.push({ conta: c, trecho: p, forca: 2 });
+      });
+    });
+    if (achadas.length) {
+      achadas.sort(function (a, b) { return b.forca - a.forca; });
+      var cartaoPedido = /\b(cartao|credito)\b/.test(t);
+      var preferida = achadas.filter(function (a) { return ehCartao(a.conta) === cartaoPedido; })[0] || achadas[0];
+      return { conta: preferida.conta, trecho: preferida.trecho };
+    }
+    if (/\b(cartao|credito)\b/.test(t)) {
+      var cartoes = contas.filter(ehCartao);
+      if (cartoes.length === 1) return { conta: cartoes[0], trecho: (/\bcartao de credito\b/.test(t) ? 'cartao de credito' : /\bcartao\b/.test(t) ? 'cartao' : 'credito') };
+      if (cartoes.length > 1) return { soCartao: true, trecho: /\bcartao\b/.test(t) ? 'cartao' : 'credito' };
+    }
+    if (/\b(carteira|dinheiro|especie)\b/.test(t)) {
+      var vivo = contas.filter(function (c) { return c.tipo === 'Dinheiro físico'; });
+      if (vivo.length === 1) return { conta: vivo[0], trecho: /\bcarteira\b/.test(t) ? 'carteira' : /\bdinheiro\b/.test(t) ? 'dinheiro' : 'especie' };
+    }
+    if (/\bpix\b/.test(t)) return { pix: true, trecho: 'pix' };
+    return null;
+  }
+
+  var VERBOS_SAIDA = /\b(gastei|gasto|gastos|paguei|pagar|pago|comprei|compra|despesa|saiu|debitou|torrei|abasteci)\b/;
+  var VERBOS_ENTRADA = /\b(recebi|receber|recebido|recebimento|ganhei|entrou|vendi|venda|receita|caiu|depositaram|pagaram|me pagou|pagou)\b/;
+
+  // Monta a descrição com o que sobrou da frase.
+  function descricaoDaFrase(original, tiraTrechos) {
+    var t = ' ' + normalConversa(original) + ' ';
+    tiraTrechos.forEach(function (x) { if (x) t = t.replace(' ' + x + ' ', ' ').replace(x, ' '); });
+    t = t.replace(VERBOS_SAIDA, ' ').replace(VERBOS_ENTRADA, ' ')
+      .replace(/\b(r\$|reais|real|conto|contos|pila|pilas|no|na|nos|nas|com|de|do|da|dos|das|em|um|uma|o|a|os|as|pelo|pela|pro|pra|para|eu|hoje|ontem|anteontem|cartao|credito|debito|pix|via|foi|ai|aqui|lancar|lanca|lanca|coloca|bota|registra|anota|por favor|favor)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    // Usa a grafia que a pessoa escreveu (com acento), achando as palavras
+    var palavras = t.split(' ');
+    var orig = String(original).split(/\s+/);
+    var saida = palavras.map(function (p) {
+      for (var i = 0; i < orig.length; i++) {
+        if (normalConversa(orig[i]).replace(/[.,]/g, '') === p) return orig[i].replace(/[.,]$/, '');
+      }
+      return p;
+    }).join(' ');
+    return saida.charAt(0).toUpperCase() + saida.slice(1);
+  }
+
+  function temPalavra(t, palavra) {
+    return palavra && (' ' + t + ' ').indexOf(' ' + palavra + ' ') >= 0;
+  }
+
+  // Palavras do dia a dia que as pistas da importação não cobrem.
+  var PISTAS_CONVERSA = [
+    ['saida', 'Pessoal', 'Calçados', ['tenis', 'sapato', 'chinelo', 'sandalia', 'bota']],
+    ['saida', 'Pessoal', 'Roupas', ['roupa', 'roupas', 'camisa', 'camiseta', 'calca', 'bermuda', 'vestido', 'jaqueta', 'blusa']],
+    ['saida', 'Pessoal', 'Barbearia e salão', ['barbeiro', 'barbearia', 'cabelo', 'salao', 'unha', 'manicure']],
+    ['saida', 'Alimentação', 'Delivery', ['pizza', 'ifood', 'delivery', 'hamburguer', 'lanche', 'xis', 'sushi']],
+    ['saida', 'Alimentação', 'Bebidas', ['cerveja', 'refri', 'refrigerante', 'agua mineral', 'bebida']],
+    ['saida', 'Saúde', 'Farmácia', ['remedio', 'remedios', 'farmacia', 'drogaria']],
+    ['saida', 'Moradia', 'Luz', ['luz', 'energia']],
+    ['saida', 'Moradia', 'Água', ['agua']],
+    ['saida', 'Moradia', 'Internet', ['internet', 'wifi']],
+    ['saida', 'Pessoal', 'Pet', ['racao', 'veterinario', 'petshop', 'pet']],
+    ['entrada', 'Serviços', 'Serviço prestado', ['cliente', 'servico', 'conserto', 'orcamento']],
+    ['entrada', 'Trabalho', 'Salário', ['salario', 'pagamento do mes']],
+    ['entrada', 'Vendas', 'Produto', ['venda', 'vendi']]
+  ];
+
+  function categoriaDaConversa(descricao, tipo) {
+    var sug = descricao ? sugerirCategoria(descricao, tipo) : null;
+    if (sug) return sug;
+    var t = normalConversa(descricao || '');
+    if (!t) return null;
+    var cats = categoriasDe(tipo);
+    for (var i = 0; i < (CATEGORIAS_ARVORE[tipo] || []).length; i++) {
+      var c = CATEGORIAS_ARVORE[tipo][i];
+      if (cats.indexOf(c.nome) < 0) continue;
+      for (var j = 0; j < (c.subs || []).length; j++) {
+        if (temPalavra(t, normalConversa(c.subs[j]))) return { categoria: c.nome, subcategoria: c.subs[j] };
+      }
+    }
+    for (var k = 0; k < PISTAS_CONVERSA.length; k++) {
+      var pc = PISTAS_CONVERSA[k];
+      if (pc[0] !== tipo || cats.indexOf(pc[1]) < 0) continue;
+      if (pc[3].some(function (w) { return temPalavra(t, w); })) return { categoria: pc[1], subcategoria: pc[2] };
+    }
+    return null;
+  }
+
+  function contasParaEscolher(tipo, soCartao) {
+    return estado.contas.filter(function (c) {
+      if (soCartao) return ehCartao(c);
+      return tipo === 'entrada' ? !ehCartao(c) : true;
+    });
+  }
+
+  function resumoDoPendente(p) {
+    var conta = achar(estado.contas, p.contaId);
+    var cat = p.categoria + (p.subcategoria ? ' › ' + p.subcategoria : '');
+    return (p.tipo === 'entrada' ? 'Receita' : 'Despesa') + ' de ' + emReais(p.valor) +
+      (p.descricao ? ' · ' + p.descricao : '') + '\n' + cat + ' · ' + (conta ? conta.nome : '?') + ' · ' +
+      (p.data === hojeTexto() ? 'hoje' : dataBr(p.data));
+  }
+
+  function perguntaConfirmar(p) {
+    return { texto: 'Lançar assim?\n' + resumoDoPendente(p), opcoes: ['Sim', 'Não', 'Mudar a conta', 'Mudar a categoria'], etapa: 'confirmar' };
+  }
+
+  // Decide o próximo passo de um lançamento que está sendo montado.
+  function proximoPasso(c) {
+    var p = c.pendente;
+    if (!p.tipo) return { texto: 'Foi um gasto ou um recebimento?', opcoes: ['Gasto', 'Recebimento'], etapa: 'tipo' };
+    if (!p.valor) return { texto: 'Qual foi o valor?', opcoes: [], etapa: 'valor' };
+    if (!p.contaId) {
+      var lista = contasParaEscolher(p.tipo, p.soCartao);
+      if (lista.length === 1) p.contaId = lista[0].id;
+      else if (!lista.length) { c.pendente = null; return { texto: 'Você ainda não tem conta cadastrada. Crie uma em Início › Contas e depois me chame de novo.', opcoes: [] }; }
+      else {
+        p.escolhas = lista.map(function (x) { return x.id; });
+        return { texto: (p.tipo === 'entrada' ? 'Entrou em qual conta?' : 'Saiu de qual conta?'), opcoes: lista.map(function (x) { return x.nome; }), etapa: 'conta' };
+      }
+    }
+    if (!p.categoria) {
+      var sug = categoriaDaConversa(p.descricao, p.tipo);
+      if (sug) { p.categoria = sug.categoria; p.subcategoria = sug.subcategoria || ''; }
+      else {
+        var cats = categoriasDe(p.tipo);
+        p.escolhasCat = cats;
+        return { texto: 'Em qual categoria?', opcoes: cats, etapa: 'categoria' };
+      }
+    }
+    return perguntaConfirmar(p);
+  }
+
+  function escolhaDaResposta(t, opcoes) {
+    var n = /^\s*(\d{1,2})\s*$/.exec(t);
+    if (n && +n[1] >= 1 && +n[1] <= opcoes.length) return +n[1] - 1;
+    for (var i = 0; i < opcoes.length; i++) {
+      var o = normalConversa(opcoes[i]);
+      if (t === o || (o.length >= 3 && (' ' + t + ' ').indexOf(' ' + o + ' ') >= 0)) return i;
+    }
+    for (var k = 0; k < opcoes.length; k++) {
+      var palavras = normalConversa(opcoes[k]).split(' ').filter(function (w) { return w.length >= 3; });
+      if (palavras.some(function (w) { return (' ' + t + ' ').indexOf(' ' + w + ' ') >= 0; })) return k;
+    }
+    return -1;
+  }
+
+  function lancarPendente(c) {
+    var p = c.pendente;
+    var conta = achar(estado.contas, p.contaId);
+    if (!conta) { c.pendente = null; return { texto: 'Não achei mais essa conta. Vamos de novo?', opcoes: [] }; }
+    var reg = {
+      id: novoId(), tipo: p.tipo, valor: p.valor,
+      descricao: (p.descricao || p.subcategoria || p.categoria).slice(0, 80),
+      categoria: p.categoria, subcategoria: p.subcategoria || '',
+      data: p.data || hojeTexto(), contaId: conta.id, contaDestinoId: '', criadoEm: Date.now()
+    };
+    estado.lancamentos.push(reg);
+    c.ultimos.push(reg.id);
+    c.pendente = null;
+    comMotivo('você lançou pela conversa: ' + reg.descricao);
+    salvar();
+    if (typeof desenhar === 'function') desenhar();
+    var extra = '';
+    if (ehCartao(conta)) {
+      var f = faturaDoLancamento(conta, reg);
+      if (f && f.rotulo) extra = '\nEntra na fatura de ' + f.rotulo + '.';
+    } else {
+      extra = '\nSaldo de ' + conta.nome + ': ' + emReais(saldoConta(conta.id)) + '.';
+    }
+    return { texto: 'Lançado ✓\n' + resumoDoPendente(Object.assign({}, p, { descricao: reg.descricao })) + extra + '\nPara desfazer, escreva "desfazer".', opcoes: ['Desfazer'] };
+  }
+
+  function respostaSaldo(t) {
+    var achada = contaDaFrase(t);
+    if (achada && achada.conta) {
+      var c = achada.conta;
+      if (ehCartao(c)) return respostaFatura(c);
+      return { texto: 'Saldo de ' + c.nome + ' hoje: ' + emReais(saldoConta(c.id)) + '.', opcoes: [] };
+    }
+    var linhas = estado.contas.filter(function (x) { return !ehCartao(x); }).map(function (x) {
+      return '• ' + x.nome + ': ' + emReais(saldoConta(x.id));
+    });
+    if (!linhas.length) return { texto: 'Você ainda não tem conta cadastrada.', opcoes: [] };
+    return { texto: 'Saldo de hoje:\n' + linhas.join('\n') + '\nTotal: ' + emReais(totalEmContas()), opcoes: ['Fatura', 'Gastos do mês'] };
+  }
+
+  function respostaFatura(so) {
+    var cartoes = so ? [so] : estado.contas.filter(ehCartao);
+    if (!cartoes.length) return { texto: 'Você não tem cartão de crédito cadastrado.', opcoes: [] };
+    var linhas = cartoes.map(function (c) {
+      var f = faturaEmDestaque(c.id);
+      var valor = f.valorDestaque != null ? f.valorDestaque : Math.max((f.total || 0) - (f.pago || 0), 0);
+      return '• ' + c.nome + ': ' + emReais(valor) + (f.rotuloCurto ? ' (' + f.rotuloCurto.charAt(0).toLowerCase() + f.rotuloCurto.slice(1) + ')' : '');
+    });
+    return { texto: (cartoes.length === 1 ? 'Fatura:\n' : 'Faturas:\n') + linhas.join('\n'), opcoes: [] };
+  }
+
+  function respostaDevedores() {
+    var lista = (estado.clientes || []).filter(function (c) { return clienteAtrasado(c.id); }).map(function (c) {
+      var a = atrasoDoCliente(c.id);
+      return { nome: c.nome, total: a.total, desde: a.desde };
+    }).sort(function (a, b) { return b.total - a.total; });
+    if (!lista.length) return { texto: 'Ninguém está em atraso agora. 👍', opcoes: [] };
+    var soma = lista.reduce(function (s, x) { return s + x.total; }, 0);
+    return {
+      texto: lista.length + (lista.length === 1 ? ' cliente em atraso' : ' clientes em atraso') + ', somando ' + emReais(soma) + ':\n' +
+        lista.slice(0, 10).map(function (x) { return '• ' + x.nome + ': ' + emReais(x.total) + ' (desde ' + dataBr(x.desde) + ')'; }).join('\n') +
+        (lista.length > 10 ? '\n…e mais ' + (lista.length - 10) + '.' : ''),
+      opcoes: []
+    };
+  }
+
+  // Gastos do mês atual, no total ou de uma categoria citada.
+  function respostaGastos(t) {
+    var hoje = hojeTexto().split('-');
+    var f = faixaDoMes(+hoje[0], +hoje[1] - 1);
+    var doMes = estado.lancamentos.filter(function (l) { return l.data >= f.de && l.data <= f.ate; });
+    var tot = totaisDaLista(doMes);
+    var nomeMes = MESES[+hoje[1] - 1];
+    var cats = categoriasDe('saida');
+    var alvo = null;
+    var resto = t.replace(/\b(quanto|quantos|eu|gastei|gasto|gastos|com|de|do|da|no|na|em|mes|esse|este|neste|nesse|desse|deste|ate|agora|o|a)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (resto) {
+      cats.forEach(function (c) { if (!alvo && temPalavra(resto, normalConversa(c))) alvo = { categoria: c }; });
+      if (!alvo) {
+        var sug = categoriaDaConversa(resto, 'saida');
+        if (sug && sug.categoria !== 'Outros') alvo = { categoria: sug.categoria, sub: sug.subcategoria || '' };
+      }
+    }
+    if (alvo) {
+      var vis = visaoDeConsumo(semPernasDeTransferencia(doMes)).lista.filter(function (l) {
+        return l.tipo === 'saida' && l.categoria === alvo.categoria && (!alvo.sub || l.subcategoria === alvo.sub);
+      });
+      var soma = vis.reduce(function (s, l) { return s + l.valor; }, 0);
+      return { texto: 'Em ' + nomeMes + ', com ' + (alvo.sub || alvo.categoria) + ': ' + emReais(soma) + ' em ' + vis.length + (vis.length === 1 ? ' lançamento.' : ' lançamentos.'), opcoes: [] };
+    }
+    var porCat = {};
+    visaoDeConsumo(semPernasDeTransferencia(doMes)).lista.forEach(function (l) {
+      if (l.tipo === 'saida') porCat[l.categoria] = (porCat[l.categoria] || 0) + l.valor;
+    });
+    var top = Object.keys(porCat).sort(function (a, b) { return porCat[b] - porCat[a]; }).slice(0, 4);
+    return {
+      texto: 'Em ' + nomeMes + ': entraram ' + emReais(tot.entradas) + ' e saíram ' + emReais(tot.saidas) + '.' +
+        (top.length ? '\nOnde mais gastou:\n' + top.map(function (k) { return '• ' + k + ': ' + emReais(porCat[k]); }).join('\n') : ''),
+      opcoes: []
+    };
+  }
+
+  function respostaAjuda() {
+    return {
+      texto: 'Pode escrever do seu jeito. Por exemplo:\n' +
+        '• gastei 50 de gasolina ontem no nubank\n• recebi 1500 do cliente no pix\n• saldo\n• fatura\n• quem me deve\n• quanto gastei com mercado\n' +
+        'Antes de lançar eu sempre confirmo. Para apagar o último, escreva "desfazer".',
+      opcoes: ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês']
+    };
+  }
+
+  function respostaDesfazer(c) {
+    var id = c.ultimos.pop();
+    var l = id ? achar(estado.lancamentos, id) : null;
+    if (!l) return { texto: 'Não tem lançamento meu para desfazer agora.', opcoes: [] };
+    excluirLancamentos([l.id]);
+    comMotivo('você desfez um lançamento da conversa: ' + l.descricao);
+    salvar();
+    if (typeof desenhar === 'function') desenhar();
+    return { texto: 'Desfeito: ' + (l.tipo === 'entrada' ? 'receita' : 'despesa') + ' de ' + emReais(l.valor) + ' · ' + l.descricao + '.', opcoes: [] };
+  }
+
+  // Resposta para uma etapa em andamento (conta, categoria, tipo, valor,
+  // confirmar). Devolve null quando a frase não é resposta à pergunta: aí
+  // ela é lida como mensagem nova.
+  function responderEtapa(c, t, original) {
+    var p = c.pendente;
+    if (!p || !p.etapa) return null;
+    if (/^(cancela|cancelar|nao|não|deixa|esquece|para)$/.test(t) && p.etapa !== 'confirmar') {
+      c.pendente = null;
+      return { texto: 'Tudo bem, não lancei nada.', opcoes: [] };
+    }
+    var r;
+    if (p.etapa === 'tipo') {
+      var i = escolhaDaResposta(t, ['Gasto', 'Recebimento']);
+      if (i < 0) {
+        if (VERBOS_SAIDA.test(t) || /\bdespesa\b/.test(t)) i = 0;
+        else if (VERBOS_ENTRADA.test(t) || /\breceita\b/.test(t)) i = 1;
+      }
+      if (i < 0) return null;
+      p.tipo = i === 0 ? 'saida' : 'entrada';
+      if (p.contaId && p.tipo === 'entrada' && ehCartao(achar(estado.contas, p.contaId))) p.contaId = '';
+    } else if (p.etapa === 'valor') {
+      var v = valorDaFrase(t);
+      if (!v) return null;
+      p.valor = v.centavos;
+    } else if (p.etapa === 'conta') {
+      var nomes = (p.escolhas || []).map(function (id) { var x = achar(estado.contas, id); return x ? x.nome : ''; });
+      var k = escolhaDaResposta(t, nomes);
+      if (k < 0) return null;
+      p.contaId = p.escolhas[k];
+      p.soCartao = false;
+    } else if (p.etapa === 'categoria') {
+      var cats = p.escolhasCat || categoriasDe(p.tipo);
+      var j = escolhaDaResposta(t, cats);
+      if (j < 0) return null;
+      p.categoria = cats[j]; p.subcategoria = '';
+    } else if (p.etapa === 'confirmar') {
+      var o = escolhaDaResposta(t, ['Sim', 'Não', 'Mudar a conta', 'Mudar a categoria']);
+      if (o < 0) {
+        if (/^(s|ok|pode|isso|confirmo|confirma|certo|beleza|blz|manda|lanca|lança|bora)$/.test(t)) o = 0;
+        else if (/^(n|nao|cancela|cancelar|deixa|esquece)$/.test(t)) o = 1;
+        else if (/\bconta\b/.test(t)) o = 2;
+        else if (/\bcategoria\b/.test(t)) o = 3;
+      }
+      if (o < 0) return null;
+      if (o === 0) return lancarPendente(c);
+      if (o === 1) { c.pendente = null; return { texto: 'Tudo bem, não lancei nada.', opcoes: [] }; }
+      if (o === 2) { p.contaId = ''; p.soCartao = false; var lista = contasParaEscolher(p.tipo, false); p.escolhas = lista.map(function (x) { return x.id; }); r = { texto: 'Qual conta?', opcoes: lista.map(function (x) { return x.nome; }), etapa: 'conta' }; p.etapa = r.etapa; return r; }
+      if (o === 3) { var cs = categoriasDe(p.tipo); p.escolhasCat = cs; r = { texto: 'Qual categoria?', opcoes: cs, etapa: 'categoria' }; p.etapa = r.etapa; return r; }
+    }
+    r = proximoPasso(c);
+    if (c.pendente) c.pendente.etapa = r.etapa || '';
+    return r;
+  }
+
+  // Lê uma mensagem nova (não é resposta de etapa).
+  function lerMensagemNova(c, t, original) {
+    if (!t) return respostaAjuda();
+    if (/^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|menu|ajuda|help|comandos|o que voce faz|\?)$/.test(t) || /\b(ajuda|como funciona|o que voce faz)\b/.test(t)) return respostaAjuda();
+    if (/^(desfazer|desfaz|desfaca|apaga o ultimo|apagar o ultimo|errei)$/.test(t) || /\bdesfaz/.test(t)) return respostaDesfazer(c);
+    if (/^(obrigad[oa]|valeu|vlw|brigad[oa]|show|top|beleza)$/.test(t)) return { texto: 'Por nada! 😉', opcoes: [] };
+    var valor = valorDaFrase(t);
+    var querSaber = /\b(quanto|qual|quais|quem|mostra|ver|me diz|consulta)\b/.test(t) || /\?$/.test(String(original).trim());
+    if (!valor || querSaber) {
+      if (/\b(quem (me )?deve|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
+      if (/\bfatura|\bdevo no cartao\b|\bcartao\b/.test(t) && !/\bgast/.test(t)) {
+        var ac = contaDaFrase(t);
+        return respostaFatura(ac && ac.conta && ehCartao(ac.conta) ? ac.conta : null);
+      }
+      if (/\bsaldo\b|\bquanto (eu )?tenho\b|\bquanto tem\b|\bdinheiro na conta\b/.test(t)) return respostaSaldo(t);
+      if (/\b(quanto gastei|gastos|gastei|despesas|resumo do mes|resumo|como (estou|to|ta))\b/.test(t)) return respostaGastos(t);
+    }
+    var tipo = VERBOS_ENTRADA.test(t) && !VERBOS_SAIDA.test(t.replace(/\b(me pagou|pagou|pagaram)\b/g, '')) ? 'entrada'
+      : VERBOS_SAIDA.test(t) ? 'saida' : '';
+    if (!valor && !tipo) return null;
+    if (!valor && tipo && querSaber) return null;
+    var data = dataDaFrase(t);
+    var conta = contaDaFrase(t);
+    // Valor sem verbo só vale em frase curta ("120 pizza"); numa frase
+    // longa ("aquela parada de 345 que te falei") é chute demais.
+    if (!tipo) {
+      var sobra = descricaoDaFrase(original, [valor && valor.trecho, data && data.trecho, conta && conta.trecho].filter(Boolean).map(normalConversa));
+      if (sobra.split(' ').filter(Boolean).length > 3) return null;
+    }
+    var p = {
+      tipo: tipo, valor: valor ? valor.centavos : 0, data: data ? data.data : hojeTexto(),
+      contaId: conta && conta.conta ? conta.conta.id : '', soCartao: !!(conta && conta.soCartao),
+      categoria: '', subcategoria: ''
+    };
+    if (p.tipo === 'entrada' && p.contaId && ehCartao(achar(estado.contas, p.contaId))) p.contaId = '';
+    p.descricao = descricaoDaFrase(original, [valor && valor.trecho, data && data.trecho, conta && conta.trecho].filter(Boolean).map(normalConversa));
+    c.pendente = p;
+    var r = proximoPasso(c);
+    if (c.pendente) c.pendente.etapa = r.etapa || '';
+    return r;
+  }
+
+  // A porta de entrada: recebe a frase e devolve { texto, opcoes }.
+  function responderConversa(original) {
+    var c = carregarConversa();
+    var t = normalConversa(original);
+    var r = responderEtapa(c, t, original);
+    if (!r) {
+      if (c.pendente && c.pendente.etapa) c.pendente = null;
+      r = lerMensagemNova(c, t, original);
+    }
+    if (!r) {
+      guardarNaoEntendida(original);
+      r = { texto: 'Não entendi essa. 😅 Tente assim: "gastei 50 de gasolina", "recebi 200 no pix", "saldo" ou "quem me deve".', opcoes: ['Ajuda'] };
+    }
+    return { texto: r.texto, opcoes: r.opcoes || [] };
+  }
+
+  function abrirConversa() {
+    var c = carregarConversa();
+    abrirFolha('Conversar com o Finanz', function (folha) {
+      folha.classList.add('folha-conversa');
+      var cab = juntar(no('div', 'cabeca-resumo cabeca-conversa'),
+        no('div', 'cabeca-conversa-texto', 'Escreva como no WhatsApp. Eu entendo frases curtas de dinheiro e sempre confirmo antes de lançar.'),
+        botaoDeInfo('automacoes.conversa', 'Conversar com o Finanz', [
+          'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado".',
+          'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
+          'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
+          'Não sou uma IA: sigo regras. O que eu não entender fica numa lista sem nomes, números nem valores, para eu aprender frases novas nas próximas versões.',
+          'Em breve: a mesma conversa pelo WhatsApp.']));
+      folha.appendChild(cab);
+      var lista = no('div', 'conversa-lista');
+      folha.appendChild(lista);
+      var rapidos = no('div', 'conversa-rapidos');
+      folha.appendChild(rapidos);
+      var linha = no('div', 'conversa-envio');
+      var campo = entradaTexto('', 'Ex.: gastei 50 de gasolina', 200);
+      campo.classList.add('conversa-campo');
+      campo.setAttribute('enterkeyhint', 'send');
+      var enviar = botao('btn btn-ouro conversa-enviar', 'Enviar', function () { mandar(campo.value); });
+      campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); mandar(campo.value); } });
+      juntar(linha, campo, enviar);
+      folha.appendChild(linha);
+      var naoEnt = naoEntendidas();
+      if (naoEnt.length) {
+        var det = no('details', 'conversa-nao-entendidas');
+        det.appendChild(no('summary', null, 'O que eu não entendi (' + naoEnt.length + ')'));
+        det.appendChild(no('p', 'ajuda', 'Guardado sem nomes, números nem valores. Serve para eu aprender frases novas.'));
+        naoEnt.slice(-20).reverse().forEach(function (x) { det.appendChild(no('div', 'conversa-ne-item', '“' + x.frase + '”')); });
+        det.appendChild(botao('btn btn-fantasma conversa-ne-apagar', 'Apagar a lista', function () {
+          try { localStorage.removeItem(chaveNaoEntendidas()); } catch (e) { /* segue */ }
+          det.remove(); avisar('Lista apagada.');
+        }));
+        folha.appendChild(det);
+      }
+
+      function bolha(m) {
+        var b = no('div', 'conversa-msg ' + (m.de === 'eu' ? 'conversa-eu' : 'conversa-finanz'));
+        String(m.texto).split('\n').forEach(function (l, i) { if (i) b.appendChild(document.createElement('br')); b.appendChild(document.createTextNode(l)); });
+        return b;
+      }
+      function pintar() {
+        lista.textContent = '';
+        if (!c.msgs.length) c.msgs.push({ de: 'finanz', texto: respostaAjuda().texto, opcoes: respostaAjuda().opcoes });
+        c.msgs.forEach(function (m) { lista.appendChild(bolha(m)); });
+        rapidos.textContent = '';
+        var ult = c.msgs[c.msgs.length - 1];
+        var ops = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length ? ult.opcoes : ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês'];
+        var numerar = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length > 2 && c.pendente;
+        ops.forEach(function (o, i) {
+          rapidos.appendChild(botao('chip conversa-opcao', (numerar ? (i + 1) + ') ' : '') + o, function () { mandar(numerar ? String(i + 1) : o); }));
+        });
+        requestAnimationFrame(function () { folha.scrollTop = folha.scrollHeight; });
+      }
+      function mandar(texto) {
+        texto = String(texto || '').trim();
+        if (!texto) return;
+        c.msgs.push({ de: 'eu', texto: texto });
+        var r = responderConversa(texto);
+        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
+        guardarConversa();
+        campo.value = '';
+        pintar();
+      }
+      pintar();
+    });
+  }
+
   function desenharMais() {
     var tela = $('telaMais');
     tela.textContent = '';
@@ -32604,6 +33222,24 @@
     }
 
     tela.appendChild(blocoDeAnalise());
+
+    // Automações (pedido de 27/12/2026): por enquanto, a conversa com o
+    // Finanz. Depois vêm o WhatsApp e as tarefas automáticas.
+    var cAuto = cartao('liso cartao-automacoes');
+    var topoAuto = topoDeCartao('Automações', null, null, null, { chave: 'mais.automacoes', titulo: 'Automações', itens: [
+        'Aqui ficam as coisas que o Finanz faz por você.',
+        '"Conversar com o Finanz": escreva do seu jeito ("gastei 50 de gasolina", "saldo", "quem me deve") e ele lança ou responde. Ele sempre confirma antes de lançar.',
+        'Em breve: a mesma conversa pelo WhatsApp, mandando até a foto da nota.'] });
+    topoAuto.style.padding = '16px 16px 0';
+    topoAuto.style.marginBottom = '8px';
+    cAuto.appendChild(topoAuto);
+    var lConversa = botao('linha botao-conversa', null, abrirConversa);
+    juntar(lConversa, selo('#34D399', '💬'),
+      juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', 'Conversar com o Finanz'),
+        no('div', 'linha-sub', 'Escreva "gastei 50 de gasolina" e ele lança')),
+      no('div', 'linha-nota', '›'));
+    cAuto.appendChild(lConversa);
+    tela.appendChild(cAuto);
 
     // App para Android: só no navegador do Android (dentro do APK, não).
     if (mostrarApk()) {
