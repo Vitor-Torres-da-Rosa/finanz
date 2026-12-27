@@ -255,6 +255,10 @@ const servidor = http.createServer(async (req, res) => {
         if (!registros.length) return json(res, 201, []);
         const conflito = (url.searchParams.get('on_conflict') || 'id').split(',');
         const colunas = Object.keys(registros[0]);
+        // Tabela onde a pessoa só pode inserir (pedidos_staff, frases do
+        // chat): o PostgREST de verdade faz insert puro; o upsert pediria
+        // UPDATE e daria "permission denied".
+        const soInsere = !(await pool.query("select has_table_privilege('authenticated', $1, 'UPDATE') as up", ['public."' + tabela + '"']).then((r) => r.rows[0].up).catch(() => true));
         await comoUsuario(uid, async (c) => {
           for (const reg of registros) {
             const cols = colunas.map((k) => `"${k}"`).join(', ');
@@ -263,7 +267,7 @@ const servidor = http.createServer(async (req, res) => {
               .map((k) => `"${k}" = excluded."${k}"`).join(', ');
             const alvo = conflito.map((k) => `"${k}"`).join(', ');
             const sql = `insert into public."${tabela}" (${cols}) values (${marc})` +
-              (set ? ` on conflict (${alvo}) do update set ${set}` : ` on conflict (${alvo}) do nothing`);
+              (soInsere ? '' : set ? ` on conflict (${alvo}) do update set ${set}` : ` on conflict (${alvo}) do nothing`);
             // Colunas jsonb querem o JSON como texto; text[] vai como array mesmo.
             const JSONB = ['telefones', 'regras_categoria', 'pares_ignorados', 'importacoes', 'propostas', 'taxas', 'revisados', 'despesas', 'dados', 'areas', 'ofertas_rf', 'cofre', 'chaves'];
             await c.query(sql, colunas.map((k) => {

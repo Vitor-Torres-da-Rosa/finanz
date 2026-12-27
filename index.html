@@ -380,6 +380,37 @@
   }
   .chip[aria-pressed="true"] { background: var(--dourado); border-color: transparent; color: #1A1408; font-weight: 600; }
   .chip-mais { border-style: dashed; color: var(--ouro); }
+  /* Robô do staff (pedido de 27/12/2026). */
+  .robo-staff { position:fixed; left:14px; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:60; width:60px; height:60px; border-radius:50%; padding:0; margin:0;
+    border:0; background:transparent; cursor:pointer; filter:drop-shadow(0 6px 16px rgba(0,0,0,.6)) drop-shadow(0 0 10px rgba(233,180,76,.35)); }
+  .robo-staff img { width:100%; height:100%; display:block; border-radius:50%; }
+  .robo-staff:active { transform:scale(.94); }
+  .painel-staff { position:fixed; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:118; max-height:calc(100dvh - 30px); overflow-y:auto;
+    background:linear-gradient(180deg,#17120A,#0A0907); border:1px solid rgba(233,180,76,.55); border-radius:22px; padding:16px; box-shadow:0 18px 44px rgba(0,0,0,.75); }
+  .staff-topo { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .staff-topo-img { width:52px; height:52px; border-radius:50%; flex:0 0 auto; }
+  .staff-topo-texto { flex:1 1 auto; min-width:0; }
+  .staff-titulo { font-size:18px; font-weight:600; color:#F4EFE6; }
+  .staff-sub { font-size:13px; color:#A9A196; }
+  .staff-fechar { width:36px; height:36px; border-radius:50%; padding:0; margin:0; background:none; border:1px solid rgba(233,180,76,.4); color:#E9B44C; cursor:pointer; }
+  .staff-campo { width:100%; min-height:96px; resize:vertical; box-sizing:border-box; background:#0B0A08; border:1px solid rgba(233,180,76,.4); border-radius:14px; color:#F4EFE6;
+    padding:12px; font:inherit; font-size:15px; }
+  .staff-linha { display:flex; gap:8px; margin-top:10px; }
+  .staff-linha .btn { flex:1 1 0; margin:0; }
+  .staff-escolha { margin-top:10px; }
+  .staff-anexo { display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px; border:1px solid rgba(255,255,255,.1); border-radius:14px; }
+  .staff-anexo img { width:64px; height:96px; object-fit:cover; object-position:top; border-radius:8px; }
+  .staff-anexo-texto { flex:1 1 auto; color:#F4EFE6; font-size:14px; }
+  .staff-tirar { width:32px; height:32px; border-radius:50%; padding:0; margin:0; background:none; border:1px solid rgba(255,255,255,.2); color:#ccc; cursor:pointer; }
+  .staff-status { min-height:18px; margin:10px 0 4px; font-size:13px; color:#E9B44C; }
+  .staff-enviar { width:100%; margin:0; }
+  .staff-risco { position:fixed; inset:0; z-index:9000; -webkit-user-select:none; user-select:none; }
+  .staff-risco-tela { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+  .staff-risco-barra { position:absolute; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); display:flex; align-items:center; gap:6px; padding:8px 10px;
+    background:rgba(10,9,7,.92); border:1px solid rgba(233,180,76,.55); border-radius:16px; }
+  .staff-risco-dica { flex:1 1 auto; color:#F4EFE6; font-size:13px; }
+  .staff-risco-btn { padding:8px 10px; margin:0; border-radius:10px; background:none; border:1px solid rgba(233,180,76,.45); color:#E9B44C; font-size:13px; cursor:pointer; }
+  .staff-risco-pronto { background:#E9B44C; color:#1A1408; border-color:transparent; font-weight:600; }
   /* Chat em tela cheia (desenho do Vitor, 27/12/2026). */
   #folha.folha-conversa { top:0; bottom:0; max-height:none; height:100%; border-radius:0; border-top:0; box-shadow:none;
     padding:0 18px calc(18px + var(--baixo)); background:#050506; display:flex; flex-direction:column; overflow-y:auto; }
@@ -9543,6 +9574,7 @@
         else localStorage.removeItem(CHAVE_CONTAR + quem);
       } catch (e) { /* sem espaço: só não guarda */ }
       if (agora !== antes && telaAtiva === 'mais') desenharMais();
+      atualizarBotaoStaff();
     }).catch(function (e) {
       var msg = String((e && e.message) || '').toLowerCase();
       if (String((e && e.codigo) || '') === 'PGRST202' ||
@@ -9552,6 +9584,269 @@
         ultimaAtividade = 0; // sem rede: tenta de novo na próxima
       }
       if (mudar) throw e;
+    });
+  }
+
+  // ---------- Robô do staff: pedido direto para a Claude (27/12/2026) ----------
+  //
+  // Só a conta staff vê o botão com o robô do Finanz. Ali o Vitor escreve o
+  // que é para corrigir e, se quiser, mostra a tela: inteira ou riscando a
+  // parte estranha. O app tira o print aqui mesmo (html2canvas, em
+  // ferramentas/), junta o que está embaixo do risco (textos e nomes das
+  // partes) e manda para pedidos_staff. O servidor só aceita de staff
+  // (migração 35) e avisa o repositório finanz-aprendizado, que leva o
+  // pedido até a Claude. A linha é apagada do servidor depois de copiada.
+  var pedidoStaff = { texto: '', imagem: '', modo: '', marcados: [] };
+  var h2cCarregando = null;
+  function baseDoApp(pasta) {
+    var ate = /\/versoes\/[^/]+\//.test(location.pathname) ? '../../' + pasta : pasta;
+    return new URL(ate, location.href).href;
+  }
+  function carregarPrint() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (h2cCarregando) return h2cCarregando;
+    h2cCarregando = new Promise(function (ok, falha) {
+      var sc = document.createElement('script');
+      sc.src = baseDoApp('ferramentas/') + 'html2canvas.min.js';
+      sc.onload = function () { window.html2canvas ? ok(window.html2canvas) : falha(new Error('print')); };
+      sc.onerror = function () { h2cCarregando = null; falha(new Error('print')); };
+      document.head.appendChild(sc);
+    });
+    return h2cCarregando;
+  }
+  function atualizarBotaoStaff() {
+    var b = $('botaoStaff');
+    var mostrar = souStaff() && !(telaEntrada && !$('entrada').classList.contains('escondida')) && !conversaNaTela();
+    if (!mostrar) { if (b) b.hidden = true; return; }
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'botaoStaff';
+      b.className = 'robo-staff';
+      b.setAttribute('aria-label', 'Pedir para a Claude (staff)');
+      var img = document.createElement('img');
+      img.src = baseDoApp('staff-claude.webp');
+      img.alt = '';
+      b.appendChild(img);
+      b.addEventListener('click', abrirPainelStaff);
+      document.body.appendChild(b);
+    }
+    b.hidden = !!$('painelStaff') || !!$('staffRisco') || pedidoStaff.capturando;
+  }
+  setInterval(atualizarBotaoStaff, 1500);
+
+  function fecharPainelStaff() {
+    var p = $('painelStaff');
+    if (p) { var campo = p.querySelector('.staff-campo'); if (campo) pedidoStaff.texto = campo.value; p.remove(); }
+    atualizarBotaoStaff();
+  }
+  function abrirPainelStaff() {
+    if (!souStaff()) return;
+    fecharPainelStaff();
+    var p = no('div', 'painel-staff');
+    p.id = 'painelStaff';
+    var topo = no('div', 'staff-topo');
+    var img = document.createElement('img'); img.src = baseDoApp('staff-claude.webp'); img.alt = ''; img.className = 'staff-topo-img';
+    juntar(topo, img, juntar(no('div', 'staff-topo-texto'), no('div', 'staff-titulo', 'Pedir para a Claude'), no('div', 'staff-sub', 'Só a conta staff vê isto')),
+      botaoDeInfo('staff.claude.v1', 'Pedir para a Claude', [
+        'Botão só da conta staff: o pedido vai direto para a Claude corrigir o app.',
+        'Escreva o que é para fazer. "Mostrar" deixa você mostrar a tela: "Tela toda" tira o print de onde você está; "Marcar uma parte" deixa você riscar com o dedo o que está estranho e depois tira o print com o risco.',
+        'Também dá para anexar uma imagem da galeria.',
+        'Junto vai o que está embaixo do risco (textos e nomes das partes da tela), a tela, a versão e o tamanho do aparelho, para a Claude achar o lugar certo no código.',
+        'O pedido fica no servidor só até ser copiado para o repositório privado finanz-aprendizado; depois é apagado de lá. O print mostra o que estava na tela: cuidado com dados que não quer mandar.',
+        'A correção é preparada e testada, e só vai para o app quando você der o OK.']),
+      botao('staff-fechar', '✕', fecharPainelStaff));
+    p.appendChild(topo);
+    var campo = document.createElement('textarea');
+    campo.className = 'staff-campo';
+    campo.placeholder = 'O que é para fazer? Ex.: "esse número está errado", "deixa esse botão maior"…';
+    campo.maxLength = 4000;
+    campo.value = pedidoStaff.texto || '';
+    campo.addEventListener('input', function () { pedidoStaff.texto = campo.value; });
+    p.appendChild(campo);
+
+    if (pedidoStaff.imagem) {
+      var anexo = no('div', 'staff-anexo');
+      var mini = document.createElement('img'); mini.src = pedidoStaff.imagem; mini.alt = 'Print anexado';
+      juntar(anexo, mini, juntar(no('div', 'staff-anexo-texto'),
+        no('div', null, pedidoStaff.modo === 'parte' ? 'Print com a parte riscada' : pedidoStaff.modo === 'galeria' ? 'Imagem da galeria' : 'Print da tela toda'),
+        pedidoStaff.marcados.length ? no('div', 'staff-sub', pedidoStaff.marcados.length + ' parte(s) da tela embaixo do risco') : null),
+        botao('staff-tirar', '✕', function () { pedidoStaff.imagem = ''; pedidoStaff.modo = ''; pedidoStaff.marcados = []; abrirPainelStaff(); }));
+      p.appendChild(anexo);
+    }
+
+    var escolha = no('div', 'staff-escolha');
+    escolha.hidden = true;
+    juntar(escolha, no('div', 'staff-sub', 'Mostrar o quê?'),
+      juntar(no('div', 'staff-linha'),
+        botao('btn btn-fantasma staff-tela-toda', 'Tela toda', function () { mostrarTelaStaff('toda'); }),
+        botao('btn btn-fantasma staff-parte', 'Marcar uma parte', function () { mostrarTelaStaff('parte'); })));
+    var linha = no('div', 'staff-linha');
+    juntar(linha,
+      botao('btn btn-fantasma staff-mostrar', '👁  Mostrar', function () { escolha.hidden = !escolha.hidden; }),
+      botao('btn btn-fantasma staff-galeria', '🖼  Anexar', function () {
+        var inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none'; inp.className = 'staff-arquivo';
+        inp.addEventListener('change', function () {
+          var arq = inp.files && inp.files[0]; inp.remove();
+          if (!arq) return;
+          var url = URL.createObjectURL(arq), im = new Image();
+          im.onload = function () {
+            pedidoStaff.imagem = reduzirParaEnviar(im, im.naturalWidth, im.naturalHeight);
+            pedidoStaff.modo = 'galeria'; pedidoStaff.marcados = [];
+            URL.revokeObjectURL(url); abrirPainelStaff();
+          };
+          im.src = url;
+        });
+        document.body.appendChild(inp); inp.click();
+      }));
+    p.appendChild(linha);
+    p.appendChild(escolha);
+    var status = no('div', 'staff-status');
+    p.appendChild(status);
+    p.appendChild(botao('btn btn-ouro staff-enviar', 'Enviar para a Claude', function () { enviarPedidoStaff(status); }));
+    document.body.appendChild(p);
+    atualizarBotaoStaff();
+  }
+
+  function reduzirParaEnviar(fonte, w, h) {
+    var esc = Math.min(1, 1000 / Math.max(w, 1));
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(w * esc); cv.height = Math.round(h * esc);
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#050506'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(fonte, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.78);
+  }
+
+  // O que está embaixo do risco: o elemento com texto curto mais perto, com
+  // a classe dele, para a Claude achar no código.
+  function partesEmbaixo(pontos) {
+    var vistos = [], saida = [];
+    for (var i = 0; i < pontos.length; i += 6) {
+      var el = document.elementFromPoint(pontos[i][0], pontos[i][1]);
+      var alvo = el;
+      while (alvo && alvo !== document.body && (alvo.innerText || '').trim().length > 160) alvo = null;
+      alvo = alvo || el;
+      while (alvo && alvo.parentElement && alvo !== document.body && !(alvo.innerText || '').trim()) alvo = alvo.parentElement;
+      if (!alvo || alvo === document.body || vistos.indexOf(alvo) >= 0) continue;
+      vistos.push(alvo);
+      var cls = typeof alvo.className === 'string' ? alvo.className.trim().split(/\s+/).slice(0, 3).join('.') : '';
+      saida.push((alvo.tagName || '').toLowerCase() + (alvo.id ? '#' + alvo.id : '') + (cls ? '.' + cls : '') + ' “' + (alvo.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 90) + '”');
+      if (saida.length >= 15) break;
+    }
+    return saida;
+  }
+
+  function tirarPrint(riscos) {
+    pedidoStaff.capturando = true;
+    atualizarBotaoStaff();
+    return carregarPrint().then(function (h2c) {
+      return h2c(document.body, {
+        x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight,
+        windowWidth: document.documentElement.clientWidth, windowHeight: window.innerHeight,
+        scale: 1.5, backgroundColor: '#050506', logging: false, useCORS: true,
+        ignoreElements: function (el) { return el.id === 'staffRisco' || el.id === 'botaoStaff' || el.id === 'painelStaff' || el.id === 'bolhaConversa'; }
+      });
+    }).then(function (cv) {
+      if (riscos && riscos.length) {
+        var ctx = cv.getContext('2d');
+        var k = cv.width / window.innerWidth;
+        ctx.strokeStyle = '#FF2D2D'; ctx.lineWidth = 5 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        riscos.forEach(function (r) {
+          if (!r.length) return;
+          ctx.beginPath(); ctx.moveTo(r[0][0] * k, r[0][1] * k);
+          r.forEach(function (pt) { ctx.lineTo(pt[0] * k, pt[1] * k); });
+          ctx.stroke();
+        });
+      }
+      pedidoStaff.capturando = false;
+      return reduzirParaEnviar(cv, cv.width, cv.height);
+    }, function (e) { pedidoStaff.capturando = false; throw e; });
+  }
+
+  function mostrarTelaStaff(modo) {
+    fecharPainelStaff();
+    if (modo === 'toda') {
+      setTimeout(function () {
+        tirarPrint(null).then(function (url) {
+          pedidoStaff.imagem = url; pedidoStaff.modo = 'toda'; pedidoStaff.marcados = [];
+          abrirPainelStaff();
+        }, function () { avisar('Não consegui tirar o print agora.'); abrirPainelStaff(); });
+      }, 250);
+      return;
+    }
+    // Marcar uma parte: uma camada por cima de tudo para riscar com o dedo.
+    var camada = no('div', 'staff-risco');
+    camada.id = 'staffRisco';
+    var cv = document.createElement('canvas');
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = window.innerWidth * dpr; cv.height = window.innerHeight * dpr;
+    cv.className = 'staff-risco-tela';
+    var ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.strokeStyle = '#FF2D2D'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var riscos = [], atual = null;
+    function redesenhar() {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      riscos.forEach(function (r) {
+        if (!r.length) return;
+        ctx.beginPath(); ctx.moveTo(r[0][0], r[0][1]);
+        r.forEach(function (pt) { ctx.lineTo(pt[0], pt[1]); });
+        ctx.stroke();
+      });
+    }
+    cv.addEventListener('pointerdown', function (e) { e.preventDefault(); atual = [[e.clientX, e.clientY]]; riscos.push(atual); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* segue */ } });
+    cv.addEventListener('pointermove', function (e) { if (!atual) return; atual.push([e.clientX, e.clientY]); redesenhar(); });
+    function soltar() { atual = null; }
+    cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+    var barra = no('div', 'staff-risco-barra');
+    juntar(barra, no('span', 'staff-risco-dica', 'Risque o que está estranho'),
+      botao('staff-risco-btn staff-risco-desfazer', 'Desfazer', function () { riscos.pop(); redesenhar(); }),
+      botao('staff-risco-btn staff-risco-cancelar', 'Cancelar', function () { camada.remove(); abrirPainelStaff(); }),
+      botao('staff-risco-btn staff-risco-pronto', 'Pronto', function () {
+        if (!riscos.length) { avisar('Risque a parte primeiro.'); return; }
+        var todos = [].concat.apply([], riscos);
+        camada.style.visibility = 'hidden';
+        camada.style.pointerEvents = 'none';
+        var marcados = partesEmbaixo(todos);
+        tirarPrint(riscos).then(function (url) {
+          camada.remove();
+          pedidoStaff.imagem = url; pedidoStaff.modo = 'parte'; pedidoStaff.marcados = marcados;
+          abrirPainelStaff();
+        }, function () { camada.remove(); avisar('Não consegui tirar o print agora.'); abrirPainelStaff(); });
+      }));
+    juntar(camada, cv, barra);
+    document.body.appendChild(camada);
+    atualizarBotaoStaff();
+  }
+
+  function enviarPedidoStaff(status) {
+    var campo = document.querySelector('#painelStaff .staff-campo');
+    var texto = String((campo && campo.value) || pedidoStaff.texto || '').trim();
+    if (!texto && !pedidoStaff.imagem) { status.textContent = 'Escreva o que é para fazer ou mostre a tela.'; return; }
+    var folhaAberta2 = $('folha') && $('folha').classList.contains('aberta');
+    var contexto = {
+      versao: VERSAO, tela: telaAtiva, aba: typeof abaInicio !== 'undefined' ? abaInicio : '',
+      folha: folhaAberta2 && $('folhaTitulo') ? $('folhaTitulo').textContent.slice(0, 120) : '',
+      chat: conversaNaTela(), modo: pedidoStaff.modo || '', marcados: pedidoStaff.marcados || [],
+      largura: window.innerWidth, altura: window.innerHeight, escala: window.devicePixelRatio || 1,
+      navegador: String(navigator.userAgent || '').slice(0, 200), quando: new Date().toISOString()
+    };
+    status.textContent = 'Enviando…';
+    var btn = document.querySelector('#painelStaff .staff-enviar');
+    if (btn) btn.disabled = true;
+    comTokenValido().then(function () {
+      return pedirNuvem('/rest/v1/pedidos_staff', {
+        metodo: 'POST', corpo: { texto: texto.slice(0, 4000), imagem: pedidoStaff.imagem || '', contexto: contexto, user_id: eu() },
+        cabecalhos: { 'Prefer': 'return=minimal' }
+      });
+    }).then(function () {
+      pedidoStaff = { texto: '', imagem: '', modo: '', marcados: [] };
+      fecharPainelStaff();
+      avisar('Enviado para a Claude. ✅');
+    }, function () {
+      if (btn) btn.disabled = false;
+      status.textContent = 'Não consegui enviar agora. Confira a internet e tente de novo.';
     });
   }
 
