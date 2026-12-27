@@ -25,7 +25,7 @@ alter table public.conversa_regras
   drop constraint if exists conversa_regras_intencao_check;
 alter table public.conversa_regras
   add constraint conversa_regras_intencao_check
-  check (intencao in ('gasto', 'recebimento', 'saldo', 'fatura', 'devedores', 'gastos', 'texto', 'imagem'));
+  check (intencao in ('gasto', 'recebimento', 'saldo', 'fatura', 'devedores', 'gastos', 'texto', 'imagem', 'fora'));
 
 alter table public.conversa_regras
   add column if not exists canal text not null default 'todos';

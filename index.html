@@ -32737,7 +32737,43 @@
 
   // A regra mais parecida: todas as palavras dela estão na frase nova (numa
   // de 3 palavras ou mais, pode faltar uma). Fica com a que acerta mais.
-  var INTENCOES_VALIDAS = /^(gasto|recebimento|saldo|fatura|devedores|gastos|texto)$/; // 'imagem' só serve à leitura de foto
+  var INTENCOES_VALIDAS = /^(gasto|recebimento|saldo|fatura|devedores|gastos|texto|fora)$/; // 'imagem' só serve à leitura de foto
+
+  // Fora do assunto (pedido de 27/12/2026): o chat só fala do Finanz e de
+  // dinheiro. Mensagem absurda, ofensiva ou de algo ilegal nunca é ensinada:
+  // o chat adverte e, se a pessoa insistir, fica bloqueado por um tempo
+  // (10 min, depois 1 h, depois 24 h). As óbvias o app pega aqui mesmo, sem
+  // mandar ao servidor; as outras a Claude marca como 'fora' em vez de
+  // ensinar. As advertências zeram depois de 30 dias sem nenhuma.
+  var FORA_DO_ASSUNTO = /\b(porra|caralho|puta|putaria|fdp|vagabund\w*|arrombad\w*|buceta|cuzao|viado|sexo|porn\w*|nudes?|pelad[ao]s?|cocaina|maconha|crack|traficar|matar|assassin\w*|bomba caseira|arma de fogo|hackear|invadir (a )?conta|clonar (o )?cartao|lavar dinheiro|lavagem de dinheiro|sonegar|golpe do pix|aplicar golpe)\b/;
+  var BLOQUEIOS_MIN = [0, 10, 60, 24 * 60];
+  function chavePunicao() { return 'finanz.conversa.punicao:' + (eu() || 'local'); }
+  function punicao() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(chavePunicao()) || 'null'); } catch (e) { p = null; }
+    p = p || { avisos: 0, ate: 0, ultimo: 0 };
+    if (p.ultimo && Date.now() - p.ultimo > 30 * 864e5 && Date.now() > (p.ate || 0)) p = { avisos: 0, ate: 0, ultimo: 0 };
+    return p;
+  }
+  function horaCurta(ms) {
+    var d = new Date(ms);
+    var h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return d.toDateString() === new Date().toDateString() ? 'às ' + h : 'em ' + dataBr(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) + ' às ' + h;
+  }
+  function textoDeBloqueio(p) {
+    return '⛔ O chat está bloqueado por mensagens fora do assunto. Ele volta ' + horaCurta(p.ate) + '.';
+  }
+  function advertir(c) {
+    var p = punicao();
+    p.avisos += 1; p.ultimo = Date.now();
+    var min = BLOQUEIOS_MIN[Math.min(p.avisos - 1, BLOQUEIOS_MIN.length - 1)];
+    if (min) p.ate = Date.now() + min * 60000;
+    try { localStorage.setItem(chavePunicao(), JSON.stringify(p)); } catch (e) { /* segue */ }
+    if (c) { c.pendente = null; c.aprendendo = null; }
+    if (!min) return { texto: '⚠️ Aqui eu só falo do Finanz e do seu dinheiro. Essa mensagem não tem a ver com isso, e eu não vou aprender a responder. Se continuar, o chat fica bloqueado por um tempo.', opcoes: [] };
+    var tempo = min >= 1440 ? '24 horas' : min >= 60 ? '1 hora' : min + ' minutos';
+    return { texto: '⛔ Mensagem fora do assunto de novo. O chat fica bloqueado por ' + tempo + ' (volta ' + horaCurta(p.ate) + ').', opcoes: [] };
+  }
   function regraAprendida(original) {
     var nova = assinaturaDaFrase(original);
     if (!nova.length) return null;
@@ -32765,6 +32801,7 @@
 
   function executarIntencao(c, intencao, original, regra) {
     var t = normalConversa(original);
+    if (intencao === 'fora') return advertir(c);
     if (intencao === 'texto') {
       var txt = String((regra && regra.resposta) || '').slice(0, 1200);
       if (canalConversa === 'whatsapp' && (!regra || regra.canal !== 'whatsapp')) txt = 'No app do Finanz: ' + txt;
@@ -33263,6 +33300,8 @@
   function responderConversa(original, opcoesDeCanal) {
     canalConversa = (opcoesDeCanal && opcoesDeCanal.canal) === 'whatsapp' ? 'whatsapp' : 'app';
     var c = carregarConversa();
+    var pun = punicao();
+    if (pun.ate && Date.now() < pun.ate) return { texto: textoDeBloqueio(pun), opcoes: [] };
     var t = normalConversa(original);
     var r = responderEtapa(c, t, original);
     if (!r) {
@@ -33276,6 +33315,7 @@
         if (r && c.pendente) c.pendente.etapa = r.etapa || '';
       }
     }
+    if (!r && FORA_DO_ASSUNTO.test(normalConversa(original).toLowerCase())) r = advertir(c);
     if (!r) {
       if (guardarNaoEntendida(original)) {
         c.aprendendo = { frase: String(original).slice(0, 200), desde: Date.now() };
@@ -33377,6 +33417,7 @@
     if (!regra) return null;
     var frase = c.aprendendo.frase;
     c.aprendendo = null;
+    if (regra.intencao === 'fora') return advertir(c);
     var r = executarIntencao(c, regra.intencao, frase, regra);
     if (r && c.pendente) c.pendente.etapa = r.etapa || '';
     if (!r) return null;
@@ -33389,11 +33430,12 @@
       folha.classList.add('folha-conversa');
       var cab = juntar(no('div', 'cabeca-resumo cabeca-conversa'),
         no('div', 'cabeca-conversa-texto', 'Escreva como no WhatsApp. Eu entendo frases curtas de dinheiro e sempre confirmo antes de lançar.'),
-        botaoDeInfo('automacoes.conversa.v4', 'Conversar com o Finanz', [
+        botaoDeInfo('automacoes.conversa.v5', 'Conversar com o Finanz', [
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado".',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Mande a foto da nota ou do comprovante no 📷: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.',
-          'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?".',
+          'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?". Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
+          'Só falo do Finanz e de dinheiro. Mensagem ofensiva, absurda ou sobre algo ilegal recebe uma advertência; se repetir, o chat fica bloqueado por 10 minutos, depois 1 hora, depois 24 horas.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
           'Não sei responder? Eu aprendo na hora: a frase vai, sem nomes, números nem valores, para o servidor do Finanz, a Claude me ensina a resposta e eu respondo em seguida, normalmente em poucos minutos.',
           'Foto que eu não sei ler: vai só o texto dela, sem o cabeçalho da loja, sem CPF ou nome e sem nenhum número. A foto em si não sai do aparelho.',

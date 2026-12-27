@@ -48,7 +48,7 @@ await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeou
 conferir('1. o Mais tem o cartão "Automações" com "Conversar com o Finanz"', await page.locator('#telaMais .cartao-automacoes .botao-conversa').count() === 1);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(700);
 conferir('2. abre a conversa com a ajuda e o "i"', /Conversar com o Finanz/.test(limpo(await page.textContent('#folhaTitulo'))) &&
-  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v3"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
+  await page.locator('#folha .dica-i-botao[data-dica="automacoes.conversa.v5"]').count() === 1 && /gastei 50 de gasolina/.test(limpo(await page.textContent('#folha .conversa-lista'))));
 
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));

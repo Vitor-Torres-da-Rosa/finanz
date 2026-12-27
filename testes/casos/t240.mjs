@@ -126,6 +126,26 @@ w = await wz('como deixo o tema claro');
 conferir('14. regra só do app não vale no WhatsApp', !/Aparência/.test(w), w);
 r = await diz('como deixo o tema claro');
 conferir('15. e no app vale', /Aparência/.test(r), r);
+// Fora do assunto: adverte, depois bloqueia só o chat por um tempo.
+const antesFora = enviados.length;
+r = await diz('me ensina a clonar cartao');
+conferir('17. pedido ilegal: advertência, sem mandar para aprender', /⚠️ Aqui eu só falo do Finanz/.test(r) && enviados.length === antesFora, r);
+regras.push({ palavras: 'capital franca', intencao: 'fora', resposta: '', categoria: '', subcategoria: '', canal: 'todos' });
+await page.goBack(); await page.waitForTimeout(400);
+await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(1200);
+r = await diz('qual a capital da franca');
+conferir('18. o que a Claude marcou como fora do assunto: 2ª vez bloqueia por 10 minutos', /bloqueado por 10 minutos/.test(r), r);
+r = await diz('saldo');
+conferir('19. bloqueado: nem o saldo responde', /O chat está bloqueado/.test(r) && !/850,00/.test(r), r);
+await page.goBack(); await page.waitForTimeout(400);
+conferir('20. o resto do app segue funcionando', await page.locator('#telaMais .botao-conversa').isVisible());
+await page.clock.setFixedTime(new Date(2026, 11, 27, 9, 12, 0));
+await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(800);
+r = await diz('saldo');
+conferir('21. passados os 10 minutos, volta a responder', /850,00/.test(r), r);
+r = await diz('que porra de app');
+conferir('22. 3ª vez: bloqueio de 1 hora', /bloqueado por 1 hora/.test(r), r);
+await page.screenshot({ path: dir + '/z240-bloqueio.png' });
 conferir('16. sem erros na página', erros.length === 0, erros.join(' | '));
 
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
