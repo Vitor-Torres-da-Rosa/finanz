@@ -62,6 +62,11 @@ conferir('1. abre com a saudação e os 4 atalhos', /Olá, Fulana!/.test(await u
 await dizer('Atualiza pra mim que o cliente exemplo ja pagou todas');
 let u = await ultima();
 conferir('2. "pagou todas" não pergunta valor: mostra atraso e a vencer', /R\$ 1\.500,00 em atraso \(3 parcelas\)/.test(u) && /R\$ 500,00 a vencer/.test(u) && !/Qual foi o valor/.test(u), u);
+const nSel = await page.locator('#folha .cv-sel-linha').count();
+const selTxt = limpo(await page.textContent('#folha .cv-sel'));
+conferir('2b. lista com todas as parcelas e o valor de cada uma; as atrasadas já marcadas', nSel === 4 && /R\$ 500,00 · atrasada/.test(selTxt) &&
+  (await page.$$eval('#folha .cv-sel-linha input', ns => ns.filter(n => n.checked).length)) === 3 && /Confirmar 3 parcelas · R\$ 1\.500,00/.test(selTxt), selTxt.slice(0, 200));
+await page.screenshot({ path: dir + '/t241-lista.png' });
 const ops2 = await opcoes();
 conferir('3. opções: só as atrasadas ou tudo', ops2.some(o => /Só as atrasadas/.test(o)) && ops2.some(o => /Tudo, até as a vencer/.test(o)), ops2.join('|'));
 await page.click('#folha .conversa-opcao:has-text("Só as atrasadas")'); await page.waitForTimeout(500);
@@ -77,6 +82,15 @@ await dizer('desfazer');
 conferir('7. desfazer volta as parcelas', /Desfeito: o pagamento de Cliente Exemplo/.test(await ultima()), await ultima());
 await dizer('quem me deve');
 conferir('8. o atraso voltou', /1 cliente em atraso, somando R\$ 1\.500,00/.test(await ultima()), await ultima());
+await dizer('cliente exemplo pagou todas');
+// Marca só a 1ª e a 4ª parcela (a 4ª ainda a vencer) e confirma.
+const caixas = page.locator('#folha .cv-sel-linha input');
+await caixas.nth(1).uncheck(); await caixas.nth(2).uncheck(); await caixas.nth(3).check(); await page.waitForTimeout(200);
+conferir('8c. o botão soma o que foi marcado', /Confirmar 2 parcelas · R\$ 1\.000,00/.test(limpo(await page.textContent('#folha .cv-sel-confirmar'))));
+await page.click('#folha .cv-sel-confirmar'); await page.waitForTimeout(500);
+u = await ultima();
+conferir('8d. confirma exatamente as parcelas marcadas', /Registrar pagamento de R\$ 1\.000,00/.test(u) && /Parcela 1 de 4/.test(u) && /Parcela 4 de 4/.test(u) && !/Parcela 2 de 4/.test(u) && /ainda faltam R\$ 1\.000,00/.test(u), u);
+await dizer('não');
 await dizer('cliente exemplo me deve quanto no total?');
 u = await ultima();
 conferir('8b. "fulano me deve quanto no total?": total, atraso e a vencer', /Cliente Exemplo te deve R\$ 2\.000,00 no total \(4 parcelas\)/.test(u) && /Em atraso: R\$ 1\.500,00/.test(u) && /A vencer: R\$ 500,00/.test(u), u);

@@ -534,6 +534,16 @@
   .conversa-eu { background:linear-gradient(180deg, #5A4318, #3A2B10); border:1px solid rgba(233,180,76,.75); color:#FFF8EA;
     box-shadow:0 2px 6px rgba(0,0,0,.35); }
   .cv-titulo { font-size:15.5px; color:#F7F2EA; }
+  .cv-sel { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .cv-sel-linha { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:12px; border:1px solid rgba(233,180,76,.25); background:#0E0C09; font-size:14px; color:#F4EFE6; cursor:pointer; }
+  .cv-sel-linha input { -webkit-appearance:none !important; appearance:none !important; display:inline-block !important; position:relative !important; opacity:1 !important;
+    width:22px !important; min-width:22px; height:22px !important; margin:0 !important; padding:0 !important; flex:0 0 auto; border-radius:7px !important; border:2px solid #E9B44C !important; background:transparent !important; cursor:pointer; }
+  .cv-sel-linha input:checked { background:#E9B44C !important; }
+  .cv-sel-linha input:checked::after { content:''; position:absolute; left:6px; top:2px; width:6px; height:11px; border:solid #1A1408; border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
+  .cv-sel-linha:has(input:checked) { border-color:rgba(233,180,76,.7); background:rgba(233,180,76,.08); }
+  .cv-sel-atrasada span { color:#F2C4A0; }
+  .cv-sel-confirmar { margin-top:4px; padding:10px 14px; border-radius:999px; border:0; background:linear-gradient(180deg,#F7D58C,#E9B44C); color:#1A1408; font-weight:700; font-size:14px; cursor:pointer; }
+  .cv-sel-confirmar:disabled { opacity:.5; }
   .cv-conta { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
   .cv-conta[hidden] { display:none; }
   .cv-conta-campo { width:100%; box-sizing:border-box; resize:none; padding:8px 10px; border-radius:12px; border:1px solid rgba(233,180,76,.4); background:#0E0C09; color:#F4EFE6; font:inherit; font-size:14px; }
@@ -33903,8 +33913,9 @@
         p.etapa = 'pgescopo';
         return {
           texto: nome + ' tem ' + emReais(somaFalta(atrasadas)) + ' em atraso (' + parcelasTexto(atrasadas.length) + ') e mais ' +
-            emReais(somaFalta(abertas) - somaFalta(atrasadas)) + ' a vencer (' + parcelasTexto(abertas.length - atrasadas.length) + ').\nO que foi pago?',
+            emReais(somaFalta(abertas) - somaFalta(atrasadas)) + ' a vencer (' + parcelasTexto(abertas.length - atrasadas.length) + ').\nMarque as parcelas que foram pagas e confirme:',
           opcoes: ['Só as atrasadas · ' + emReais(somaFalta(atrasadas)), 'Tudo, até as a vencer · ' + emReais(somaFalta(abertas))],
+          selecao: listaDeParcelasPg(cliente.id),
           etapa: 'pgescopo'
         };
       }
@@ -33917,7 +33928,7 @@
     ops.push('Tudo · ' + emReais(somaFalta(abertas)));
     ops.push('Só a próxima parcela · ' + emReais(faltaSemJuros(abertas[0])));
     p.escolhas = ops.map(function (o, i) { return atrasadas.length ? ['atrasadas', 'todas', 'proxima'][i] : ['todas', 'proxima'][i]; });
-    return { texto: 'Quanto ' + nome + ' pagou?\nEscolha abaixo ou escreva o valor.', opcoes: ops, etapa: 'pgquanto' };
+    return { texto: 'Quanto ' + nome + ' pagou?\nMarque as parcelas pagas, escolha abaixo ou escreva o valor.', opcoes: ops, selecao: abertas.length > 1 ? listaDeParcelasPg(cliente.id) : null, etapa: 'pgquanto' };
   }
   function valorDaEscolhaPg(c, escolha) {
     var abertas = abertasDoCliente(c.pendente.clienteId);
@@ -33937,10 +33948,32 @@
     });
     return { quitadas: quitadas, parcial: parcial, sobra: resto };
   }
+  // Parcelas marcadas uma a uma na lista (pedido de 28/12/2026) ou o valor,
+  // que quita da mais antiga para a mais nova.
+  function efeitoPg(p) {
+    if (p.ids && p.ids.length) {
+      return { quitadas: abertasDoCliente(p.clienteId).filter(function (x) { return p.ids.indexOf(x.id) >= 0; }), parcial: null, sobra: 0 };
+    }
+    return efeitoDoPagamento(p.clienteId, p.valor);
+  }
+  function listaDeParcelasPg(clienteId) {
+    var hoje = hojeTexto();
+    return abertasDoCliente(clienteId).map(function (x) {
+      return { id: x.id, atrasada: x.vencimento < hoje,
+        rot: (x.total ? 'Parcela ' + x.numero + ' de ' + x.total : 'Parcela') + ' · ' + dataBr(x.vencimento) + ' · ' + emReais(faltaSemJuros(x)) + (x.vencimento < hoje ? ' · atrasada' : '') };
+    });
+  }
+  function escolherParcelasPg(c, ids) {
+    var p = c.pendente;
+    if (!p || p.acao !== 'pgcliente' || !ids.length) return null;
+    p.ids = ids.slice();
+    p.valor = somaFalta(abertasDoCliente(p.clienteId).filter(function (x) { return ids.indexOf(x.id) >= 0; }));
+    return confirmarPagamentoCliente(c);
+  }
   function confirmarPagamentoCliente(c) {
     var p = c.pendente;
     var cliente = achar(estado.clientes, p.clienteId);
-    var ef = efeitoDoPagamento(p.clienteId, p.valor);
+    var ef = efeitoPg(p);
     var linhas = ef.quitadas.map(function (x) {
       return '• ' + (x.total ? 'Parcela ' + x.numero + ' de ' + x.total : 'Parcela') + ' (' + dataBr(x.vencimento) + '): ' + emReais(faltaSemJuros(x)) + ' → paga';
     });
@@ -33957,7 +33990,7 @@
   function registrarPagamentoCliente(c) {
     var p = c.pendente;
     var cliente = achar(estado.clientes, p.clienteId);
-    var ef = efeitoDoPagamento(p.clienteId, p.valor);
+    var ef = efeitoPg(p);
     var antes = JSON.stringify(estado.parcelas.filter(function (x) { return x.clienteId === p.clienteId; }));
     var ids = [];
     var porServico = {};
@@ -34013,6 +34046,7 @@
   function etapaPagamentoCliente(c, t) {
     var p = c.pendente;
     if (p.etapa === 'pgescopo' || p.etapa === 'pgquanto') {
+      p.ids = null;
       var v = valorDaFrase(t);
       if (v && !/^\d\)?$/.test(t)) { p.valor = v.centavos; return confirmarPagamentoCliente(c); }
       var i = escolhaDaResposta(t, (p.escolhas || []).map(function (e) { return { atrasadas: 'atrasadas', todas: 'tudo', proxima: 'proxima' }[e]; }));
@@ -34035,7 +34069,7 @@
       if (/^(s|sim|ok|pode|isso|confirmo|confirma|certo|beleza|blz|manda|registra|bora|1)$/.test(t)) return registrarPagamentoCliente(c);
       if (/^(n|nao|cancela|cancelar|deixa|esquece|2)$/.test(t)) { c.pendente = null; return { texto: 'Tudo bem, não registrei nada.', opcoes: [] }; }
       var v2 = valorDaFrase(t);
-      if (v2) { p.valor = v2.centavos; return confirmarPagamentoCliente(c); }
+      if (v2) { p.ids = null; p.valor = v2.centavos; return confirmarPagamentoCliente(c); }
       return null;
     }
     return null;
@@ -34173,7 +34207,7 @@
         r = { texto: 'Não entendi essa. 😅 Tente assim: "gastei 50 de gasolina", "recebi 200 no pix", "saldo" ou "quem me deve".', opcoes: ['Ajuda'] };
       }
     }
-    return { texto: r.texto, opcoes: r.opcoes || [], aprendendo: !!r.aprendendo };
+    return { texto: r.texto, opcoes: r.opcoes || [], aprendendo: !!r.aprendendo, selecao: r.selecao || null };
   }
 
   // Foto no chat (pedido de 27/12/2026): o leitor do próprio app
@@ -34304,7 +34338,7 @@
         if (conversaNaTela()) return;
         var r = respostaAprendida(c);
         if (!r) return;
-        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
+        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes, selecao: r.selecao || null });
         guardarConversa();
         try { localStorage.setItem(CHAVE_RESPOSTA_NOVA, '1'); } catch (e) { /* segue */ }
         atualizarBolha();
@@ -34682,6 +34716,39 @@
             resto.forEach(function (l, i) { if (i) sub.appendChild(document.createElement('br')); sub.appendChild(document.createTextNode(l)); });
             b.appendChild(sub);
           }
+          // Lista das parcelas para marcar as que foram pagas (28/12/2026).
+          var pend = c.pendente;
+          if (m.selecao && m.selecao.length && i === c.msgs.length - 1 && pend && pend.acao === 'pgcliente' && (pend.etapa === 'pgescopo' || pend.etapa === 'pgquanto')) {
+            var caixaSel = no('div', 'cv-sel');
+            var marcas = [];
+            var botaoSel = botao('cv-sel-confirmar', '', function () {
+              var ids = marcas.filter(function (x) { return x.input.checked; }).map(function (x) { return x.id; });
+              if (!ids.length) { avisar('Marque ao menos uma parcela.'); return; }
+              var nomes = marcas.filter(function (x) { return x.input.checked; }).length;
+              c.msgs.push({ de: 'eu', texto: 'Marquei ' + parcelasTexto(nomes) + ' como pagas' });
+              var rr = escolherParcelasPg(c, ids);
+              if (rr) c.msgs.push({ de: 'finanz', texto: rr.texto, opcoes: rr.opcoes });
+              guardarConversa(); pintar();
+            });
+            var somar = function () {
+              var ids = marcas.filter(function (x) { return x.input.checked; }).map(function (x) { return x.id; });
+              var tot = somaFalta(abertasDoCliente(pend.clienteId).filter(function (x) { return ids.indexOf(x.id) >= 0; }));
+              botaoSel.textContent = ids.length ? 'Confirmar ' + parcelasTexto(ids.length) + ' · ' + emReais(tot) : 'Marque as parcelas pagas';
+              botaoSel.disabled = !ids.length;
+            };
+            m.selecao.forEach(function (x) {
+              var lin = document.createElement('label');
+              lin.className = 'cv-sel-linha' + (x.atrasada ? ' cv-sel-atrasada' : '');
+              var inp = document.createElement('input');
+              inp.type = 'checkbox'; inp.checked = !!x.atrasada; inp.addEventListener('change', somar);
+              juntar(lin, inp, no('span', null, x.rot));
+              marcas.push({ id: x.id, input: inp });
+              caixaSel.appendChild(lin);
+            });
+            caixaSel.appendChild(botaoSel);
+            somar();
+            b.appendChild(caixaSel);
+          }
         }
         if (m.de !== 'eu' && i > 0 && c.msgs[i - 1] && c.msgs[i - 1].de === 'eu' && !m.revisao && !/^📷/.test(c.msgs[i - 1].texto) && m.texto !== 'Lendo a foto…') {
           // "Algo errado? Conte-me": a pessoa explica o que está errado e eu
@@ -34723,7 +34790,7 @@
             if (!lista.isConnected) return;
             var r = respostaAprendida(c);
             if (r) {
-              c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
+              c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes, selecao: r.selecao || null });
               guardarConversa(); pintar();
             } else if (c.aprendendo && Date.now() - c.aprendendo.desde > ESPERA_APRENDER && !c.aprendendo.fundo) {
               c.aprendendo.fundo = true;
@@ -34800,7 +34867,7 @@
         if (c.aprendendo) c.aprendendo.fundo = true;
         c.msgs.push({ de: 'eu', texto: texto });
         var r = responderConversa(texto);
-        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
+        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes, selecao: r.selecao || null });
         guardarConversa();
         campo.value = '';
         pintar();
@@ -34812,7 +34879,7 @@
       buscarPunicao();
       buscarRegras().then(function () {
         var r = respostaAprendida(c);
-        if (r) { c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes }); guardarConversa(); pintar(); }
+        if (r) { c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes, selecao: r.selecao || null }); guardarConversa(); pintar(); }
         else if (c.aprendendo && Date.now() - c.aprendendo.desde < ESPERA_APRENDER && !c.aprendendo.fundo) esperarAprender();
         else if (c.aprendendo && !c.aprendendo.fundo) { c.aprendendo.fundo = true; guardarConversa(); pintar(); }
         if (c.aprendendo) { esperarAprender(); vigiarAprendizado(); }
