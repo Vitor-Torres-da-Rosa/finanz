@@ -33297,7 +33297,7 @@
 
   // A regra mais parecida: todas as palavras dela estão na frase nova (numa
   // de 3 palavras ou mais, pode faltar uma). Fica com a que acerta mais.
-  var INTENCOES_VALIDAS = /^(gasto|recebimento|saldo|fatura|devedores|gastos|texto|fora)$/; // 'imagem' só serve à leitura de foto
+  var INTENCOES_VALIDAS = /^(gasto|recebimento|saldo|fatura|devedores|gastos|texto|fora|receber|recebimentos|metas|orcamento|investimentos|resumo|dividas|maiorgasto|pagamentos|transferencia|ajuda)$/; // 'imagem' só serve à leitura de foto
 
   // Fora do assunto (pedido de 27/12/2026): o chat só fala do Finanz e de
   // dinheiro. Mensagem absurda, ofensiva ou de algo ilegal nunca é ensinada:
@@ -35667,7 +35667,7 @@
     }
     if (/\b(resumo|balanco|situacao financeira|minhas financas|vida financeira|como (estao|tao|estou|to|tou|ando|anda|ta|esta|vai|vao) (as |a |o )?(minhas |minha |meu )?(financas|contas|de dinheiro|com dinheiro|esse mes|este mes|neste mes|nesse mes|financeiramente|vida financeira|mes))\b/.test(t) || /\bcomo foi (o |meu |esse |este )?mes\b/.test(t)) return respostaResumo();
     if (/\b(dividas?|o que (eu )?devo|quanto (eu )?devo|quanto (eu )?(estou|to|tou|tô) devendo|contas a pagar|contas pra pagar|contas para pagar|tenho (que|pra|para|a) pagar)\b/.test(t)) return respostaDividas();
-    if (/\b(quanto (eu )?(recebi|ganhei|entrou|faturei|caiu)|minhas receitas|receitas|minhas entradas|entradas|o que entrou|quanto (de )?receita)\b/.test(t)) return respostaRecebimentos(t);
+    if (/\b(quanto (eu )?(recebi|ganhei|entrou|faturei|caiu)|minhas receitas|receitas|minhas entradas|entradas|o que entrou|quanto (de )?receita|onde (eu )?mais (ganhei|recebi))\b/.test(t)) return respostaRecebimentos(t);
     if (/\bsaldo\b|\b(quanto|qnt|qto|qtos|qnto|quantos) (eu )?(tenho|tem)\b|\btenho quanto\b|\bquanto (de )?dinheiro (eu )?tenho\b|\bdinheiro na conta\b|\bmeu dinheiro\b|\bquanto sobrou\b|\b(to|tou|estou|fiquei|fico) com quanto\b/.test(t)) return respostaSaldo(t);
     if (/\b(quanto gastei|qnt gastei|qto gastei|qnto gastei|gastos?|gastei|despesas|quanto saiu|saidas|quanto foi (de|com|o|a|em)|mais gastei)\b/.test(t)) {
       var per = periodoDaFrase(t);
@@ -35711,7 +35711,7 @@
     // não pedido de dados da conta. "Como está meu saldo?" e "onde eu mais
     // gastei?" são pergunta de número, não de caminho.
     var comoEsta = /\bcomo (esta|estao|ta|tao|anda|andam|vai|vao|ficou|fica|to|tou|estou|ando|tamos|estamos|foi|foram)\b/.test(t);
-    var sobreOApp = /\b(como|onde)\b/.test(t.replace(/\btem como\b/g, ' ')) && !/\bquanto\b/.test(t) && !comoEsta && !/\bonde (eu )?(mais )?gast/.test(t);
+    var sobreOApp = /\b(como|onde)\b/.test(t.replace(/\btem como\b/g, ' ')) && !/\bquanto\b/.test(t) && !comoEsta && !/\bonde (eu )?((mais )?gast|mais (ganh|receb|lucr|fatur))/.test(t);
     if (sobreOApp && !tipoForcado) {
       // Resposta que a Claude já ensinou para essa frase vale antes da ajuda
       // embutida: é a que o "Algo errado? Conte-me" corrige.

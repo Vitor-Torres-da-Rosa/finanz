@@ -213,6 +213,9 @@ export const grupos = [
     'qual foi meu maior gasto', 'meu maior gasto', 'maior gasto do mês', 'qual a maior despesa', 'qual meu gasto mais caro',
     'qual foi a compra mais cara', 'meus maiores gastos', { f: 'maior gasto de novembro', espera: /novembro: R\$ 250,00/ }] },
 
+  // "Onde mais ganhei dinheiro?" (frase do chat, 28/12/2026): as entradas do mês, com o número.
+  { grupo: 'onde mais ganhei', espera: /entraram R\$/, frases: ['Onde mais ganhei dinheiro?', 'onde eu mais recebi', 'onde mais ganhei este mês'] },
+
   { grupo: 'pagamentos recebidos', espera: /Nenhum pagamento de cliente registrado em dezembro|^Pagamentos de clientes/, frases: [
     'quem me pagou esse mês', 'quem pagou', 'quem já me pagou', 'pagamentos recebidos', 'quanto os clientes me pagaram',
     'clientes que pagaram', 'quais clientes pagaram esse mês'] },
