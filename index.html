@@ -33834,6 +33834,21 @@
   function somaFalta(lista) { return lista.reduce(function (s2, x) { return s2 + faltaSemJuros(x); }, 0); }
   function parcelasTexto(n) { return n + (n === 1 ? ' parcela' : ' parcelas'); }
 
+  // "Fulano me deve quanto?": quanto um cliente ainda deve, no total.
+  function respostaDividaCliente(cliente) {
+    var abertas = abertasDoCliente(cliente.id).sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : 1; });
+    var cv = carregarConversa();
+    cv.ultimoClienteId = cliente.id;
+    if (!abertas.length) return { texto: cliente.nome + ' não te deve nada. 👍\nTodas as parcelas estão pagas.', opcoes: [] };
+    var hoje = hojeTexto();
+    var atrasadas = abertas.filter(function (x) { return x.vencimento < hoje; });
+    var aVencer = abertas.filter(function (x) { return x.vencimento >= hoje; });
+    var linhas = [cliente.nome + ' te deve ' + emReais(somaFalta(abertas)) + ' no total (' + parcelasTexto(abertas.length) + ').'];
+    if (atrasadas.length) linhas.push('• Em atraso: ' + emReais(somaFalta(atrasadas)) + ' (' + parcelasTexto(atrasadas.length) + ', desde ' + dataBr(atrasadas[0].vencimento) + ')');
+    if (aVencer.length) linhas.push('• A vencer: ' + emReais(somaFalta(aVencer)) + ' (' + parcelasTexto(aVencer.length) + ', a próxima em ' + dataBr(aVencer[0].vencimento) + ')');
+    return { texto: linhas.join('\n'), opcoes: [] };
+  }
+
   function comecarPagamentoCliente(c, t, cliente) {
     var abertas = abertasDoCliente(cliente.id);
     var nome = cliente.nome;
@@ -34020,6 +34035,10 @@
     // não pedido de dados da conta. Vai para as regras ensinadas.
     var sobreOApp = /\b(como|onde)\b/.test(t) && !/\bquanto\b/.test(t);
     if (!tipoForcado && !sobreOApp && (!valor || querSaber)) {
+      if (/\b(me deve|deve pra mim|deve para mim|ta devendo|esta devendo|falta pagar|ainda deve)\b/.test(t) && !/\bquem\b/.test(t)) {
+        var devedor = clientesDaFrase(t);
+        if (devedor.length === 1) return respostaDividaCliente(devedor[0]);
+      }
       if (/\b(quem (me )?deve|me devem|devem|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
       if (/\bfatura|\bdevo no cartao\b|\bcartao\b/.test(t) && !/\bgast/.test(t)) {
         var ac = contaDaFrase(t);
@@ -34477,8 +34496,8 @@
       // Menu da engrenagem: como funciona, minimizar, sair, o que não entendi.
       var menu = no('div', 'cv-menu');
       var linhaInfo = juntar(no('div', 'cv-menu-linha cv-menu-info'), no('span', null, 'Como funciona'),
-        botaoDeInfo('automacoes.conversa.v7', 'Conversar com o Finanz', [
-          'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto gastei com mercado". Ou toque num dos atalhos.',
+        botaoDeInfo('automacoes.conversa.v8', 'Conversar com o Finanz', [
+          'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto o cliente me deve?", "quanto gastei com mercado". Ou toque num dos atalhos.',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Cliente pagou? Escreva "o cliente já pagou todas" ou "a Maria me pagou 200": eu acho o cliente, mostro quais parcelas ficam pagas e, com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
           'Resposta errada? Toque em "↻ Reavaliar" embaixo dela: a sua frase e a minha resposta vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
@@ -34738,7 +34757,7 @@
     var lConversa = botao('linha botao-conversa', null, abrirConversa);
     juntar(lConversa, selo('#34D399', '💬'),
       juntar(no('div', 'linha-texto'), no('div', 'linha-titulo', 'Conversar com o Finanz'),
-        no('div', 'linha-sub', 'Escreva "gastei 50 de gasolina" e ele lança')),
+        no('div', 'linha-sub', '"Quanto o cliente ainda me deve?" Pergunte e veja na hora ✨')),
       no('div', 'linha-nota', '›'));
     cAuto.appendChild(lConversa);
     tela.appendChild(cAuto);
