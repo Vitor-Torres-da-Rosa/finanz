@@ -57,18 +57,15 @@ page.on('request', rq => { if (/rpc\/marcar_interesse_pro/.test(rq.url())) rpcs.
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
 const bloco = async () => limpo(await page.textContent('#blocoPro'));
 let tb = await bloco();
-conferir('1. o Mais abre com o Finanz PRO no topo: preço e frases', /Finanz PRO/.test(tb) && /19,90/.test(tb) && /O PRO faz o trabalho chato por você/.test(tb) &&
+conferir('1. o Mais abre com o Finanz PRO no topo: preço e frases', /Finanz PRO/.test(tb) && /19,90/.test(tb) && /Desbloqueie todo o poder/.test(tb) &&
   await page.locator('#telaMais > *').nth(1).getAttribute('id') === 'blocoPro', tb.slice(0, 120));
-conferir('2. "Recursos PRO" com os 6 recursos, o seletor e o "i"', /Recursos PRO/.test(tb) && await page.locator('#blocoPro .pp-item').count() === 6 &&
-  await page.locator('#blocoPro .pp-op-pro.ativo').count() === 1 && await page.locator('#blocoPro .dica-i-botao[data-dica="pro.v2"]').count() === 1);
-conferir('3. cada recurso tem "ver detalhes"', await page.locator('#blocoPro .pp-ver').count() === 6);
-await page.screenshot({ path: dir + '/t243-pro.png', fullPage: false });
-await page.click('#blocoPro .pp-op-gratis'); await page.waitForTimeout(200);
-tb = await bloco();
-conferir('4. "Grátis" troca: limite de fotos e "Só no PRO"', /No grátis/.test(tb) && /5 fotos por mês \(restam 5 este mês\)/.test(tb) && /Só no PRO/.test(tb) &&
-  await page.locator('#blocoPro .pp-marca-nao').count() === 4, tb.slice(0, 300));
-await page.screenshot({ path: dir + '/t243-gratis.png' });
-await page.click('#blocoPro .pp-op-pro'); await page.waitForTimeout(200);
+conferir('2. tabela Free × PRO com os 9 recursos e o "i"', /Recursos/.test(tb) && /Free/.test(tb) && /Premium/.test(tb) && await page.locator('#blocoPro .pp-item').count() === 9 &&
+  await page.locator('#blocoPro .dica-i-botao[data-dica="pro.v3"]').count() === 1);
+conferir('3. cada recurso tem "ver detalhes" e o check no PRO', await page.locator('#blocoPro .pp-ver').count() === 9 && await page.locator('#blocoPro .pp-marca').count() === 9);
+const frees = await page.$$eval('#blocoPro .pp-item .pp-tc-free', ns => ns.map(n => n.textContent.trim()));
+conferir('4. a coluna Free mostra o que o grátis tem', frees[0] === '5/mês' && frees.includes('Manual') && frees.includes('Básicos') && frees.filter(f => !f).length === 6, frees.join('|'));
+conferir('4b. conta grátis vê quantas fotos restam', /5 de 5 fotos grátis/.test(tb));
+await page.screenshot({ path: dir + '/t243-pro.png' });
 await page.locator('#blocoPro .pp-item-whatsapp .pp-ver').click(); await page.waitForTimeout(800);
 conferir('5. "ver detalhes" abre a explicação e conta o interesse', /Em breve/.test(limpo(await page.textContent('#blocoPro .pp-item-whatsapp .pp-det'))) && rpcs.some(r => /whatsapp/.test(r)), rpcs.join(','));
 await page.click('#blocoPro .pp-assinar'); await page.waitForTimeout(500);
