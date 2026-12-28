@@ -52,26 +52,36 @@ const foto = path.join(dir, 't243-nota.jpg');
 await page.route('**/rest/v1/conversa_regras*', rt => rt.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 await page.route('**/rest/v1/conversa_punicoes*', rt => rt.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 
+const rpcs = [];
+page.on('request', rq => { if (/rpc\/marcar_interesse_pro/.test(rq.url())) rpcs.push(rq.postData() || ''); });
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
-conferir('1. o Mais tem o cartão "Seja Finanz PRO" com o preço', /Seja Finanz PRO/.test(limpo(await page.textContent('#telaMais .cartao-pro-mais'))) && /19,90/.test(limpo(await page.textContent('#telaMais .cartao-pro-mais'))));
-await page.click('#telaMais .botao-pro'); await page.waitForTimeout(600);
-const txt = limpo(await page.textContent('#folha'));
-conferir('2. a aba PRO mostra grátis × PRO, "em breve" e o "i"', /Grátis/.test(txt) && /Fotos de nota sem limite/.test(txt) && /WhatsApp/.test(txt) && /em breve/.test(txt) &&
-  await page.locator('#folha .dica-i-botao[data-dica="pro.v1"]').count() === 1, txt.slice(0, 200));
-conferir('3. mostra quantas fotos grátis restam', /5 de 5 fotos grátis/.test(txt));
-await page.click('#folha .pro-assinar'); await page.waitForTimeout(300);
-conferir('4. "Assinar" diz que o pagamento está sendo configurado', /configurando o pagamento/.test(limpo(await page.textContent('#folha .pro-aviso'))));
-await page.screenshot({ path: dir + '/t243-pro.png' });
-await page.evaluate(() => history.back()); await page.waitForTimeout(600);
+const bloco = async () => limpo(await page.textContent('#blocoPro'));
+let tb = await bloco();
+conferir('1. o Mais abre com o Finanz PRO no topo: preço e frases', /Finanz PRO/.test(tb) && /19,90/.test(tb) && /O PRO faz o trabalho chato por você/.test(tb) &&
+  await page.locator('#telaMais > *').nth(1).getAttribute('id') === 'blocoPro', tb.slice(0, 120));
+conferir('2. "Recursos PRO" com os 6 recursos, o seletor e o "i"', /Recursos PRO/.test(tb) && await page.locator('#blocoPro .pp-item').count() === 6 &&
+  await page.locator('#blocoPro .pp-op-pro.ativo').count() === 1 && await page.locator('#blocoPro .dica-i-botao[data-dica="pro.v2"]').count() === 1);
+conferir('3. cada recurso tem "ver detalhes"', await page.locator('#blocoPro .pp-ver').count() === 6);
+await page.screenshot({ path: dir + '/t243-pro.png', fullPage: false });
+await page.click('#blocoPro .pp-op-gratis'); await page.waitForTimeout(200);
+tb = await bloco();
+conferir('4. "Grátis" troca: limite de fotos e "Só no PRO"', /No grátis/.test(tb) && /5 fotos por mês \(restam 5 este mês\)/.test(tb) && /Só no PRO/.test(tb) &&
+  await page.locator('#blocoPro .pp-marca-nao').count() === 4, tb.slice(0, 300));
+await page.screenshot({ path: dir + '/t243-gratis.png' });
+await page.click('#blocoPro .pp-op-pro'); await page.waitForTimeout(200);
+await page.locator('#blocoPro .pp-item-whatsapp .pp-ver').click(); await page.waitForTimeout(800);
+conferir('5. "ver detalhes" abre a explicação e conta o interesse', /Em breve/.test(limpo(await page.textContent('#blocoPro .pp-item-whatsapp .pp-det'))) && rpcs.some(r => /whatsapp/.test(r)), rpcs.join(','));
+await page.click('#blocoPro .pp-assinar'); await page.waitForTimeout(500);
+conferir('6. "Assinar" diz que o pagamento está sendo configurado', /configurando o pagamento/.test(limpo(await page.textContent('#blocoPro .pp-aviso'))) && rpcs.some(r => /assinar/.test(r)));
 
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 await page.click('#folha .cv-brilho'); await page.waitForTimeout(200);
-conferir('5. o ✦ mostra o contador de fotos', /5 de 5 grátis/.test(limpo(await page.textContent('#folha .conversa-foto'))));
+conferir('5b. o ✦ mostra o contador de fotos', /5 de 5 grátis/.test(limpo(await page.textContent('#folha .conversa-foto'))));
 const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#folha .conversa-foto')]);
 await fc.setFiles(foto); await page.waitForTimeout(400);
 for (let i = 0; i < 60 && /Lendo a foto/.test(await ultima()); i++) await page.waitForTimeout(500);
-conferir('6. a foto grátis funciona', /Li a foto: R\$ 94,73/.test(await ultima()), await ultima());
+conferir('6b. a foto grátis funciona', /Li a foto: R\$ 94,73/.test(await ultima()), await ultima());
 await page.fill('#folha .conversa-campo', 'não'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(300);
 await page.evaluate(() => { for (let k = 0; k < localStorage.length; k++) { const c = localStorage.key(k); if (c.startsWith('finanz.pro.fotos:')) localStorage.setItem(c, '5'); } });
 await page.click('#folha .cv-brilho'); await page.waitForTimeout(200);
@@ -81,8 +91,8 @@ conferir('7. passou do limite: avisa sem abrir a câmera e oferece o PRO', /já 
 await page.screenshot({ path: dir + '/t243-limite.png' });
 await page.fill('#folha .conversa-campo', 'gastei 30 de gasolina'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(400);
 conferir('8. o resto do chat continua liberado', !/fotos grátis/.test(await ultima()) && /30,00|conta|Qual/.test(await ultima()), await ultima());
-await page.click('#folha .cv-pro'); await page.waitForTimeout(600);
-conferir('9. a coroa do chat abre o PRO', /Finanz PRO/.test(limpo(await page.textContent('#folha'))) && await page.locator('#folha .pro-assinar').count() === 1);
+await page.click('#folha .cv-pro'); await page.waitForTimeout(1200);
+conferir('9. a coroa do chat leva ao PRO no Mais', await page.locator('#blocoPro').isVisible() && !(await page.locator('#folha.aberta').count()));
 conferir('10. sem erro na página', !erros.length, erros.join(' | '));
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
 await browser.close();
