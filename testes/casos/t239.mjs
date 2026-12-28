@@ -7,6 +7,8 @@
 import { chromium, dir, ENDERECO } from '../comum.mjs';
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch: true })).newPage();
+// O chat mostra o anel por meio segundo antes de cada resposta.
+const semAnel = () => page.waitForFunction(() => !document.querySelector('#folha .cv-pensando'), null, { timeout: 4000 }).catch(() => {});
 const erros = [];
 page.on('pageerror', e => { erros.push(e.message); console.log('PAGEERROR:', e.message); });
 let falhas = 0;
@@ -52,7 +54,7 @@ conferir('2. abre a conversa com a saudação e o "i" (na ⚙)', /Olá, Fulana!/
 
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
-const diz = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(250); return ultima(); };
+const diz = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(250); return ultima(); };
 
 // Gasto completo numa frase: valor, descrição, data, conta e categoria.
 let r = await diz('gastei 50 de gasolina ontem no nubank');

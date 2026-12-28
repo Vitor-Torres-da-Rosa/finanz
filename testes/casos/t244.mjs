@@ -91,7 +91,9 @@ conferir('26. WhatsApp: "2" (Não) cancela', /não transferi nada/.test(r), r);
 await page.evaluate(() => window.finanzZerarConversa());
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
-const dizer = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(600); };
+// O chat mostra o anel por meio segundo antes de cada resposta.
+const semAnel = () => page.waitForFunction(() => !document.querySelector('#folha .cv-pensando'), null, { timeout: 4000 }).catch(() => {});
+const dizer = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(600); };
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 await dizer('quanto tenho a receber?');
 r = await ultima();

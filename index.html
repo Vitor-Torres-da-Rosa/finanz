@@ -560,7 +560,11 @@
     text-align:left; position:relative; min-height:40px; }
   .cv-atalho .cv-icone { width:24px; height:24px; color:#E9B44C; flex:0 0 auto; }
   .conversa-rapidos .cv-atalho:nth-child(odd)::after { content:''; position:absolute; right:0; top:6px; bottom:6px; width:1px; background:rgba(233,180,76,.55); }
-  .conversa-rapidos.cv-opcoes .cv-atalho { border:1px solid rgba(233,180,76,.45); border-radius:999px; justify-content:center; margin:0 5px; }
+  .conversa-rapidos.cv-opcoes { display:flex; flex-wrap:wrap; justify-content:center; gap:10px 8px; }
+  .conversa-rapidos.cv-opcoes .cv-atalho { border:1px solid rgba(233,180,76,.45); border-radius:999px; justify-content:center; margin:0; white-space:normal; max-width:100%; text-align:center; }
+  .conversa-rapidos.cv-segurando { pointer-events:none; }
+  .cv-pensando { display:flex; align-items:center; padding:10px 16px; min-height:0; }
+  .cv-pensando .cv-anel { width:32px; height:32px; }
   .conversa-rapidos.cv-opcoes .cv-atalho::after { display:none; }
   .conversa-envio { position:sticky; bottom:0; display:flex; align-items:center; gap:10px; margin-top:auto; padding:0 0 0 18px; height:64px; border-radius:999px;
     border:1px solid rgba(233,180,76,.6); background:linear-gradient(180deg, #0E0C09, #070605); box-shadow:0 -8px 24px rgba(5,5,6,.9), 0 0 18px rgba(233,180,76,.08); }
@@ -3334,7 +3338,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.147.1';
+  var VERSAO = '5.148.0';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3343,6 +3347,17 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.148.0',
+      data: '2026-12-28',
+      itens: [
+        { r: "Chat faz tudo o que o app faz: são 206 funções, e cada uma dá para pedir do seu jeito, como \"abre o simulador de juros\" ou \"exporta o CSV\".", d: "Catálogo F(id, área, nome, chave, fazer, extra) com verbos, longe, so e basta; pontosDaFuncao escolhe a função. testes/chat-funcoes-frases.mjs: 11.536 pedidos (no mínimo 50 por função), todos chamando a função certa. \"i\" automacoes.conversa.v11. Teste t245." },
+        { r: "Cliente pagou? O chat mostra a lista das parcelas com o valor de cada uma para marcar as pagas e confirmar. Com \"ele pagou tudo\", já vêm todas marcadas.", d: "selecao em comecarPagamentoCliente (pgescopo/pgquanto) e .cv-sel; listaDeParcelasPg(id, todas). Os botões de baixo, que ficavam cortados, saem quando a lista aparece. Teste t241." },
+        { r: "Botões de resposta do chat não ficam mais cortados nas pontas: texto comprido quebra a linha.", d: ".conversa-rapidos.cv-opcoes em flex-wrap; antes, grid auto auto centralizado transbordava para os dois lados." },
+        { r: "Novo carregando do chat: o anel dourado aparece por meio segundo antes de cada resposta, e enquanto ele aprende ou lê uma foto.", d: "anelCarregando() em SVG (8 partes, brilho dourado, steps(8)); segurarResposta/soltarResposta (500 ms); arquivo, PDF e WhatsApp seguem abrindo no mesmo toque. Testes t239–t241." },
+        { r: "Chat entende muito mais jeitos de perguntar, inclusive do Uber e dos Doces: \"quanto lucrei no Uber\", \"quanto lucrei com os doces\".", d: "Corpus testes/chat-corpus.mjs (552 frases, 100%) e respostaUber/respostaDoces. Teste t244." }
+      ]
+    },
     {
       versao: '5.147.1',
       data: '2026-12-28',
@@ -33959,9 +33974,10 @@
         p.etapa = 'pgescopo';
         return {
           texto: nome + ' tem ' + emReais(somaFalta(atrasadas)) + ' em atraso (' + parcelasTexto(atrasadas.length) + ') e mais ' +
-            emReais(somaFalta(abertas) - somaFalta(atrasadas)) + ' a vencer (' + parcelasTexto(abertas.length - atrasadas.length) + ').\nMarque as parcelas que foram pagas e confirme:',
+            emReais(somaFalta(abertas) - somaFalta(atrasadas)) + ' a vencer (' + parcelasTexto(abertas.length - atrasadas.length) + ').\n' +
+            (canalConversa === 'whatsapp' ? 'O que foi pago?' : 'Marquei todas, como você disse. Desmarque a que ainda não foi paga e confirme:'),
           opcoes: ['Só as atrasadas · ' + emReais(somaFalta(atrasadas)), 'Tudo, até as a vencer · ' + emReais(somaFalta(abertas))],
-          selecao: listaDeParcelasPg(cliente.id),
+          selecao: listaDeParcelasPg(cliente.id, true),
           etapa: 'pgescopo'
         };
       }
@@ -33974,7 +33990,8 @@
     ops.push('Tudo · ' + emReais(somaFalta(abertas)));
     ops.push('Só a próxima parcela · ' + emReais(faltaSemJuros(abertas[0])));
     p.escolhas = ops.map(function (o, i) { return atrasadas.length ? ['atrasadas', 'todas', 'proxima'][i] : ['todas', 'proxima'][i]; });
-    return { texto: 'Quanto ' + nome + ' pagou?\nMarque as parcelas pagas, escolha abaixo ou escreva o valor.', opcoes: ops, selecao: abertas.length > 1 ? listaDeParcelasPg(cliente.id) : null, etapa: 'pgquanto' };
+    var comLista = abertas.length > 1 && canalConversa !== 'whatsapp';
+    return { texto: 'Quanto ' + nome + ' pagou?\n' + (comLista ? 'Marque as parcelas pagas e confirme, ou escreva o valor.' : 'Escolha abaixo ou escreva o valor.'), opcoes: ops, selecao: comLista ? listaDeParcelasPg(cliente.id) : null, etapa: 'pgquanto' };
   }
   function valorDaEscolhaPg(c, escolha) {
     var abertas = abertasDoCliente(c.pendente.clienteId);
@@ -34002,10 +34019,10 @@
     }
     return efeitoDoPagamento(p.clienteId, p.valor);
   }
-  function listaDeParcelasPg(clienteId) {
+  function listaDeParcelasPg(clienteId, todas) {
     var hoje = hojeTexto();
     return abertasDoCliente(clienteId).map(function (x) {
-      return { id: x.id, atrasada: x.vencimento < hoje,
+      return { id: x.id, atrasada: x.vencimento < hoje, marcada: !!todas || x.vencimento < hoje,
         rot: (x.total ? 'Parcela ' + x.numero + ' de ' + x.total : 'Parcela') + ' · ' + dataBr(x.vencimento) + ' · ' + emReais(faltaSemJuros(x)) + (x.vencimento < hoje ? ' · atrasada' : '') };
     });
   }
@@ -36313,7 +36330,7 @@
           'Transferência também: "transferi 200 do nubank pra carteira", "saquei 100" ou "depositei 50 no inter". Eu mostro de qual conta sai e para qual vai e só transfiro com o seu "Sim".',
           'Compra no cartão entra nos gastos quando a fatura é paga, como no resto do app. Quando houver compra assim no período, eu aviso o valor embaixo da resposta.',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
-          'Cliente pagou? Escreva "o cliente já pagou todas" ou "fulano me pagou 200": eu acho o cliente e mostro a lista das parcelas com o valor de cada uma: marque as que foram pagas e confirme. Com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
+          'Cliente pagou? Escreva "o cliente já pagou todas" ou "fulano me pagou 200": eu acho o cliente e mostro a lista das parcelas com o valor de cada uma: marque as que foram pagas e confirme (se você disse que pagou tudo, já venho com todas marcadas). Com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
           'Resposta errada? Toque em "Algo errado? Conte-me" embaixo dela e explique o que está errado: a sua frase, a minha resposta e a sua explicação vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
           'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
           'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar. Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.',
@@ -36426,16 +36443,17 @@
           }
           // Lista das parcelas para marcar as que foram pagas (28/12/2026).
           var pend = c.pendente;
-          if (m.selecao && m.selecao.length && i === c.msgs.length - 1 && pend && pend.acao === 'pgcliente' && (pend.etapa === 'pgescopo' || pend.etapa === 'pgquanto')) {
+          if (comListaDeParcelas(m, i)) {
             var caixaSel = no('div', 'cv-sel');
             var marcas = [];
             var botaoSel = botao('cv-sel-confirmar', '', function () {
               var ids = marcas.filter(function (x) { return x.input.checked; }).map(function (x) { return x.id; });
               if (!ids.length) { avisar('Marque ao menos uma parcela.'); return; }
               var nomes = marcas.filter(function (x) { return x.input.checked; }).length;
+              soltarResposta();
               c.msgs.push({ de: 'eu', texto: 'Marquei ' + parcelasTexto(nomes) + ' como pagas' });
               var rr = escolherParcelasPg(c, ids);
-              if (rr) c.msgs.push({ de: 'finanz', texto: rr.texto, opcoes: rr.opcoes });
+              if (rr) { var mr = { de: 'finanz', texto: rr.texto, opcoes: rr.opcoes }; c.msgs.push(mr); segurarResposta(mr); }
               guardarConversa(); pintar();
             });
             var somar = function () {
@@ -36448,7 +36466,7 @@
               var lin = document.createElement('label');
               lin.className = 'cv-sel-linha' + (x.atrasada ? ' cv-sel-atrasada' : '');
               var inp = document.createElement('input');
-              inp.type = 'checkbox'; inp.checked = !!x.atrasada; inp.addEventListener('change', somar);
+              inp.type = 'checkbox'; inp.checked = x.marcada === undefined ? !!x.atrasada : !!x.marcada; inp.addEventListener('change', somar);
               juntar(lin, inp, no('span', null, x.rot));
               marcas.push({ id: x.id, input: inp });
               caixaSel.appendChild(lin);
@@ -36469,11 +36487,14 @@
           var enviarConta = botao('cv-conta-enviar', 'Enviar', function () {
             if (c.aprendendo && !c.aprendendo.fundo) { avisar('Espere eu terminar o que estou aprendendo.'); return; }
             var explica = campoConta.value.trim();
+            soltarResposta();
             if (explica) c.msgs.push({ de: 'eu', texto: explica, explicacao: true });
             var r = pedirReavaliacao(c, c.msgs[i - 1].texto, m.texto, explica);
-            c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: [], revisao: true });
-            guardarConversa(); pintar();
-            if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); }
+            var mr = { de: 'finanz', texto: r.texto, opcoes: [], revisao: true };
+            c.msgs.push(mr);
+            guardarConversa();
+            segurarResposta(mr, function () { if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); } });
+            pintar();
           });
           juntar(conta, campoConta, enviarConta);
           var abrirConta = botao('cv-reavaliar', 'Algo errado? Conte-me', function () {
@@ -36514,16 +36535,50 @@
         if (t && c.aprendendo) t.textContent = tempoDeEspera(c.aprendendo.desde);
       }, 1000);
 
+      // A lista das parcelas para marcar vale só na última mensagem e
+      // enquanto a pergunta está de pé.
+      function comListaDeParcelas(m, i) {
+        var pend = c.pendente;
+        return !!(m && m.selecao && m.selecao.length && i === c.msgs.length - 1 && pend && pend.acao === 'pgcliente' && (pend.etapa === 'pgescopo' || pend.etapa === 'pgquanto'));
+      }
+      // Meio segundo do anel antes de cada resposta (pedido de 28/12/2026).
+      // A resposta já está guardada na conversa; só aparece depois do anel.
+      var ESPERA_DA_RESPOSTA = 500;
+      var segurada = null;
+      function soltarResposta() {
+        if (!segurada) return;
+        var s0 = segurada; segurada = null;
+        clearTimeout(s0.timer);
+        pintar();
+        if (s0.depois) s0.depois();
+      }
+      function segurarResposta(msg, depois) {
+        soltarResposta();
+        segurada = { msg: msg, depois: depois || null, timer: setTimeout(soltarResposta, ESPERA_DA_RESPOSTA) };
+      }
       function pintar() {
         lista.textContent = '';
         if (!c.msgs.length) c.msgs.push({ de: 'finanz', texto: saudacaoDaConversa(), opcoes: [], destaque: true });
-        c.msgs.forEach(function (m, i) { lista.appendChild(bolha(m, i)); });
+        c.msgs.forEach(function (m, i) { if (!segurada || m !== segurada.msg) lista.appendChild(bolha(m, i)); });
+        if (segurada) {
+          var pensando = no('div', 'conversa-msg conversa-finanz cv-pensando');
+          pensando.setAttribute('role', 'status'); pensando.setAttribute('aria-label', 'Respondendo…');
+          pensando.appendChild(anelCarregando());
+          lista.appendChild(juntar(no('div', 'cv-linha cv-linha-finanz'), avatar('finanz'), pensando));
+          // Os botões de antes ficam onde estão, sem toque, até a resposta aparecer.
+          rapidos.classList.add('cv-segurando');
+          if (rapidos.childNodes.length) lista.appendChild(rapidos);
+          requestAnimationFrame(function () { folha.scrollTop = folha.scrollHeight; });
+          return;
+        }
+        rapidos.classList.remove('cv-segurando');
         if (c.aprendendo && !c.aprendendo.fundo) lista.appendChild(juntar(no('div', 'cv-linha cv-linha-finanz'), avatar('finanz'), bolhaAprendendo(c)));
         rapidos.textContent = '';
         var ult = c.msgs[c.msgs.length - 1];
         var ops = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length ? ult.opcoes : null;
         // Atalhos só quando eu não estou processando nada (pedido de 27/12/2026).
-        if ((c.aprendendo && !c.aprendendo.fundo) || lendoFoto) { /* nada */ }
+        // Com a lista das parcelas na mensagem, a escolha é nela (28/12/2026).
+        if ((c.aprendendo && !c.aprendendo.fundo) || lendoFoto || comListaDeParcelas(ult, c.msgs.length - 1)) { /* nada */ }
         else if (ops) {
           var numerar = ops.length > 2 && c.pendente;
           rapidos.classList.add('cv-opcoes');
@@ -36572,15 +36627,21 @@
       function mandar(texto) {
         texto = String(texto || '').trim();
         if (!texto) return;
+        soltarResposta();
         if (c.aprendendo) c.aprendendo.fundo = true;
         c.msgs.push({ de: 'eu', texto: texto });
         var r = responderConversa(texto);
-        c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes, selecao: r.selecao || null });
+        var msg = { de: 'finanz', texto: r.texto, opcoes: r.opcoes, selecao: r.selecao || null };
+        c.msgs.push(msg);
         guardarConversa();
         campo.value = '';
+        segurarResposta(msg, function () {
+          if (r.executar && !r.gesto) executarDoChat(r, pintar);
+          if (c.aprendendo) { esperarAprender(); vigiarAprendizado(); }
+        });
         pintar();
-        if (r.executar) executarDoChat(r, pintar);
-        if (c.aprendendo) { esperarAprender(); vigiarAprendizado(); }
+        // Arquivo, PDF e WhatsApp abrem no mesmo toque do Enviar.
+        if (r.executar && r.gesto) executarDoChat(r, pintar);
       }
       pintar();
       // Ao abrir: confere o bloqueio no servidor, traz as regras novas e

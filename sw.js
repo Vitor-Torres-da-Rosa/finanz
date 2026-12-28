@@ -1,4 +1,4 @@
-const VERSAO = '5.147.1';
+const VERSAO = '5.148.0';
 const CACHE = 'finanz-v' + VERSAO;
 const CACHE_PARTILHA = 'finanz-partilha';
 

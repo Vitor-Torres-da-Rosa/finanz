@@ -7,6 +7,8 @@ import { chromium, dir, ENDERECO } from '../comum.mjs';
 import path from 'path';
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch: true })).newPage();
+// O chat mostra o anel por meio segundo antes de cada resposta.
+const semAnel = () => page.waitForFunction(() => !document.querySelector('#folha .cv-pensando'), null, { timeout: 4000 }).catch(() => {});
 const erros = [];
 page.on('pageerror', e => { erros.push(e.message); console.log('PAGEERROR:', e.message); });
 let falhas = 0;
@@ -56,24 +58,30 @@ await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeou
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
-const dizer = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(500); };
+const dizer = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(500); };
 
 conferir('1. abre com a saudação e os 4 atalhos', /Olá, Fulana!/.test(await ultima()) && (await opcoes()).length === 4, (await opcoes()).join('|'));
+await page.fill('#folha .conversa-campo', 'saldo'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(150);
+const comAnel = await page.locator('#folha .cv-pensando .cv-anel').count();
+await semAnel(); await page.waitForTimeout(200);
+conferir('1b. o anel aparece antes da resposta e some com ela', comAnel === 1 && await page.locator('#folha .cv-pensando').count() === 0 && /saldo|R\$/i.test(await ultima()), comAnel);
 await dizer('Atualiza pra mim que o cliente exemplo ja pagou todas');
 let u = await ultima();
 conferir('2. "pagou todas" não pergunta valor: mostra atraso e a vencer', /R\$ 1\.500,00 em atraso \(3 parcelas\)/.test(u) && /R\$ 500,00 a vencer/.test(u) && !/Qual foi o valor/.test(u), u);
 const nSel = await page.locator('#folha .cv-sel-linha').count();
 const selTxt = limpo(await page.textContent('#folha .cv-sel'));
-conferir('2b. lista com todas as parcelas e o valor de cada uma; as atrasadas já marcadas', nSel === 4 && /R\$ 500,00 · atrasada/.test(selTxt) &&
-  (await page.$$eval('#folha .cv-sel-linha input', ns => ns.filter(n => n.checked).length)) === 3 && /Confirmar 3 parcelas · R\$ 1\.500,00/.test(selTxt), selTxt.slice(0, 200));
+// "Pagou todas": já vêm todas marcadas (28/12/2026); a pessoa desmarca a que não foi paga.
+conferir('2b. lista com todas as parcelas e o valor de cada uma; "todas" já vem com todas marcadas', nSel === 4 && /R\$ 500,00 · atrasada/.test(selTxt) &&
+  (await page.$$eval('#folha .cv-sel-linha input', ns => ns.filter(n => n.checked).length)) === 4 && /Confirmar 4 parcelas · R\$ 2\.000,00/.test(selTxt), selTxt.slice(0, 200));
 await page.screenshot({ path: dir + '/t241-lista.png' });
 const ops2 = await opcoes();
-conferir('3. opções: só as atrasadas ou tudo', ops2.some(o => /Só as atrasadas/.test(o)) && ops2.some(o => /Tudo, até as a vencer/.test(o)), ops2.join('|'));
-await page.click('#folha .conversa-opcao:has-text("Só as atrasadas")'); await page.waitForTimeout(500);
+conferir('3. a escolha é na lista: sem os botões cortados embaixo', !ops2.some(o => /Só as atrasadas|Tudo, até as a vencer/.test(o)), ops2.join('|'));
+await page.locator('#folha .cv-sel-linha input').nth(3).uncheck(); await page.waitForTimeout(150);
+await page.click('#folha .cv-sel-confirmar'); await semAnel(); await page.waitForTimeout(500);
 u = await ultima();
 conferir('4. confirma 1.500 com as 3 parcelas pagas e o que falta', /Registrar pagamento de R\$ 1\.500,00 de Cliente Exemplo, hoje/.test(u) && (u.match(/→ paga/g) || []).length === 3 && /ainda faltam R\$ 500,00/.test(u), u);
 await page.screenshot({ path: dir + '/t241-pagou.png' });
-await page.click('#folha .conversa-opcao:has-text("Sim")'); await page.waitForTimeout(600);
+await page.click('#folha .conversa-opcao:has-text("Sim")'); await semAnel(); await page.waitForTimeout(600);
 u = await ultima();
 conferir('5. registrado: 3 parcelas pagas', /Pronto! ✅ Pagamento de R\$ 1\.500,00/.test(u) && /3 parcelas marcadas como pagas/.test(u), u);
 await dizer('quem me deve');
@@ -87,7 +95,7 @@ await dizer('cliente exemplo pagou todas');
 const caixas = page.locator('#folha .cv-sel-linha input');
 await caixas.nth(1).uncheck(); await caixas.nth(2).uncheck(); await caixas.nth(3).check(); await page.waitForTimeout(200);
 conferir('8c. o botão soma o que foi marcado', /Confirmar 2 parcelas · R\$ 1\.000,00/.test(limpo(await page.textContent('#folha .cv-sel-confirmar'))));
-await page.click('#folha .cv-sel-confirmar'); await page.waitForTimeout(500);
+await page.click('#folha .cv-sel-confirmar'); await semAnel(); await page.waitForTimeout(500);
 u = await ultima();
 conferir('8d. confirma exatamente as parcelas marcadas', /Registrar pagamento de R\$ 1\.000,00/.test(u) && /Parcela 1 de 4/.test(u) && /Parcela 4 de 4/.test(u) && !/Parcela 2 de 4/.test(u) && /ainda faltam R\$ 1\.000,00/.test(u), u);
 await dizer('não');
@@ -114,7 +122,7 @@ conferir('14. as respostas têm "Algo errado? Conte-me"', nReav >= 5 && /Algo er
 const antes = enviados.length;
 await page.locator('#folha .cv-reavaliar').last().click(); await page.waitForTimeout(300);
 await page.locator('#folha .cv-conta-campo').last().fill('o Cliente Exemplo tem 2 contas, quero o total');
-await page.locator('#folha .cv-conta-enviar').last().click(); await page.waitForTimeout(700);
+await page.locator('#folha .cv-conta-enviar').last().click(); await semAnel(); await page.waitForTimeout(700);
 const envExp = enviados.slice(antes).join(' ');
 conferir('14b. a explicação vai junto, sem o nome do cliente nem números', /O que a pessoa disse que está errado/.test(envExp) && /\[cliente\]/.test(envExp) && !/Cliente Exemplo/.test(envExp), envExp.slice(0, 300));
 const env = enviados.slice(antes).join(' ');

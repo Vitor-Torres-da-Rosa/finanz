@@ -6,6 +6,8 @@ import { chromium, dir, ENDERECO } from '../comum.mjs';
 import path from 'path';
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch: true })).newPage();
+// O chat mostra o anel por meio segundo antes de cada resposta.
+const semAnel = () => page.waitForFunction(() => !document.querySelector('#folha .cv-pensando'), null, { timeout: 4000 }).catch(() => {});
 const erros = [];
 page.on('pageerror', e => { erros.push(e.message); console.log('PAGEERROR:', e.message); });
 let falhas = 0;
@@ -83,21 +85,21 @@ const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#f
 await fc.setFiles(foto); await page.waitForTimeout(400);
 for (let i = 0; i < 60 && /Lendo a foto/.test(await ultima()); i++) await page.waitForTimeout(500);
 conferir('6b. a foto grátis funciona', /Li a foto: R\$ 94,73/.test(await ultima()), await ultima());
-await page.fill('#folha .conversa-campo', 'não'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(300);
+await page.fill('#folha .conversa-campo', 'não'); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(300);
 await page.evaluate(() => { for (let k = 0; k < localStorage.length; k++) { const c = localStorage.key(k); if (c.startsWith('finanz.pro.fotos:')) localStorage.setItem(c, '5'); } });
 await page.click('#folha .cv-brilho'); await page.waitForTimeout(200);
 await page.click('#folha .conversa-foto').catch(() => {}); await page.waitForTimeout(500);
 conferir('7. passou do limite: avisa sem abrir a câmera e oferece o PRO', /já usou as 5 fotos grátis/.test(await ultima()) &&
   (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim()))).includes('Conhecer o PRO'), await ultima());
 await page.screenshot({ path: dir + '/t243-limite.png' });
-await page.fill('#folha .conversa-campo', 'gastei 30 de gasolina'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(400);
+await page.fill('#folha .conversa-campo', 'gastei 30 de gasolina'); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(400);
 conferir('8. o resto do chat continua liberado', !/fotos grátis/.test(await ultima()) && /30,00|conta|Qual/.test(await ultima()), await ultima());
 await page.click('#folha .cv-pro'); await page.waitForTimeout(1200);
 conferir('9. a coroa abre o PRO por cima do chat, sem sair dele', await page.locator('#folha .cv-pro-folha #blocoPro').isVisible() && await page.locator('#folha .conversa-campo').count() === 1);
 await page.click('#folha .cv-pro-voltar'); await page.waitForTimeout(300);
 conferir('9b. "Voltar ao chat" volta para a conversa', !(await page.locator('#folha .cv-pro-folha').count()) && await page.locator('#folha .conversa-campo').isVisible());
 // A engrenagem abre o menu mesmo com a conversa rolada até embaixo.
-for (let i = 0; i < 8; i++) { await page.fill('#folha .conversa-campo', 'saldo'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(150); }
+for (let i = 0; i < 8; i++) { await page.fill('#folha .conversa-campo', 'saldo'); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(150); }
 await page.click('#folha .cv-config'); await page.waitForTimeout(300);
 const caixaMenu = await page.locator('#folha .cv-topo .cv-menu.aberto').boundingBox();
 conferir('9c. com a conversa longa, o menu da engrenagem aparece na tela', !!caixaMenu && caixaMenu.y >= 0 && caixaMenu.y < 400 && await page.locator('#folha .conversa-sair').isVisible(), JSON.stringify(caixaMenu));
