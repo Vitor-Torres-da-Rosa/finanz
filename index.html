@@ -501,7 +501,9 @@
   .cv-menu { display:none; position:absolute; z-index:5; background:#120F0A; border:1px solid rgba(233,180,76,.4); border-radius:16px; padding:6px;
     box-shadow:0 14px 34px rgba(0,0,0,.7); min-width:220px; }
   .cv-menu.aberto { display:block; }
-  .folha-conversa > .cv-menu:not(.cv-menu-acoes) { right:18px; top:calc(80px + env(safe-area-inset-top)); position:absolute; z-index:30; }
+  .cv-topo > .cv-menu { right:0; top:calc(100% - 10px); position:absolute; z-index:30; }
+  .cv-pro-folha { position:fixed; inset:0; z-index:60; overflow-y:auto; background:#050506; padding:calc(14px + env(safe-area-inset-top)) 16px 30px; }
+  .cv-pro-voltar { display:inline-flex; align-items:center; gap:6px; margin:0 0 12px; padding:8px 14px; border-radius:999px; border:1px solid rgba(233,180,76,.5); background:#0B0A08; color:#F4EFE6; font-size:14px; cursor:pointer; }
   .folha-conversa > .cv-menu-acoes { position:sticky; bottom:84px; left:0; align-self:flex-start; margin-bottom:-1px; z-index:30; }
   .cv-menu-linha { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:11px 12px; margin:0; background:none; border:0;
     border-radius:10px; color:#F4EFE6; font-size:15px; text-align:left; cursor:pointer; }
@@ -525,6 +527,10 @@
   .conversa-eu { background:linear-gradient(180deg, #5A4318, #3A2B10); border:1px solid rgba(233,180,76,.75); color:#FFF8EA;
     box-shadow:0 2px 6px rgba(0,0,0,.35); }
   .cv-titulo { font-size:15.5px; color:#F7F2EA; }
+  .cv-conta { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .cv-conta[hidden] { display:none; }
+  .cv-conta-campo { width:100%; box-sizing:border-box; resize:none; padding:8px 10px; border-radius:12px; border:1px solid rgba(233,180,76,.4); background:#0E0C09; color:#F4EFE6; font:inherit; font-size:14px; }
+  .cv-conta-enviar { align-self:flex-end; padding:6px 16px; border-radius:999px; border:0; background:linear-gradient(180deg,#F7D58C,#E9B44C); color:#1A1408; font-weight:700; font-size:13px; cursor:pointer; }
   .cv-reavaliar { display:inline-flex; margin:4px 0 -2px; padding:2px 0; background:none; border:0; color:#C9A45C; font-size:12px; cursor:pointer; opacity:.85; }
   .cv-texto { font-size:14.5px; color:#B9B3AA; margin-top:2px; }
   .cv-destaque { position:relative; padding-left:20px; }
@@ -33149,9 +33155,13 @@
   // frase e a resposta dada vão, sem nomes nem números, para a Claude
   // revisar; a regra revisada volta marcada "antes" e passa a valer antes
   // do que o app respondia sozinho.
-  function pedirReavaliacao(c, frase, resposta) {
+  function pedirReavaliacao(c, frase, resposta, explicacao) {
     if (!podeAprender()) return { texto: 'Com a "Senha dos dados" ligada nada sai do aparelho, então não dá para eu revisar essa resposta.', opcoes: [] };
     var anonResposta = String(resposta || '').split('\n').map(function (l) { return anonimizarFrase(l); }).filter(Boolean).join('\n').slice(0, 1500);
+    // "Algo errado? Conte-me" (pedido de 28/12/2026): o que a pessoa explicou
+    // vai junto, também sem nomes nem números.
+    var anonExplica = String(explicacao || '').trim().slice(0, 600).split('\n').map(function (l) { return anonimizarFrase(l); }).filter(Boolean).join('\n');
+    if (anonExplica) anonResposta += '\nO que a pessoa disse que está errado:\n' + anonExplica;
     pedirNuvem('/rest/v1/conversa_nao_entendidas', {
       metodo: 'POST', corpo: { frase: anonimizarFrase(frase).slice(0, 200), texto_imagem: '↻ REAVALIAR\nResposta que o chat deu:\n' + anonResposta, user_id: eu() },
       cabecalhos: { 'Prefer': 'return=minimal' }
@@ -34115,6 +34125,11 @@
         if (r && c.pendente) c.pendente.etapa = r.etapa || '';
       }
     }
+    if (!r && c.aprendendo && !c.aprendendo.textoImagem && normalConversa(c.aprendendo.frase) === normalConversa(original)) {
+      // A mesma pergunta de novo enquanto eu aprendo: não recomeço a espera.
+      c.aprendendo.fundo = true;
+      r = { texto: 'Essa eu ainda estou aprendendo. 🧠\nPode seguir usando o chat: quando eu souber, te respondo aqui.', opcoes: [] };
+    }
     if (!r) {
       if (guardarNaoEntendida(original)) {
         c.aprendendo = { frase: String(original).slice(0, 200), desde: Date.now() };
@@ -34266,7 +34281,7 @@
   // Frase esperando a Claude ensinar: devolve a resposta quando a regra
   // chega (ou null). Depois de 5 minutos para de esperar na tela, mas a
   // frase continua: quando a regra chegar, respondo na próxima vez.
-  var ESPERA_APRENDER = 5 * 60 * 1000;
+  var ESPERA_APRENDER = 3 * 60 * 1000;
   function respostaAprendida(c) {
     if (!c.aprendendo) return null;
     if (c.aprendendo.textoImagem) {
@@ -34432,6 +34447,9 @@
   }
   // A coroa do chat e os avisos de limite levam até o PRO, no Mais.
   function abrirPro() {
+    // Com o chat aberto, o PRO abre por cima dele (sem sair do chat).
+    var coroaDoChat = document.querySelector('#folha.folha-conversa .cv-pro');
+    if (folhaAberta && coroaDoChat) { coroaDoChat.click(); return; }
     var ir = function () {
       mostrarTela('mais');
       setTimeout(function () { var b = $('blocoPro'); if (b) b.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); }, 60);
@@ -34480,7 +34498,15 @@
       var topo = no('div', 'cv-topo');
       var marca = juntar(no('div', 'cv-marca'), iconeConversa('marca', 'cv-logo'), no('span', 'cv-divisor'),
         juntar(no('div', 'cv-marca-texto'), no('div', 'cv-nome', 'FINANZ'), no('div', 'cv-slogan', 'INTELIGÊNCIA FINANCEIRA')));
-      var pro = botao('cv-redondo cv-pro', null, function () { abrirPro(); });
+      var pro = botao('cv-redondo cv-pro', null, function () {
+        // O PRO abre por cima do chat; "Voltar ao chat" fecha só ele (28/12/2026).
+        var velho = folha.querySelector('.cv-pro-folha');
+        if (velho) velho.remove();
+        var camada = no('div', 'cv-pro-folha');
+        camada.appendChild(botao('cv-pro-voltar', '‹ Voltar ao chat', function () { camada.remove(); }));
+        camada.appendChild(blocoPro());
+        folha.appendChild(camada);
+      });
       juntar(pro, iconeConversa('coroa'), no('span', 'cv-pro-texto', 'PRO'));
       pro.setAttribute('aria-label', 'Finanz PRO');
       var config = botao('cv-redondo cv-config', null, function (ev) {
@@ -34500,7 +34526,7 @@
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto o cliente me deve?", "quanto gastei com mercado". Ou toque num dos atalhos.',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
           'Cliente pagou? Escreva "o cliente já pagou todas" ou "a Maria me pagou 200": eu acho o cliente, mostro quais parcelas ficam pagas e, com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
-          'Resposta errada? Toque em "↻ Reavaliar" embaixo dela: a sua frase e a minha resposta vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
+          'Resposta errada? Toque em "Algo errado? Conte-me" embaixo dela e explique o que está errado: a sua frase, a minha resposta e a sua explicação vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
           'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
           'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar. Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.',
           'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?" ou "onde vejo quem me deve?". Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
@@ -34536,7 +34562,7 @@
       menu.appendChild(botao('cv-menu-linha cv-apagar-conversa', 'Apagar a conversa', function () {
         c.msgs = []; c.pendente = null; guardarConversa(); menu.classList.remove('aberto'); pintar();
       }));
-      folha.appendChild(menu);
+      topo.appendChild(menu);
 
       var lista = no('div', 'conversa-lista');
       folha.appendChild(lista);
@@ -34607,13 +34633,29 @@
           }
         }
         if (m.de !== 'eu' && i > 0 && c.msgs[i - 1] && c.msgs[i - 1].de === 'eu' && !m.revisao && !/^📷/.test(c.msgs[i - 1].texto) && m.texto !== 'Lendo a foto…') {
-          b.appendChild(botao('cv-reavaliar', '↻ Reavaliar', function () {
-            if (c.aprendendo) { avisar('Espere eu terminar o que estou aprendendo.'); return; }
-            var r = pedirReavaliacao(c, c.msgs[i - 1].texto, m.texto);
+          // "Algo errado? Conte-me": a pessoa explica o que está errado e eu
+          // reviso a resposta com isso (antes era só "↻ Reavaliar").
+          var conta = no('div', 'cv-conta');
+          conta.hidden = true;
+          var campoConta = document.createElement('textarea');
+          campoConta.className = 'cv-conta-campo'; campoConta.rows = 2; campoConta.maxLength = 600;
+          campoConta.placeholder = 'Ex.: ele já me pagou tudo, deveria marcar as parcelas como pagas';
+          var enviarConta = botao('cv-conta-enviar', 'Enviar', function () {
+            if (c.aprendendo && !c.aprendendo.fundo) { avisar('Espere eu terminar o que estou aprendendo.'); return; }
+            var explica = campoConta.value.trim();
+            if (explica) c.msgs.push({ de: 'eu', texto: explica, explicacao: true });
+            var r = pedirReavaliacao(c, c.msgs[i - 1].texto, m.texto, explica);
             c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: [], revisao: true });
             guardarConversa(); pintar();
             if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); }
-          }));
+          });
+          juntar(conta, campoConta, enviarConta);
+          var abrirConta = botao('cv-reavaliar', 'Algo errado? Conte-me', function () {
+            conta.hidden = !conta.hidden;
+            if (!conta.hidden) campoConta.focus();
+          });
+          b.appendChild(abrirConta);
+          b.appendChild(conta);
         }
         return juntar(no('div', 'cv-linha ' + (m.de === 'eu' ? 'cv-linha-eu' : 'cv-linha-finanz')),
           m.de === 'eu' ? b : avatar(m.de), m.de === 'eu' ? avatar(m.de) : b);
@@ -34623,24 +34665,25 @@
       function esperarAprender() {
         if (vigia) return;
         vigia = setInterval(function () {
-          if (!conversaNaTela()) { clearInterval(vigia); vigia = null; return; }
-          if (!c.aprendendo) { clearInterval(vigia); vigia = null; return; }
+          // Só o chat aberto agora responde (um chat fechado e reaberto não).
+          if (!conversaNaTela() || !lista.isConnected) { clearInterval(vigia); vigia = null; return; }
+          if (!c.aprendendo || Date.now() - c.aprendendo.desde > 30 * 60000) { clearInterval(vigia); vigia = null; return; }
           buscarRegras().then(function () {
+            if (!lista.isConnected) return;
             var r = respostaAprendida(c);
             if (r) {
               c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
               guardarConversa(); pintar();
-            } else if (c.aprendendo && Date.now() - c.aprendendo.desde > ESPERA_APRENDER && !c.aprendendo.avisado) {
-              c.aprendendo.avisado = true;
-              c.msgs.push({ de: 'finanz', texto: 'Ainda estou aprendendo essa.\nPode sair do chat: quando eu souber, aparece um ícone no canto da tela.', opcoes: [] });
+            } else if (c.aprendendo && Date.now() - c.aprendendo.desde > ESPERA_APRENDER && !c.aprendendo.fundo) {
+              c.aprendendo.fundo = true;
+              c.msgs.push({ de: 'finanz', texto: 'Essa está demorando mais do que eu pensava.\nPode seguir usando o chat normalmente: quando eu aprender, te respondo aqui e aparece um ícone no canto da tela.', opcoes: [] });
               guardarConversa(); pintar();
-              clearInterval(vigia); vigia = null;
             }
           });
         }, 8000);
       }
       var relogio = setInterval(function () {
-        if (!conversaNaTela()) { clearInterval(relogio); return; }
+        if (!conversaNaTela() || !lista.isConnected) { clearInterval(relogio); return; }
         var t = lista.querySelector('.conversa-aprendendo-tempo');
         if (t && c.aprendendo) t.textContent = tempoDeEspera(c.aprendendo.desde);
       }, 1000);
@@ -34649,12 +34692,12 @@
         lista.textContent = '';
         if (!c.msgs.length) c.msgs.push({ de: 'finanz', texto: saudacaoDaConversa(), opcoes: [], destaque: true });
         c.msgs.forEach(function (m, i) { lista.appendChild(bolha(m, i)); });
-        if (c.aprendendo) lista.appendChild(juntar(no('div', 'cv-linha cv-linha-finanz'), avatar('finanz'), bolhaAprendendo(c)));
+        if (c.aprendendo && !c.aprendendo.fundo) lista.appendChild(juntar(no('div', 'cv-linha cv-linha-finanz'), avatar('finanz'), bolhaAprendendo(c)));
         rapidos.textContent = '';
         var ult = c.msgs[c.msgs.length - 1];
         var ops = ult && ult.de === 'finanz' && ult.opcoes && ult.opcoes.length ? ult.opcoes : null;
         // Atalhos só quando eu não estou processando nada (pedido de 27/12/2026).
-        if (c.aprendendo || lendoFoto) { /* nada */ }
+        if ((c.aprendendo && !c.aprendendo.fundo) || lendoFoto) { /* nada */ }
         else if (ops) {
           var numerar = ops.length > 2 && c.pendente;
           rapidos.classList.add('cv-opcoes');
@@ -34703,13 +34746,14 @@
       function mandar(texto) {
         texto = String(texto || '').trim();
         if (!texto) return;
+        if (c.aprendendo) c.aprendendo.fundo = true;
         c.msgs.push({ de: 'eu', texto: texto });
         var r = responderConversa(texto);
         c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes });
         guardarConversa();
         campo.value = '';
         pintar();
-        if (r.aprendendo) { esperarAprender(); vigiarAprendizado(); }
+        if (c.aprendendo) { esperarAprender(); vigiarAprendizado(); }
       }
       pintar();
       // Ao abrir: confere o bloqueio no servidor, traz as regras novas e
@@ -34718,7 +34762,9 @@
       buscarRegras().then(function () {
         var r = respostaAprendida(c);
         if (r) { c.msgs.push({ de: 'finanz', texto: r.texto, opcoes: r.opcoes }); guardarConversa(); pintar(); }
-        else if (c.aprendendo && Date.now() - c.aprendendo.desde < ESPERA_APRENDER) esperarAprender();
+        else if (c.aprendendo && Date.now() - c.aprendendo.desde < ESPERA_APRENDER && !c.aprendendo.fundo) esperarAprender();
+        else if (c.aprendendo && !c.aprendendo.fundo) { c.aprendendo.fundo = true; guardarConversa(); pintar(); }
+        if (c.aprendendo) { esperarAprender(); vigiarAprendizado(); }
       });
     });
   }

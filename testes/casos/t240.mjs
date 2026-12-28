@@ -133,6 +133,18 @@ w = await wz('gastei 30 de pizza');
 conferir('12. no WhatsApp: pergunta com lista numerada e entende o número', /1\) /.test(w), w);
 w = await wz('1');
 conferir('13. respondendo "1" segue a conversa', /Lançar assim\?|Em qual categoria\?/.test(w), w);
+
+// Aprendendo não trava o chat (pedido de 28/12/2026).
+r = await diz('como tiro a segunda via do boleto');
+conferir('13b. frase nova: vai aprender', /Ainda não sei essa/.test(r), r);
+r = await diz('como tiro a segunda via do boleto');
+conferir('13c. a mesma pergunta de novo: não recomeça, e o chat fica livre', /Essa eu ainda estou aprendendo/.test(r) &&
+  await page.locator('#folha .conversa-aprendendo').count() === 0 && await page.locator('#folha .cv-atalho').count() > 0, r);
+r = await diz('saldo');
+conferir('13d. outra pergunta responde normal enquanto aprende', /Saldo de hoje/.test(r), r);
+regras.push({ palavras: 'segunda via boleto', intencao: 'texto', resposta: 'A segunda via sai no site ou no app de quem emitiu o boleto.', categoria: '', subcategoria: '', canal: 'todos' });
+for (let i = 0; i < 25 && !/Aprendi!/.test(r); i++) { await page.waitForTimeout(1000); r = await ultima(); }
+conferir('13e. a resposta aprendida chega depois, no chat', /Aprendi! 🧠 Sobre “como tiro a segunda via do boleto”/.test(r) && /quem emitiu o boleto/.test(r), r);
 await wz('cancelar');
 w = await wz('como deixo o tema claro');
 conferir('14. regra só do app não vale no WhatsApp', !/Aparência/.test(w), w);

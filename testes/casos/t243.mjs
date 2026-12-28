@@ -89,7 +89,14 @@ await page.screenshot({ path: dir + '/t243-limite.png' });
 await page.fill('#folha .conversa-campo', 'gastei 30 de gasolina'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(400);
 conferir('8. o resto do chat continua liberado', !/fotos grátis/.test(await ultima()) && /30,00|conta|Qual/.test(await ultima()), await ultima());
 await page.click('#folha .cv-pro'); await page.waitForTimeout(1200);
-conferir('9. a coroa do chat leva ao PRO no Mais', await page.locator('#blocoPro').isVisible() && !(await page.locator('#folha.aberta').count()));
+conferir('9. a coroa abre o PRO por cima do chat, sem sair dele', await page.locator('#folha .cv-pro-folha #blocoPro').isVisible() && await page.locator('#folha .conversa-campo').count() === 1);
+await page.click('#folha .cv-pro-voltar'); await page.waitForTimeout(300);
+conferir('9b. "Voltar ao chat" volta para a conversa', !(await page.locator('#folha .cv-pro-folha').count()) && await page.locator('#folha .conversa-campo').isVisible());
+// A engrenagem abre o menu mesmo com a conversa rolada até embaixo.
+for (let i = 0; i < 8; i++) { await page.fill('#folha .conversa-campo', 'saldo'); await page.click('#folha .conversa-enviar'); await page.waitForTimeout(150); }
+await page.click('#folha .cv-config'); await page.waitForTimeout(300);
+const caixaMenu = await page.locator('#folha .cv-topo .cv-menu.aberto').boundingBox();
+conferir('9c. com a conversa longa, o menu da engrenagem aparece na tela', !!caixaMenu && caixaMenu.y >= 0 && caixaMenu.y < 400 && await page.locator('#folha .conversa-sair').isVisible(), JSON.stringify(caixaMenu));
 conferir('10. sem erro na página', !erros.length, erros.join(' | '));
 console.log(falhas ? falhas + ' falha(s)' : 'tudo certo');
 await browser.close();

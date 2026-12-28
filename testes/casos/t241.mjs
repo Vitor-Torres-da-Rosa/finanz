@@ -96,9 +96,13 @@ conferir('13. sem parcela em aberto: avisa', /não tem parcela em aberto/.test(a
 // Reavaliar
 await dizer('saldo');
 const nReav = await page.locator('#folha .cv-reavaliar').count();
-conferir('14. as respostas têm "↻ Reavaliar"', nReav >= 5, nReav);
+conferir('14. as respostas têm "Algo errado? Conte-me"', nReav >= 5 && /Algo errado\? Conte-me/.test(await page.locator('#folha .cv-reavaliar').last().textContent()), nReav);
 const antes = enviados.length;
-await page.locator('#folha .cv-reavaliar').last().click(); await page.waitForTimeout(700);
+await page.locator('#folha .cv-reavaliar').last().click(); await page.waitForTimeout(300);
+await page.locator('#folha .cv-conta-campo').last().fill('o Cliente Exemplo tem 2 contas, quero o total');
+await page.locator('#folha .cv-conta-enviar').last().click(); await page.waitForTimeout(700);
+const envExp = enviados.slice(antes).join(' ');
+conferir('14b. a explicação vai junto, sem o nome do cliente nem números', /O que a pessoa disse que está errado/.test(envExp) && /\[cliente\]/.test(envExp) && !/Cliente Exemplo/.test(envExp), envExp.slice(0, 300));
 const env = enviados.slice(antes).join(' ');
 conferir('15. manda frase e resposta, sem números', /REAVALIAR/.test(env) && /saldo/.test(env) && !/[1-9]/.test(env.replace(/"user_id":"[^"]*"/, '')), env.slice(0, 200));
 conferir('16. "Vou revisar" e a bolha de aprendendo', /Vou revisar essa resposta/.test(await ultima()) && await page.locator('#folha .conversa-aprendendo').count() === 1);
