@@ -185,7 +185,7 @@ await page.click('#navegacao button:has-text("Transações")'); await page.waitF
 await page.click('#telaTransacoes :text("Último ano")'); await page.waitForTimeout(1500);
 const transacoes = limpo(await page.textContent('#telaTransacoes').catch(() => ''));
 conferir('16. e recarregando o app ele não volta',
-  !/GUSTAVO/.test(transacoes) && /VITOR/.test(transacoes),
+  !/BELTRANO/.test(transacoes) && /FULANA/.test(transacoes),
   transacoes.slice(0, 120));
 await page.screenshot({ path: dir+'/z06-nao-voltou.png', fullPage: true });
 

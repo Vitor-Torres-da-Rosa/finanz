@@ -114,16 +114,16 @@ if (!/se repetem/i.test(limpo(await page.textContent('#folha').catch(() => '')))
 }
 let folha = limpo(await page.textContent('#folha').catch(() => ''));
 console.log('folha:', folha.slice(0, 280));
-conferir('2. a folha lista a despesa do GUSTAVO, na categoria dela', /Outros · R\$ 2\.277,00/.test(folha) && /GUSTAVO/.test(folha) && /R\$ 1\.138,50 por vez · em 2 meses/.test(folha), folha.slice(0, 330));
+conferir('2. a folha lista a despesa do FULANO, na categoria dela', /Outros · R\$ 2\.277,00/.test(folha) && /FULANO/.test(folha) && /R\$ 1\.138,50 por vez · em 2 meses/.test(folha), folha.slice(0, 330));
 conferir('3. e não lista a transferência nem o pagamento de fatura', !/TRANSF ENVIADA/.test(folha) && !/PAGAMENTO DE FATURA/.test(folha));
 conferir('3b. separadas por categoria, a que mais leva primeiro', folha.indexOf('Outros · R$ 2.277,00') >= 0 && folha.indexOf('Lazer · R$ 91,80') > folha.indexOf('Outros · R$ 2.277,00'), (folha.match(/Outros · .{0,20}|Assinaturas · .{0,20}/g) || []).join(' | ') + ' || ' + folha.slice(300, 700));
 
 // --- A e B: "Ver lançamentos" tem de achar ---
-await page.click('#folha .recorrente:has-text("GUSTAVO") button:has-text("Ver lançamentos")'); await page.waitForTimeout(2500);
+await page.click('#folha .recorrente:has-text("FULANO") button:has-text("Ver lançamentos")'); await page.waitForTimeout(2500);
 const tela = limpo(await page.textContent('#telaTransacoes').catch(() => ''));
 console.log('transacoes:', tela.slice(0, 220));
 conferir('4. "Ver lançamentos" acha as duas, apesar do espaço duplo e do mês',
-  /GUSTAVO/.test(tela) && !/Nada encontrado/.test(tela), tela.slice(0, 140));
+  /FULANO/.test(tela) && !/Nada encontrado/.test(tela), tela.slice(0, 140));
 await page.screenshot({ path: dir+'/m01-ver-lancamentos.png', fullPage: true });
 
 // --- A: busca manual sem acento acha o com acento ---
