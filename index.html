@@ -3338,7 +3338,7 @@
 (function () {
   'use strict';
 
-  var VERSAO = '5.148.0';
+  var VERSAO = '5.148.1';
   // Estes nomes ficaram como nasceram, na época em que o app se chamava
   // Caixa. Trocar aqui apagaria os dados de quem já usa o app.
   var CHAVE = 'caixa.dados.v2';
@@ -3347,6 +3347,15 @@
   var CHAVE_SESSAO = 'caixa.sessao.v3';
 
   var NOVIDADES = [
+    {
+      versao: '5.148.1',
+      data: '2026-12-28',
+      itens: [
+        { r: "Chat: \"onde mais ganhei dinheiro?\" agora responde quanto entrou no mês, por categoria, como já fazia com \"onde mais gastei\".", d: "sobreOApp deixa passar \"onde (eu) mais ganhei/recebi\" (só com \"mais\", para \"onde recebo…\" seguir como pergunta sobre o app); lerConsulta manda para respostaRecebimentos, que soma as entradas do período da frase (o mês, se não tiver) por categoria, sem as pernas de transferência. Frase vinda da passada de ensino de 28/12/2026. Corpus \"onde mais ganhei\" (t244)." },
+        { r: "Chat: as respostas que ele aprende sobre metas, orçamento, investimentos e o que você tem a receber passam a valer.", d: "INTENCOES_VALIDAS com receber, recebimentos, metas, orcamento, investimentos, resumo, dividas, maiorgasto, pagamentos, transferencia e ajuda; antes regraAprendida pulava essas regras." },
+        { r: "Finanz PRO oculto por enquanto: só a conta staff vê a aba, a coroa do chat e a tabela.", d: "proVisivel() = souStaff(): botaoPro no Mais, .cv-pro no chat e a função 'pro' (staff: true). Sem PRO à vista, a conta comum não tem limite de fotos; o \"i\" do chat só fala do limite para a staff. Novidades do PRO viraram so: 'staff'. Testes t241 (0) e t243 (conta staff).", so: 'staff' }
+      ]
+    },
     {
       versao: '5.148.0',
       data: '2026-12-28',
@@ -3363,7 +3372,7 @@
       data: '2026-12-28',
       itens: [
         { r: "Novidades e explicações sem nome de nenhum cliente: os exemplos agora usam \"o cliente\".", d: "Tirados os nomes reais das NOVIDADES (5.147.0 e a busca de clientes) e dos exemplos do \"i\" do chat (automacoes.conversa.v8), inclusive nas cópias guardadas em versoes/. Os testes t101 e t104 e o cenário 0008 passaram a usar nomes fictícios." },
-        { r: "Finanz PRO no Mais virou um botão: toque nele para ver a tabela de recursos.", d: "botaoPro() no Mais; abrirPro() abre a tabela (blocoPro) numa folha. No chat continua por cima da conversa. Teste t243." },
+        { r: "Finanz PRO no Mais virou um botão: toque nele para ver a tabela de recursos.", d: "botaoPro() no Mais; abrirPro() abre a tabela (blocoPro) numa folha. No chat continua por cima da conversa. Teste t243.", so: 'staff' },
         { r: "Chat: mais espaço entre as mensagens, e \"quanto o cliente me deve\" com dois clientes de mesmo nome mostra o total de cada um.", d: "conversa-lista gap 14px. respostaDividaCliente para um; lista com somaFalta para vários." }
       ]
     },
@@ -3374,7 +3383,7 @@
         { r: "Chat: pergunte \"quanto o cliente me deve?\" e ele responde o total, quanto está em atraso e quanto falta vencer.", d: "respostaDividaCliente: com \"me deve\", \"está devendo\" ou \"falta pagar\" e um cliente só na frase, soma as parcelas abertas (somaFalta), separa atraso e a vencer e mostra a próxima data. Teste t241 (8b)." },
         { r: "Chat não trava mais aprendendo: pode seguir perguntando, e a resposta nova chega depois, ali mesmo.", d: "aprendendo.fundo: a mesma pergunta não recomeça a espera; outra mensagem responde normal; depois de 3 min (ESPERA_APRENDER) a espera vai para trás. Vigias de um chat fechado e reaberto param (lista.isConnected). Teste t240 (13b–13e)." },
         { r: "Resposta errada? Toque em \"Algo errado? Conte-me\" embaixo dela e explique: o chat revisa com a sua explicação.", d: "Substitui \"↻ Reavaliar\". A explicação vai em texto_imagem (\"O que a pessoa disse que está errado\"), anonimizada como a frase. \"i\" automacoes.conversa.v8. Teste t241 (14b)." },
-        { r: "Finanz PRO no Mais em tabela Free × PRO, com \"ver detalhes\" em cada recurso. A coroa do chat abre o PRO por cima, sem sair da conversa.", d: "blocoPro() com 9 recursos (RECURSOS_PRO), coluna Free com 5/mês, Manual e Básicos; \"i\" pro.v3. \"ver detalhes\" conta interesse (marcar_interesse_pro, migrações 36 e 37). .cv-pro-folha com \"Voltar ao chat\". Teste t243." },
+        { r: "Finanz PRO no Mais em tabela Free × PRO, com \"ver detalhes\" em cada recurso. A coroa do chat abre o PRO por cima, sem sair da conversa.", d: "blocoPro() com 9 recursos (RECURSOS_PRO), coluna Free com 5/mês, Manual e Básicos; \"i\" pro.v3. \"ver detalhes\" conta interesse (marcar_interesse_pro, migrações 36 e 37). .cv-pro-folha com \"Voltar ao chat\". Teste t243.", so: 'staff' },
         { r: "Chat com bolhas no tamanho do WhatsApp e o robô do Finanz no avatar; o menu da engrenagem abre mesmo com a conversa longa.", d: "CSS conversa-msg/cv-avatar menores; cv-avatar-robo (staff-claude.webp). O cv-menu passou para dentro do .cv-topo fixo. Teste t243 (9c)." },
         { r: "Staff: cartão \"Interesse no PRO\" mostra quantas pessoas abriram cada recurso.", d: "staff_interesse_pro() (só staff). \"i\" staff.interessepro. Teste t242.", so: 'staff' }
       ]
@@ -3386,7 +3395,7 @@
         { r: "Chat novo em tela cheia: mais bonito, com atalhos (Quem me deve, Mostrar dívidas, Resumo financeiro, Gastos do mês) e a foto da nota no ✦.", d: "abrirConversa refeito no desenho do Vitor: #folha.folha-conversa em tela cheia, cabeçalho FINANZ fixo com PRO (abre abrirPro) e ⚙ (Minimizar, Sair, Como funciona, O que eu não entendi, Apagar a conversa). Mensagens com avatar; a primeira linha da resposta vira título. Atalhos com ícones; respostaDividas e respostaResumo novas. Os atalhos somem enquanto o chat aprende ou lê foto. \"i\" automacoes.conversa.v7." },
         { r: "\"O cliente já pagou todas\": o chat acha o cliente, mostra as parcelas que ficam pagas e dá baixa com o seu Sim. Errou? \"desfazer\".", d: "lerPagamentoCliente: verbo de pagamento + nome do cliente (clientesDaFrase). Com \"tudo/todas\" e parcelas a vencer, pergunta só as atrasadas ou tudo; com valor, entra na mais antiga (efeitoDoPagamento). registrarPagamentoCliente grava um pagamento por parcela (obs \"Pelo chat\", sem lançar no caixa), fecha as quitadas e chama acertarParcelas. Desfazer restaura as parcelas do cliente e tira os pagamentos." },
         { r: "Resposta errada? Toque em \"↻ Reavaliar\": a frase e a resposta vão (sem nomes nem números) para revisão, e o chat responde de novo do jeito certo.", d: "pedirReavaliacao manda frase anonimizada e texto_imagem \"↻ REAVALIAR\" com a resposta anonimizada. Regras com antes=true (migração 34: antes, atualizado_em) valem antes do cérebro em responderConversa; respostaAprendida só aceita regra atualizada depois do pedido." },
-        { r: "Finanz PRO no Mais (R$ 19,90/mês): o app e o chat seguem grátis; o PRO tira o limite de fotos no chat (5 por mês no grátis) e terá WhatsApp e avisos.", d: "abrirPro: grátis × PRO, \"em breve\" nos recursos ainda não feitos, \"i\" pro.v1. Pagamento ainda não configurado: Assinar mostra o aviso. souPro() só é verdade para staff (com \"ver como conta grátis\"). Limite: finanz.pro.fotos:<uid>:<mês>, checado antes de abrir a câmera." },
+        { r: "Finanz PRO no Mais (R$ 19,90/mês): o app e o chat seguem grátis; o PRO tira o limite de fotos no chat (5 por mês no grátis) e terá WhatsApp e avisos.", d: "abrirPro: grátis × PRO, \"em breve\" nos recursos ainda não feitos, \"i\" pro.v1. Pagamento ainda não configurado: Assinar mostra o aviso. souPro() só é verdade para staff (com \"ver como conta grátis\"). Limite: finanz.pro.fotos:<uid>:<mês>, checado antes de abrir a câmera.", so: 'staff' },
         { r: "Robô do staff: pedido direto para a Claude com o print da tela ou da parte riscada.", d: "Botão #botaoStaff (staff-claude.webp) só para souStaff. Painel: texto, Mostrar (tela toda ou riscar), anexar, enviar. Print com html2canvas (ferramentas/) e as partes embaixo do risco. pedidos_staff (migração 35, RLS só staff) avisa o finanz-aprendizado (pedido-staff). \"i\" staff.claude.v1.", so: 'staff' }
       ]
     },
@@ -10512,9 +10521,13 @@
   // Isto é tranca de porta, não cofre: as versões ficam num site público e
   // quem souber o endereço de uma delas abre direto. Serve para o app não
   // oferecer manutenção a quem não é da manutenção.
+  // O e-mail do dono não fica mais escrito no config.js, que é público
+  // (28/12/2026): "dono: 'staff'" quer dizer a conta staff, que o servidor
+  // confere pelo hash do e-mail (sou_staff).
   function souODono() {
     var dono = String((NUVEM.dono || '')).trim().toLowerCase();
     if (!dono) return true;
+    if (dono === 'staff') return souStaff();
     var quem = sessaoNuvem && sessaoNuvem.usuario && sessaoNuvem.usuario.email;
     return String(quem || '').trim().toLowerCase() === dono;
   }
@@ -35223,7 +35236,7 @@
       function () { ligarPrivacidade(false); }, { verbos: [/./],
         conversa: function () { if (!privado) return { texto: 'Os valores já estão à mostra. 👀', opcoes: [] }; ligarPrivacidade(false); return { texto: 'Valores à mostra de novo 👀', opcoes: [] }; } }),
     F('novidades', MAIS, 'Novidades da versão', /\bnovidades\b|\bo que mudou\b|\bultima atualizac\w*|\bo que (tem|ha) de novo\b/, function () { abrirNovidades(); }, { basta: true, verbos: [/./] }),
-    F('pro', MAIS, 'Finanz PRO', /\bfinanz pro\b|\bpremium\b|\bplano pro\b|(^|\s)(o|do|no|ao|pro|para o|pra o|assinar o|assina o|conhecer o) pro\b|^pro$/, function () { abrirPro(); }, { basta: true }),
+    F('pro', MAIS, 'Finanz PRO', /\bfinanz pro\b|\bpremium\b|\bplano pro\b|(^|\s)(o|do|no|ao|pro|para o|pra o|assinar o|assina o|conhecer o) pro\b|^pro$/, function () { abrirPro(); }, { basta: true, staff: true }),
     F('baixar-apk', MAIS, 'Baixar o app para Android', /\bapk\b|\bandroid\b|\b(baix|instal)\w* (o )?(app|aplicativo)\b/, function () { abrirBaixarApk(); },
       { basta: true, verbos: [PEDE_ABRIR, /\b(baix|instal)\w*/] }),
     F('guia', MAIS, 'Como o Finanz funciona (guia)', /\bguia\b|\btutorial\b|\bcomo o finanz funciona\b/, function () { abrirGuia(); }, { basta: true }),
@@ -35548,7 +35561,10 @@
     var curta = fraseCurta(t);
     var valor = valorDaFrase(t);
     var melhor = null, pts = 0;
-    funcoesVisiveis().forEach(function (f) {
+    var todas = funcoesVisiveis();
+    // PRO oculto: a frase ainda é reconhecida, para responder sem ir aprender.
+    if (!proVisivel() && funcaoPorId('pro')) todas = todas.concat([funcaoPorId('pro')]);
+    todas.forEach(function (f) {
       var p = pontosDaFuncao(f, t, modo, curta, valor);
       if (p > pts) { pts = p; melhor = f; }
     });
@@ -35565,6 +35581,7 @@
   function ofertaDaFuncao(c, t, texto, idPreferido) {
     var pref = typeof idPreferido === 'function' ? idPreferido(t) : idPreferido;
     var f = (pref && funcaoPorId(pref)) || acharFuncao(t, 'comoOnde');
+    if (f && f.id === 'pro' && !proVisivel()) return { texto: 'Por enquanto o Finanz é todo grátis: tudo o que ele faz já está liberado para você. 🙂', opcoes: [], funcao: 'pro' };
     if (!f || (f.staff && !souStaff())) return texto ? { texto: texto, opcoes: [] } : null;
     if (ensaioDeFuncao) return { texto: 'Caminho: ' + f.id, opcoes: [], funcao: f.id };
     if (f.area === CONVERSA && f.conversa) return rodarFuncao(c, f, {}, t, t);
@@ -36098,6 +36115,10 @@
   var PRECO_PRO = 'R$ 19,90';
   var FOTOS_GRATIS_MES = 5;
   var CHAVE_VER_GRATIS = 'finanz.pro.verGratis';
+  // PRO oculto por enquanto (pedido do Vitor, 28/12/2026): só a conta
+  // staff vê a coroa, a aba e a tabela. Para os outros não tem limite de
+  // fotos, porque ainda não existe como tirar o limite.
+  function proVisivel() { return souStaff(); }
   function souPro() {
     if (!souStaff()) return false;
     try { return localStorage.getItem(CHAVE_VER_GRATIS) !== '1'; } catch (e) { return true; }
@@ -36109,7 +36130,7 @@
   function contarFotoDoMes() {
     try { localStorage.setItem(chaveFotosDoMes(), String(fotosUsadasNoMes() + 1)); } catch (e) { /* segue */ }
   }
-  function fotosRestantes() { return souPro() ? Infinity : Math.max(FOTOS_GRATIS_MES - fotosUsadasNoMes(), 0); }
+  function fotosRestantes() { return souPro() || !proVisivel() ? Infinity : Math.max(FOTOS_GRATIS_MES - fotosUsadasNoMes(), 0); }
 
   // Os recursos, como ficam em cada plano (o seletor Grátis | PRO troca).
   // "ver detalhes" conta o interesse no servidor (migração 36) e o Staff
@@ -36318,7 +36339,7 @@
       });
       config.appendChild(iconeConversa('engrenagem'));
       config.setAttribute('aria-label', 'Configurações do chat');
-      juntar(topo, marca, juntar(no('div', 'cv-topo-botoes'), pro, config));
+      juntar(topo, marca, proVisivel() ? juntar(no('div', 'cv-topo-botoes'), pro, config) : juntar(no('div', 'cv-topo-botoes'), config));
       folha.appendChild(topo);
 
       // Menu da engrenagem: como funciona, minimizar, sair, o que não entendi.
@@ -36333,7 +36354,7 @@
           'Cliente pagou? Escreva "o cliente já pagou todas" ou "fulano me pagou 200": eu acho o cliente e mostro a lista das parcelas com o valor de cada uma: marque as que foram pagas e confirme (se você disse que pagou tudo, já venho com todas marcadas). Com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
           'Resposta errada? Toque em "Algo errado? Conte-me" embaixo dela e explique o que está errado: a sua frase, a minha resposta e a sua explicação vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
           'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
-          'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar. Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.',
+          'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar.' + (proVisivel() ? ' Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.' : ''),
           'Tudo o que o app faz dá para pedir aqui: são ' + funcoesVisiveis().length + ' funções. "Abre o simulador de juros", "cadastra o cliente Fulano 51 99999-1234", "exporta o CSV", "começar a jornada", "manda a cobrança pro Fulano", "nova meta viagem de 5 mil". O que cabe numa frase eu faço aqui mesmo, com o seu "Sim"; o resto eu abro na tela certa e o chat fica no ícone do canto para você voltar. Arquivo, PDF e WhatsApp abrem no mesmo toque do Enviar. Escreva "funções" para ver a lista inteira.',
           'Pergunta de número continua recebendo o número ("metas", "fatura", "quem me deve"). A tela só abre quando você pede a tela: "abre as metas", "me leva para a fatura".',
           'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?", "onde vejo a fatura?" ou "como faço backup?": aí eu mostro o caminho (Início › Visão geral › Cartões…) e um botão "Abrir agora". O caminho só aparece quando você pergunta como ou onde. Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
@@ -36663,7 +36684,7 @@
     tela.appendChild(cabecalho('Mais', null, true));
 
     // Finanz PRO (pedido de 27/12/2026), no desenho do Vitor.
-    tela.appendChild(botaoPro());
+    if (proVisivel()) tela.appendChild(botaoPro());
 
     // Staff (pedido de 26/11/2026): só na conta do Vitor.
     if (souStaff()) {

@@ -55,7 +55,9 @@ const enviados = [];
 page.on('request', rq => { if (rq.method() === 'POST' && /\/rest\/v1\/conversa_nao_entendidas/.test(rq.url())) enviados.push(rq.postData() || ''); });
 
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
+const proNoMais = await page.locator('#telaMais .pp-entrada').count();
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
+conferir('0. PRO oculto para conta comum: nem no Mais nem a coroa no chat', proNoMais === 0 && await page.locator('#folha .cv-pro').count() === 0);
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 const opcoes = async () => (await page.$$eval('#folha .conversa-opcao', ns => ns.map(n => n.textContent.trim())));
 const dizer = async (t) => { await page.fill('#folha .conversa-campo', t); await page.click('#folha .conversa-enviar'); await semAnel(); await page.waitForTimeout(500); };

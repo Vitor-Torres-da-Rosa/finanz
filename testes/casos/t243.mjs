@@ -3,6 +3,8 @@
 // app inteiro e o chat; só as fotos no chat têm limite (5 por mês).
 // Dados fictícios.
 import { chromium, dir, ENDERECO } from '../comum.mjs';
+import { createHash } from 'node:crypto';
+import pg from 'pg';
 import path from 'path';
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, hasTouch: true })).newPage();
@@ -21,10 +23,18 @@ await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1600);
 await page.evaluate(() => { document.getElementById('entrada').scrollTop = 99999; });
 await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(500);
 const c = page.locator('.ent-campo input');
-await c.nth(0).fill('Fulana'); await c.nth(1).fill('t243-' + Date.now() + '-' + process.pid + '@exemplo.com'); await c.nth(3).fill('senha123');
+// O PRO está oculto por enquanto (28/12/2026): só a conta staff vê.
+const emailStaff = 't243-' + Date.now() + '-' + process.pid + '@exemplo.com';
+const db = new pg.Client({ host: '/tmp', port: 55433, user: 'postgres', database: 'caixa_app' });
+await db.connect();
+await db.query('insert into public.staff (email_hash) values ($1) on conflict do nothing', [createHash('sha256').update(emailStaff.toLowerCase()).digest('hex')]);
+await db.end();
+await c.nth(0).fill('Fulana'); await c.nth(1).fill(emailStaff); await c.nth(3).fill('senha123');
 await page.click('.btn-dourado:has-text("Continuar")'); await page.waitForTimeout(400);
 await page.click('.btn-dourado:has-text("Continuar")'); await page.waitForTimeout(400);
-await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(3000);
+await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(4000);
+// A staff testa como conta grátis (preço, limite de fotos, "Assinar").
+await page.evaluate(() => localStorage.setItem('finanz.pro.verGratis', '1'));
 
 await page.evaluate(() => new Promise(res => {
   const m = Math.random().toString(36).slice(2, 8);
