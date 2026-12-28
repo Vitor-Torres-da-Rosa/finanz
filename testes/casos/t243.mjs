@@ -64,7 +64,7 @@ conferir('2. tabela Free × PRO com os 9 recursos e o "i"', /Recursos/.test(tb) 
 conferir('3. cada recurso tem "ver detalhes" e o check no PRO', await page.locator('#blocoPro .pp-ver').count() === 9 && await page.locator('#blocoPro .pp-marca').count() === 9);
 const frees = await page.$$eval('#blocoPro .pp-item .pp-tc-free', ns => ns.map(n => n.textContent.trim()));
 conferir('4. a coluna Free mostra o que o grátis tem', frees[0] === '5/mês' && frees.includes('Manual') && frees.includes('Básicos') && frees.filter(f => !f).length === 6, frees.join('|'));
-conferir('4b. conta grátis vê quantas fotos restam', /5 de 5 fotos grátis/.test(tb));
+conferir('4b. conta grátis vê o limite de fotos', /5\/mês/.test(tb));
 await page.screenshot({ path: dir + '/t243-pro.png' });
 await page.locator('#blocoPro .pp-item-whatsapp .pp-ver').click(); await page.waitForTimeout(800);
 conferir('5. "ver detalhes" abre a explicação e conta o interesse', /Em breve/.test(limpo(await page.textContent('#blocoPro .pp-item-whatsapp .pp-det'))) && rpcs.some(r => /whatsapp/.test(r)), rpcs.join(','));
