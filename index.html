@@ -34328,6 +34328,48 @@
     return v.comprasSemLigacao ? '\nCompras no cartão nesse período: ' + emReais(v.comprasSemLigacao) + ' (entram nos gastos quando a fatura for paga).' : '';
   }
 
+  function periodoOuMes(t) {
+    var per = periodoDaFrase(t);
+    if (per) return per;
+    var h = hojeTexto().split('-'); var f = faixaDoMes(+h[0], +h[1] - 1);
+    return { de: f.de, ate: f.ate, rotulo: MESES[+h[1] - 1], mes: +h[1] - 1, ano: +h[0] };
+  }
+  // "em dezembro", "hoje", "nesta semana (21/12 a 27/12)", "em 2026".
+  function quandoDoPeriodo(per) {
+    if (per.mes != null) return 'em ' + per.rotulo;
+    return per.rotulo.replace(/^desta /, 'nesta ').replace(/^da /, 'na ').replace(/^de (\d)/, 'em $1').replace(/^de /, '');
+  }
+
+  // Uber do Empreendedor: "quanto lucrei no uber essa semana?"
+  function respostaUber(t) {
+    if (!(estado.uberRegistros || []).length) return { texto: 'Você ainda não registra corridas no Finanz. O Uber fica em Início › Empreendedor › Uber: lá você anota a jornada, as corridas e o combustível, e eu passo a responder quanto você lucrou.', opcoes: [] };
+    var per = periodoOuMes(t), quando = quandoDoPeriodo(per);
+    var n = numerosDoUber(per.de, per.ate);
+    if (!n.faturamento && !n.despesas) return { texto: 'Nada registrado no Uber ' + quando + '.', opcoes: [] };
+    var l = ['No Uber ' + quando + ': lucro de ' + emReais(n.lucro) + '.',
+      '• Faturou: ' + emReais(n.faturamento) + (n.corridas ? ' (' + n.corridas + (n.corridas === 1 ? ' corrida)' : ' corridas)') : '')];
+    if (n.combustivel) l.push('• Combustível: ' + emReais(n.combustivel));
+    if (n.extras) l.push('• Outros gastos: ' + emReais(n.extras));
+    if (n.km) l.push('• Rodou ' + decimalBr(n.km, 1).replace(/,0$/, '') + ' km (' + emReais(n.porKm) + ' por km)');
+    if (n.porHora) l.push('• ' + emReais(n.porHora) + ' por hora online');
+    return { texto: l.join('\n'), opcoes: [] };
+  }
+
+  // Venda de Doces do Empreendedor: "quanto lucrei com os doces?"
+  function respostaDoces(t) {
+    var tem = (estado.doceVendedores || []).length || (estado.doceAcertos || []).length || (estado.doceCompras || []).length;
+    if (!tem) return { texto: 'Você ainda não usa a Venda de Doces do Finanz. Ela fica em Início › Empreendedor › Doces: lá entram os revendedores, as entregas e os acertos, e eu passo a responder quanto você vendeu e lucrou.', opcoes: [] };
+    var per = periodoOuMes(t), quando = quandoDoPeriodo(per);
+    var r = resumoDosDoces(per.de, per.ate);
+    var l = ['Venda de Doces ' + quando + ': venda total de ' + emReais(r.venda) + ', custo de ' + emReais(r.custo) + ' e lucro da operação de ' + emReais(r.lucro) + '.'];
+    var d = divisaoDoLucro();
+    if (d.membros.length) l.push('• A sua parte (' + decimalBr(d.meuPct, 0) + '%): ' + emReais(meuLucroNosDoces(per.de, per.ate)));
+    if (r.vendidos) l.push('• Doces vendidos: ' + r.vendidos);
+    if (r.pendente) l.push('• Os revendedores ainda devem: ' + emReais(r.pendente));
+    if (r.estoque) l.push('• Com os revendedores: ' + r.estoque + ' un.');
+    return { texto: l.join('\n'), opcoes: [] };
+  }
+
   function metaDaFrase(t) {
     var achada = null, melhor = 0;
     (estado.metas || []).forEach(function (m) {
@@ -34451,6 +34493,7 @@
     if (!p.valor) { p.etapa = 'tfvalor'; return { texto: 'Qual o valor da transferência?', opcoes: [], etapa: 'tfvalor' }; }
     if (!p.origemId) {
       var lo = estado.contas.filter(function (x) { return nao(x) && x.id !== p.destinoId; });
+      if (!lo.length) { c.pendente = null; return { texto: 'Para transferir, você precisa de duas contas. Crie outra em Início › Visão geral › Contas.', opcoes: [] }; }
       if (lo.length === 1) p.origemId = lo[0].id;
       else { p.escolhas = lo.map(function (x) { return x.id; }); p.etapa = 'tforigem'; return { texto: 'De qual conta saiu?', opcoes: lo.map(function (x) { return x.nome; }), etapa: 'tforigem' }; }
     }
@@ -34516,6 +34559,8 @@
     [/\b(pdf|relatorio|relatorios|imprimir)\b/, /./, 'Em Mais › Relatórios: Resumo executivo, Fluxo de caixa, Investimentos, Clientes e cobranças ou Apoio ao imposto de renda. Cada um vira um PDF para guardar ou mandar.'],
     [/\b(instal|baix)\w*\b.*\b(app|aplicativo|celular|android|iphone)\b|\btela inicial\b/, /./, 'No Android: Mais › Baixar o app para Android (APK). No iPhone: abra o Finanz no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".'],
     [/\b(investimento|investimentos|ativo|ativos|aplicacao)\b/, /./, 'Em Investir, toque em "+ Novo ativo". Para anotar o valor de hoje, um aporte ou um resgate, toque no ativo na aba Ativos.'],
+    [/\b(uber|99|corridas?|jornada)\b/, /./, 'O Uber fica em Início › Empreendedor › Uber: lá você abre a jornada, anota as corridas, o combustível e os gastos do carro, e vê o lucro do dia e do mês.'],
+    [/\b(doces?|revendedor(es|as)?)\b/, /./, 'A Venda de Doces fica em Início › Empreendedor › Doces: Resumo, Entregas, Prestação e Produtos.'],
     [/\btransfer\w*/, /./, 'Toque no "+" e escolha Transferência: diga de qual conta sai e para qual vai. Ou me diga aqui: "transferi 200 do Nubank para a Carteira".'],
     [/\b(gasto|gastos|despesa|despesas|compra)\b/, /\b(lanc|registr|anot|cadastr|adicion|coloc|bot)\w*/, 'Toque no "+" e escolha Despesa (ou Despesa cartão). Ou escreva aqui do seu jeito: "gastei 50 de gasolina".'],
     [/\b(receita|receitas|recebimento|entrada|salario)\b/, /\b(lanc|registr|anot|cadastr|adicion|coloc|bot)\w*/, 'Toque no "+" e escolha Receita. Ou escreva aqui do seu jeito: "recebi 1500 de salário".']
@@ -34536,6 +34581,9 @@
   // vem com o número, na ordem do mais específico para o mais geral.
   function lerConsulta(c, t) {
     var clientes = clientesDaFrase(t);
+    // "Saldo do inter" com um cliente "Inter Peças": a conta citada ganha.
+    var contaCitada = contaDaFrase(t);
+    if (clientes.length && /\bsaldo\b/.test(t) && !/\b(deve|devendo|divida|falta|aberto|receber|devedor)\b/.test(t) && contaCitada && contaCitada.conta) clientes = [];
     if (clientes.length && !/\bquem\b/.test(t)) {
       if (/\b(proxima|proximas|quando|vence|vencem|vencimento|quantas|parcela|parcelas)\b/.test(t) && !/\b(me deve|deve quanto|devendo|divida)\b/.test(t) && clientes.length === 1) return respostaParcelasCliente(clientes[0]);
       if (/\b(deve|devendo|devia|divida|dividas|falta (pagar|receber|me pagar)|em aberto|saldo|a receber|pra receber|receber d[oa])\b/.test(t) || /\bfalta\b.*\bpagar\b/.test(t)) {
@@ -34546,6 +34594,10 @@
         }).join('\n'), opcoes: [] };
       }
     }
+    if (((/\b(uber|99|corridas?|jornadas?)\b/.test(t) && /\b(lucr\w*|fatur\w*|ganhei|ganho|fiz|rendeu|quanto|quantas|km|rodei|rodado|resultado|deu|foi)\b/.test(t)) ||
+         /\b(km|quilometros?)\b.*\b(rodei|rodado|rodou|andei)\b|\b(rodei|andei) quantos (km|quilometros)\b/.test(t)) &&
+        !/\bgast\w*\b.*\b(com|de|no|na|em) (o |a )?(uber|99)\b/.test(t)) return respostaUber(t);
+    if (/\b(doces?|revendedor(es|as)?|acertos?)\b/.test(t) && /\b(lucr\w*|vend\w*|quanto|quantos|resultado|deu|fatur\w*|devendo|devem|deve|estoque)\b/.test(t)) return respostaDoces(t);
     if (/\bquem (me )?pagou\b|\bquem (ja )?(me )?pagou\b|\bpagamentos? (recebidos?|de clientes?|dos clientes)\b|\bclientes? (que )?(ja )?(me )?pagaram\b|\bquanto (os clientes|recebi dos clientes|recebi de clientes)\b/.test(t)) return respostaPagamentosRecebidos(t);
     if (/\b(maior|maiores|mais caro|mais alto)\b.*\b(gasto|gastos|despesa|despesas|compra|compras)\b|\b(gasto|despesa|compra)s? (mais )?(caro|cara|alto|alta|maior)\b/.test(t)) return respostaMaiorGasto(t);
     if (/\b(a receber|pra receber|para receber|falta receber|faltam receber|vou receber|vai entrar|vao entrar|vai me pagar|vao me pagar|tenho que receber|tenho pra receber|tenho para receber|previsao de (recebimentos?|entradas?)|recebimentos? (previstos?|futuros?)|quem (vai|vao) me pagar)\b/.test(t)) return respostaAReceber(t);
@@ -34553,11 +34605,11 @@
     if (/\b(investid[oa]s?|investimentos?|aplicad[oa]s?|aplicacoes|rendeu|rendendo|patrimonio|meus ativos|tesouro|cdb)\b/.test(t) && !/\b(recebi|entrou|caiu)\b/.test(t)) return respostaInvestimentos(t);
     if (/\b(metas?|objetivos?)\b/.test(t) || (metaDaFrase(t) && /\b(falta|faltam|guardei|guardado|juntei|juntado|economizei|guardar)\b/.test(t))) return respostaMetas(t);
     if (/\b(orcamento|teto de gastos?|limite de gastos?|posso gastar|pode gastar|estourei|estourou|estourar)\b/.test(t)) return respostaOrcamento(t);
-    var ac = contaDaFrase(t);
+    var ac = contaCitada;
     if ((/\bfatura|\bdevo no cartao\b|\bcartao\b|\bcartoes\b/.test(t) || (ac && ac.conta && ehCartao(ac.conta))) && !/\bgast/.test(t)) {
       return respostaFatura(ac && ac.conta && ehCartao(ac.conta) ? ac.conta : null);
     }
-    if (/\b(resumo|balanco|situacao financeira|minhas financas|vida financeira|como (estao|tao|estou|to|tou|ando|anda|ta|esta|vai|vao) (as |a |o )?(minhas |minha |meu )?(financas|contas|de dinheiro|com dinheiro|esse mes|este mes|neste mes|nesse mes|financeiramente|vida financeira|mes))\b/.test(t)) return respostaResumo();
+    if (/\b(resumo|balanco|situacao financeira|minhas financas|vida financeira|como (estao|tao|estou|to|tou|ando|anda|ta|esta|vai|vao) (as |a |o )?(minhas |minha |meu )?(financas|contas|de dinheiro|com dinheiro|esse mes|este mes|neste mes|nesse mes|financeiramente|vida financeira|mes))\b/.test(t) || /\bcomo foi (o |meu |esse |este )?mes\b/.test(t)) return respostaResumo();
     if (/\b(dividas?|o que (eu )?devo|quanto (eu )?devo|quanto (eu )?(estou|to|tou|tô) devendo|contas a pagar|contas pra pagar|contas para pagar|tenho (que|pra|para|a) pagar)\b/.test(t)) return respostaDividas();
     if (/\b(quanto (eu )?(recebi|ganhei|entrou|faturei|caiu)|minhas receitas|receitas|minhas entradas|entradas|o que entrou|quanto (de )?receita)\b/.test(t)) return respostaRecebimentos(t);
     if (/\bsaldo\b|\b(quanto|qnt|qto|qtos|qnto|quantos) (eu )?(tenho|tem)\b|\btenho quanto\b|\bquanto (de )?dinheiro (eu )?tenho\b|\bdinheiro na conta\b|\bmeu dinheiro\b|\bquanto sobrou\b|\b(to|tou|estou|fiquei|fico) com quanto\b/.test(t)) return respostaSaldo(t);
@@ -34593,7 +34645,7 @@
     // "Como cadastro um cartão?", "onde vejo a fatura?": pergunta sobre o app,
     // não pedido de dados da conta. "Como está meu saldo?" e "onde eu mais
     // gastei?" são pergunta de número, não de caminho.
-    var comoEsta = /\bcomo (esta|estao|ta|tao|anda|andam|vai|vao|ficou|fica|to|tou|estou|ando|tamos|estamos)\b/.test(t);
+    var comoEsta = /\bcomo (esta|estao|ta|tao|anda|andam|vai|vao|ficou|fica|to|tou|estou|ando|tamos|estamos|foi|foram)\b/.test(t);
     var sobreOApp = /\b(como|onde)\b/.test(t) && !/\bquanto\b/.test(t) && !comoEsta && !/\bonde (eu )?(mais )?gast/.test(t);
     if (sobreOApp && !tipoForcado) {
       // Resposta que a Claude já ensinou para essa frase vale antes da ajuda

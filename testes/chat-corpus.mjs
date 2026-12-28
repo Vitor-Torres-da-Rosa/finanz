@@ -222,6 +222,17 @@ export const grupos = [
 
   { grupo: 'resposta solta sem pergunta', espera: /^Não tenho nada esperando resposta/, frases: ['sim', 'não', 'ok', 's', 'n', 'pode', 'isso', 'cancela'] },
 
+  { grupo: 'uber (empreendedor)', espera: /^No Uber em dezembro: lucro de R\$ 150,00/, frases: [
+    'quanto lucrei no uber', 'quanto lucrei no uber esse mês', 'lucro do uber', 'quanto fiz no uber esse mês', 'quanto faturei no uber',
+    'como foi o uber esse mês', 'quantas corridas eu fiz', 'resultado do uber',
+    { f: 'quanto lucrei no uber ontem', espera: /^No Uber ontem: lucro de R\$ 90,00/ },
+    { f: 'quanto fiz no uber hoje', espera: /^No Uber hoje: lucro de R\$ 90,00/ },
+    { f: 'quantos km rodei esse mês', espera: /Rodou 120 km/ },
+    { f: 'quanto gastei com uber', espera: /^Em dezembro, com Aplicativo: R\$ 25,00/ }] },
+
+  { grupo: 'doces (empreendedor)', espera: /Venda de Doces/, frases: [
+    'quanto lucrei com os doces', 'quanto vendi de doces esse mês', 'resultado dos doces', 'quanto os revendedores me devem'] },
+
   { grupo: 'como usar o app', espera: /›/, frases: [
     { f: 'como cadastro um cartão', espera: /Cartão de crédito/ }, { f: 'como adiciono uma conta', espera: /Conta/ },
     { f: 'como cadastro um cliente', espera: /Clientes/ }, { f: 'onde vejo meus clientes', espera: /Clientes/ },
@@ -231,7 +242,8 @@ export const grupos = [
     { f: 'como apago um lançamento', espera: /Apagar|Excluir/i }, { f: 'como registro um pagamento de cliente', espera: /Registrar pagamento/ },
     { f: 'como gero o pdf do mês', espera: /PDF|Relatório/i }, { f: 'onde vejo a fatura', espera: /fatura/i },
     { f: 'como mudo a categoria de um gasto', espera: /categoria/i }, { f: 'como instalo o app no celular', espera: /tela inicial|Baixar/i },
-    { f: 'como cadastro um investimento', espera: /Investir/ }, { f: 'como lanço uma transferência', espera: /Transferência/ },
+    { f: 'como cadastro um investimento', espera: /Investir/ }, { f: 'onde fica o uber', espera: /Empreendedor › Uber/ },
+    { f: 'onde vejo os doces', espera: /Empreendedor › Doces/ }, { f: 'como lanço uma transferência', espera: /Transferência/ },
     { f: 'como lanço um gasto', espera: /gastei|Despesa/i }, { f: 'como eu uso o chat', espera: /gastei/i }] }
 ];
 

@@ -53,6 +53,14 @@ export function dadosFicticios() {
       { id: m + 'm2', nome: 'Viagem', alvo: 500000, guardado: 100000, prazo: '2027-07-01' }
     ],
     orcamentos: { geral: 400000, categorias: { 'Alimentação': 50000 } },
+    // Uber do Empreendedor: dezembro faturou R$ 240, combustível R$ 60,
+    // lavagem R$ 30, lucro R$ 150, 120 km. Ontem (26/12): lucro R$ 90.
+    uberRegistros: [
+      { id: m + 'u1', tipo: 'corrida', data: '2026-12-26', valor: 15000, km: 80 },
+      { id: m + 'u2', tipo: 'corrida', data: '2026-12-27', valor: 9000, km: 40 },
+      { id: m + 'u3', tipo: 'abastecimento', data: '2026-12-26', valor: 6000, litros: 10 },
+      { id: m + 'u4', tipo: 'despesa', data: '2026-12-20', valor: 3000, categoria: 'Lavagem', descricao: 'Lavagem' }
+    ],
     ativos: [{ id: m + 'at', nome: 'Tesouro Selic', classe: 'Renda fixa', aplicado: 500000, historico: [{ data: '2026-12-01', valor: 520000 }] }]
   };
 }
