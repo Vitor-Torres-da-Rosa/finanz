@@ -71,7 +71,9 @@ conferir('20. a receber já sem a parcela paga', /^Você tem R\$ 2\.300,00 a rec
 r = await falar('como lanço um gasto?');
 conferir('21. pergunta de "como" não começa lançamento', /Despesa/.test(r) && !/^Lançar|^Qual foi o valor/.test(r), r);
 r = await falar('sim');
-conferir('22. e o "sim" depois dela não lança nada nem vai aprender', /^Não tenho nada esperando resposta/.test(r), r);
+// Depois do caminho vem o botão "Abrir agora" (28/12/2026): o "sim" abre o
+// lançamento, sem lançar nada nem ir aprender.
+conferir('22. e o "sim" depois dela não lança nada nem vai aprender', /^Não tenho nada esperando resposta|^Abrindo: Lançar despesa/.test(r) && !/Lançado|Ainda não sei/.test(r), r);
 
 // 3. Pelo WhatsApp: mesma cabeça; pergunta sobre o app vira "No app do Finanz".
 await page.evaluate(() => window.finanzZerarConversa());

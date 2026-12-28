@@ -553,7 +553,7 @@
   .cv-destaque { position:relative; padding-left:20px; }
   .cv-destaque::before { content:''; position:absolute; left:10px; top:9px; bottom:9px; width:2px; border-radius:2px; background:#E9B44C; }
   .cv-destaque .cv-titulo { font-size:16.5px; }
-  .conversa-aprendendo { display:flex; flex-direction:column; gap:6px; }
+  .conversa-aprendendo { display:flex; flex-direction:row; align-items:center; gap:12px; }
   .conversa-aprendendo-tempo { font-size:12.5px; color:#9E978C; }
   .conversa-rapidos { display:grid; grid-template-columns:auto auto; justify-content:center; gap:14px 0; padding:2px 0 0; }
   .cv-atalho { display:flex; align-items:center; gap:10px; padding:6px 14px; white-space:nowrap; margin:0; background:none; border:0; color:#EDE7DC; font-size:15px; cursor:pointer;
@@ -572,17 +572,20 @@
   .conversa-enviar { width:64px; height:64px; margin:-1px; border-radius:50%; flex:0 0 auto; padding:0; cursor:pointer; color:#E9B44C;
     background:radial-gradient(circle at 50% 35%, #1B150C, #090807); border:1px solid rgba(233,180,76,.6); }
   .conversa-enviar .cv-icone { width:26px; height:26px; }
-  .conversa-pontos { display:inline-flex; gap:4px; height:10px; align-items:center; }
-  .conversa-pontos i { width:7px; height:7px; border-radius:50%; background:#E9B44C; opacity:.35; animation: pontoConversa 1.2s infinite ease-in-out; }
-  .conversa-pontos i:nth-child(2) { animation-delay:.2s; }
-  .conversa-pontos i:nth-child(3) { animation-delay:.4s; }
-  @keyframes pontoConversa { 0%, 80%, 100% { opacity:.35; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
+  /* Carregando (pedido de 28/12/2026, o GIF do Vitor): anel de 8 partes
+     escuras e o brilho dourado andando uma parte por vez, 110 ms cada. */
+  .cv-anel { display:inline-block; width:38px; height:38px; flex:0 0 auto; line-height:0; }
+  .cv-anel svg { display:block; width:100%; height:100%; animation: cvAnel .88s steps(8) infinite; }
+  @keyframes cvAnel { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .cv-anel svg { animation-duration: 1.76s; } }
+  .conversa-aprendendo-col { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .cv-lendo { display:flex; align-items:center; gap:12px; }
+  .cv-lendo .cv-titulo { margin:0; }
+  .bolha-conversa-anel { position:absolute; inset:-6px; width:auto; height:auto; pointer-events:none; }
   .bolha-conversa { position:fixed; right:16px; bottom:calc(88px + env(safe-area-inset-bottom)); z-index:60; width:54px; height:54px; border-radius:50%;
     border:1px solid rgba(233,180,76,.55); background:linear-gradient(180deg,#2A2112,#14100A); box-shadow:0 8px 24px rgba(0,0,0,.55);
     display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; }
   .bolha-conversa-icone { font-size:24px; line-height:1; }
-  .bolha-conversa.esperando { animation: bolhaEsperando 1.6s infinite ease-in-out; }
-  @keyframes bolhaEsperando { 0%, 100% { box-shadow:0 0 0 0 rgba(233,180,76,.45), 0 8px 24px rgba(0,0,0,.55); } 50% { box-shadow:0 0 0 8px rgba(233,180,76,0), 0 8px 24px rgba(0,0,0,.55); } }
   .bolha-conversa-nova { position:absolute; top:-3px; right:-3px; min-width:20px; height:20px; border-radius:10px; background:#E5484D; color:#fff;
     font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 5px; }
   .chip-mais[aria-pressed="true"] { background: var(--cartao-2); border-color: var(--borda);
@@ -33527,7 +33530,7 @@
     return null;
   }
 
-  var VERBOS_SAIDA = /\b(gastei|gasto|gastos|paguei|pagar|pago|comprei|compra|despesa|saiu|debitou|torrei|abasteci)\b/;
+  var VERBOS_SAIDA = /\b(gastei|gasto|gastos|paguei|pagar|pago|comprei|compra|despesa|saiu|debitou|torrei|abasteci)\b|\bpassei\b(?=.*\b(no|pelo|com o) (cartao|credito|debito)\b)/;
   var VERBOS_ENTRADA = /\b(recebi|receber|recebido|recebimento|ganhei|entrou|vendi|venda|receita|caiu|depositaram|pagaram|me pagou|pagou|me mandou|me mandaram|me deu|me deram|me transferiu|me transferiram|me passou|me passaram|faturei|lucrei)\b|\bfiz \d[\d.,]*( reais| conto| pila)? (no|na|de|em) (uber|99|corridas?|entregas?|ifood|freelas?|vendas?)\b/;
 
   // Monta a descrição com o que sobrou da frase.
@@ -33812,13 +33815,14 @@
   function respostaAjuda() {
     if (canalConversa === 'whatsapp') return {
       texto: 'Oi! Sou o Finanz. Pode escrever do seu jeito:\n• gastei 50 de gasolina ontem\n• recebi 1500 do cliente no pix\n• saldo\n• fatura\n• quem me deve\n• quanto gastei com mercado\nOu mande a foto da nota. Antes de lançar eu sempre confirmo.',
-      opcoes: ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês']
+      opcoes: ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês'], funcao: 'o-que-posso-perguntar'
     };
     return {
       texto: 'Pode escrever do seu jeito. Por exemplo:\n' +
         '• gastei 50 de gasolina ontem no nubank\n• recebi 1500 do cliente no pix\n• saldo\n• fatura\n• quem me deve\n• quanto gastei com mercado\n' +
-        'Antes de lançar eu sempre confirmo. Para apagar o último, escreva "desfazer".',
-      opcoes: ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês']
+        'Antes de lançar eu sempre confirmo. Para apagar o último, escreva "desfazer".\n' +
+        'E faço as ' + funcoesVisiveis().length + ' funções do app: "abre o simulador de juros", "cadastra o cliente Fulano", "exporta o CSV". Para ver todas, escreva "funções".',
+      opcoes: ['Saldo', 'Fatura', 'Quem me deve', 'Gastos do mês'], funcao: 'o-que-posso-perguntar'
     };
   }
 
@@ -33840,6 +33844,7 @@
   function responderEtapa(c, t, original) {
     var p = c.pendente;
     if (!p || !p.etapa) return null;
+    if (p.acao === 'funcao') return etapaFuncao(c, t, original);
     if (p.acao === 'pgcliente') {
       if (/^(cancela|cancelar|deixa|esquece|para)$/.test(t)) { c.pendente = null; return { texto: 'Tudo bem, não registrei nada.', opcoes: [] }; }
       return etapaPagamentoCliente(c, t);
@@ -33908,7 +33913,7 @@
     (estado.clientes || []).forEach(function (cl) {
       var nome = normalConversa(cl.nome || '');
       if (!nome) return;
-      var partes = nome.split(' ').filter(function (x) { return x.length >= 3; });
+      var partes = nome.split(' ').filter(function (x) { return x.length >= 3 && !/^clientes?$/.test(x); });
       var pontos = temPalavra(t, nome) ? 100 : partes.filter(function (x) { return temPalavra(t, x); }).length;
       if (pontos) achados.push({ cliente: cl, pontos: pontos });
     });
@@ -34117,6 +34122,8 @@
   }
   function lerPagamentoCliente(c, t) {
     if (!VERBO_PAGOU.test(t) || !(estado.clientes || []).length) return null;
+    // "A vendedora Ana pagou" é dos Doces (pagamento do vendedor).
+    if (/\b(re)?vendedor(a|es|as)?\b/.test(t)) return null;
     if (/\b(paguei|pagar|pagamos|quanto|quem)\b/.test(t) && !/\b(ja pagou|me pagou)\b/.test(t)) return null;
     // "Quem ainda não me pagou?", "quando a maria paga?": é pergunta, não
     // pagamento para registrar.
@@ -34434,7 +34441,7 @@
   // "transferi 200 do nubank pra carteira", "saquei 100", "depositei 100 no
   // inter". Fica guardada como no "+ › Transferência": uma linha
   // 'transferencia' com a conta de origem e a de destino.
-  var VERBO_TRANSFERIR = /\b(transferi|transferir|transfere|transferencia|passei|mandei|movi|mover|tirei|coloquei|botei|guardei|saquei|saque|sacar|depositei|deposito|depositar)\b/;
+  var VERBO_TRANSFERIR = /\b(transferi|transferir|transfere|transferencia|passei|passa|passar|mandei|movi|mover|tirei|coloquei|botei|guardei|saquei|saque|sacar|depositei|deposito|depositar)\b/;
   function contasCitadas(t) {
     var achadas = [];
     estado.contas.forEach(function (c) {
@@ -34543,27 +34550,28 @@
   // Só para pergunta de como ou onde (pedido de 28/12/2026). Os caminhos
   // conferem com os nomes das telas e botões do app.
   var AJUDA_DO_APP = [
-    [/\b(cartao|cartoes)\b/, /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|ponho|por)\w*/, 'Em Início › Visão geral › Cartões, toque em "+ Novo". Preencha o nome, o banco e os dias em que a fatura fecha e vence: ele entra como Cartão de crédito.'],
-    [/\b(fatura|faturas)\b/, /\b(vejo|ver|acho|achar|olho|confiro|fica|esta|ta)\b/, 'Em Início › Visão geral › Cartões, toque no cartão: a fatura aberta e as próximas aparecem lá. Ou pergunte aqui: "quanto tá a fatura".'],
-    [/\b(conta|contas|banco)\b/, /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|abr[oe]|ponho)\w*/, 'Em Início › Visão geral › Contas, toque em "+ Nova". Dê o nome (ex.: Nubank), o tipo e o saldo de hoje.'],
-    [/\bclientes?\b/, /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|ponho|vejo|ver|acho|achar|fica|ficam|estao)\w*/, 'Em Início › Empreendedor › Serviços, no cartão Clientes: toque em "+ Novo" para cadastrar, ou no nome do cliente para ver as parcelas e os pagamentos.'],
-    [/\b(pagamento|pagou|baixa|parcela|parcelas)\b/, /\b(registr|lanc|anot|dou|dar|marc|baix)\w*/, 'Abra o cliente em Início › Empreendedor › Serviços › Clientes e toque em "Registrar pagamento". Ou me diga aqui: "o cliente pagou a parcela", com o nome dele.'],
-    [/\b(backup|copia de seguranca|salvar meus dados|guardar meus dados)\b/, /./, 'Em Mais › Proteja seus dados: "Backup no celular" gera um arquivo .finanz com tudo, protegido por uma senha sua. Com a "Senha dos dados" criada, o "Backup na nuvem" guarda cópias sozinho.'],
-    [/\bsenha (dos|nos|para os|pros|nos meus|dos meus) dados\b|\b(cifr|criptograf|proteg|protej)\w*/, /./, 'Em Mais › Proteja seus dados › Senha dos dados. Com ela, seus dados sobem cifrados de ponta a ponta: só você consegue ler.'],
-    [/\b(tema|modo escuro|modo claro|cor do app|cores do app)\b/, /./, 'Por enquanto o Finanz tem só o tema escuro, o mesmo em todas as telas.'],
-    [/\bmetas?\b/, /./, 'Em Planejar › Metas financeiras, toque em "+ Nova": dê o nome, quanto quer juntar e, se quiser, o prazo e a conta que guarda o dinheiro.'],
-    [/\borcamento\b|\bteto de gastos?\b/, /./, 'Em Planejar › Orçamento mensal, toque em "Editar" (ou "Definir orçamento"): ponha o teto de gastos do mês e, se quiser, um teto por categoria.'],
-    [/\bextrato\b/, /./, 'Em Mais › Importar extrato do banco: escolha o arquivo (PDF, Excel, OFX ou CSV). Se o celular não deixar abrir o arquivo, use "Colar o extrato", logo abaixo.'],
-    [/\b(apag|exclu|delet|remov|tir)\w*\b.*\b(lancamento|gasto|despesa|receita|transacao)\b/, /./, 'Em Transações, toque no lançamento e depois em "Excluir lançamento". Se foi o último que lancei aqui no chat, é só escrever "desfazer".'],
-    [/\bcategoria\b/, /\b(mud|troc|alter|edit|corrig)\w*/, 'Em Transações, toque no lançamento, escolha a categoria nova e salve. O app pergunta se a troca vale também para os outros com o mesmo nome.'],
-    [/\b(pdf|relatorio|relatorios|imprimir)\b/, /./, 'Em Mais › Relatórios: Resumo executivo, Fluxo de caixa, Investimentos, Clientes e cobranças ou Apoio ao imposto de renda. Cada um vira um PDF para guardar ou mandar.'],
-    [/\b(instal|baix)\w*\b.*\b(app|aplicativo|celular|android|iphone)\b|\btela inicial\b/, /./, 'No Android: Mais › Baixar o app para Android (APK). No iPhone: abra o Finanz no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".'],
-    [/\b(investimento|investimentos|ativo|ativos|aplicacao)\b/, /./, 'Em Investir, toque em "+ Novo ativo". Para anotar o valor de hoje, um aporte ou um resgate, toque no ativo na aba Ativos.'],
-    [/\b(uber|99|corridas?|jornada)\b/, /./, 'O Uber fica em Início › Empreendedor › Uber: lá você abre a jornada, anota as corridas, o combustível e os gastos do carro, e vê o lucro do dia e do mês.'],
-    [/\b(doces?|revendedor(es|as)?)\b/, /./, 'A Venda de Doces fica em Início › Empreendedor › Doces: Resumo, Entregas, Prestação e Produtos.'],
-    [/\btransfer\w*/, /./, 'Toque no "+" e escolha Transferência: diga de qual conta sai e para qual vai. Ou me diga aqui: "transferi 200 do Nubank para a Carteira".'],
-    [/\b(gasto|gastos|despesa|despesas|compra)\b/, /\b(lanc|registr|anot|cadastr|adicion|coloc|bot)\w*/, 'Toque no "+" e escolha Despesa (ou Despesa cartão). Ou escreva aqui do seu jeito: "gastei 50 de gasolina".'],
-    [/\b(receita|receitas|recebimento|entrada|salario)\b/, /\b(lanc|registr|anot|cadastr|adicion|coloc|bot)\w*/, 'Toque no "+" e escolha Receita. Ou escreva aqui do seu jeito: "recebi 1500 de salário".']
+    [/\b(cartao|cartoes)\b/, /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|ponho|por)\w*/, 'Em Início › Visão geral › Cartões, toque em "+ Novo". Preencha o nome, o banco e os dias em que a fatura fecha e vence: ele entra como Cartão de crédito.', 'novo-cartao'],
+    [/\b(fatura|faturas)\b/, /\b(vejo|ver|acho|achar|olho|confiro|fica|esta|ta)\b/, 'Em Início › Visão geral › Cartões, toque no cartão: a fatura aberta e as próximas aparecem lá. Ou pergunte aqui: "quanto tá a fatura".', 'ver-fatura'],
+    [/\b(conta|contas|banco)\b/, /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|abr[oe]|ponho)\w*/, 'Em Início › Visão geral › Contas, toque em "+ Nova". Dê o nome (ex.: Nubank), o tipo e o saldo de hoje.', 'nova-conta'],
+    [/\bclientes?\b/, /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|ponho|vejo|ver|acho|achar|fica|ficam|estao)\w*/, 'Em Início › Empreendedor › Serviços, no cartão Clientes: toque em "+ Novo" para cadastrar, ou no nome do cliente para ver as parcelas e os pagamentos.', function (t) { return /\b(cadastr|adicion|cri[oa]|coloc|bot[oa]|inclu|nov[oa]|ponho|por)\w*/.test(t) ? 'novo-cliente' : 'clientes'; }],
+    [/\b(pagamento|pagou|baixa|parcela|parcelas)\b/, /\b(registr|lanc|anot|dou|dar|marc|baix)\w*/, 'Abra o cliente em Início › Empreendedor › Serviços › Clientes e toque em "Registrar pagamento". Ou me diga aqui: "o cliente pagou a parcela", com o nome dele.', 'registrar-pagamento'],
+    [/\b(backup|copia de seguranca|salvar meus dados|guardar meus dados)\b/, /./, 'Em Mais › Proteja seus dados: "Backup no celular" gera um arquivo .finanz com tudo, protegido por uma senha sua. Com a "Senha dos dados" criada, o "Backup na nuvem" guarda cópias sozinho.', 'backup'],
+    [/\bsenha (dos|nos|para os|pros|nos meus|dos meus) dados\b|\b(cifr|criptograf|proteg|protej)\w*/, /./, 'Em Mais › Proteja seus dados › Senha dos dados. Com ela, seus dados sobem cifrados de ponta a ponta: só você consegue ler.', 'senha-dos-dados'],
+    [/\b(tema|modo escuro|modo claro|cor do app|cores do app)\b/, /./, 'Por enquanto o Finanz tem só o tema escuro, o mesmo em todas as telas.', ''],
+    [/\bmetas?\b/, /./, 'Em Planejar › Metas financeiras, toque em "+ Nova": dê o nome, quanto quer juntar e, se quiser, o prazo e a conta que guarda o dinheiro.',
+      function (t) { return /\b(cri\w*|nov[oa]|faz\w*|fac[oa]|cadastr\w*|adicion\w*|mont\w*)\b/.test(t.replace(/\bcomo (eu )?fa(c|z)o\b/g, ' ')) ? 'nova-meta' : 'ver-metas'; }],
+    [/\borcamento\b|\bteto de gastos?\b/, /./, 'Em Planejar › Orçamento mensal, toque em "Editar" (ou "Definir orçamento"): ponha o teto de gastos do mês e, se quiser, um teto por categoria.', 'definir-orcamento'],
+    [/\bextrato\b/, /./, 'Em Mais › Importar extrato do banco: escolha o arquivo (PDF, Excel, OFX ou CSV). Se o celular não deixar abrir o arquivo, use "Colar o extrato", logo abaixo.', 'importar-extrato'],
+    [/\b(apag|exclu|delet|remov|tir)\w*\b.*\b(lancamento|gasto|despesa|receita|transacao)\b/, /./, 'Em Transações, toque no lançamento e depois em "Excluir lançamento". Se foi o último que lancei aqui no chat, é só escrever "desfazer".', 'transacoes'],
+    [/\bcategoria\b/, /\b(mud|troc|alter|edit|corrig)\w*/, 'Em Transações, toque no lançamento, escolha a categoria nova e salve. O app pergunta se a troca vale também para os outros com o mesmo nome.', 'transacoes'],
+    [/\b(pdf|relatorio|relatorios|imprimir)\b/, /./, 'Em Mais › Relatórios: Resumo executivo, Fluxo de caixa, Investimentos, Clientes e cobranças ou Apoio ao imposto de renda. Cada um vira um PDF para guardar ou mandar.', 'relatorios'],
+    [/\b(instal|baix)\w*\b.*\b(app|aplicativo|celular|android|iphone)\b|\btela inicial\b/, /./, 'No Android: Mais › Baixar o app para Android (APK). No iPhone: abra o Finanz no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".', 'baixar-apk'],
+    [/\b(investimento|investimentos|ativo|ativos|aplicacao)\b/, /./, 'Em Investir, toque em "+ Novo ativo". Para anotar o valor de hoje, um aporte ou um resgate, toque no ativo na aba Ativos.', 'novo-ativo'],
+    [/\b(uber|99|corridas?|jornada)\b/, /./, 'O Uber fica em Início › Empreendedor › Uber: lá você abre a jornada, anota as corridas, o combustível e os gastos do carro, e vê o lucro do dia e do mês.', 'uber'],
+    [/\b(doces?|revendedor(es|as)?)\b/, /./, 'A Venda de Doces fica em Início › Empreendedor › Doces: Resumo, Entregas, Prestação e Produtos.', 'doces'],
+    [/\btransfer\w*/, /./, 'Toque no "+" e escolha Transferência: diga de qual conta sai e para qual vai. Ou me diga aqui: "transferi 200 do Nubank para a Carteira".', 'transferir'],
+    [/\b(gasto|gastos|despesa|despesas|compra)\b/, /\b(lanc|registr|anot|cadastr|adicion|coloc|bot)\w*/, 'Toque no "+" e escolha Despesa (ou Despesa cartão). Ou escreva aqui do seu jeito: "gastei 50 de gasolina".', 'lancar-despesa'],
+    [/\b(receita|receitas|recebimento|entrada|salario)\b/, /\b(lanc|registr|anot|cadastr|adicion|coloc|bot)\w*/, 'Toque no "+" e escolha Receita. Ou escreva aqui do seu jeito: "recebi 1500 de salário".', 'lancar-receita']
   ];
   function respostaDeComoFazer(t) {
     for (var i = 0; i < AJUDA_DO_APP.length; i++) {
@@ -34571,10 +34579,1041 @@
       if (a[0].test(t) && a[1].test(t)) {
         var txt = a[2];
         if (canalConversa === 'whatsapp') txt = 'No app do Finanz: ' + txt;
-        return { texto: txt, opcoes: [] };
+        return { texto: txt, opcoes: [], funcao: a[3] || '' };
       }
     }
     return null;
+  }
+
+  // ---------- Funções do app pelo chat (pedido de 28/12/2026) ----------
+  //
+  // "Pegue todas as funções de dentro do app, faça elas serem executadas
+  // via frase e conte quantas são." Cada linha abaixo é uma função que a
+  // pessoa acha num botão do app: onde fica, o nome, as palavras que a
+  // chamam e o que acontece. O chat abre a tela ou o formulário certo e,
+  // quando a função cabe numa frase (lançar, transferir, cadastrar um
+  // cliente, começar a jornada…), faz ali mesmo, com confirmação.
+  // "Quantas funções o app tem?" conta esta lista. Função nova no app
+  // ganha a sua linha aqui e uma frase no testes/chat-corpus.mjs.
+  //
+  // chave: as palavras do assunto (sem acento, minúsculas). Para chamar,
+  // a frase precisa de um verbo de pedido ("abre", "cria", "exporta"…) ou,
+  // nas marcadas com basta, só do nome ("simulador de juros"). Assim
+  // "metas" segue respondendo o número das metas e "abre as metas" abre a
+  // tela: número na conversa, tela quando a pessoa pede a tela.
+  // pede: a função é de uma coisa (cliente, conta, cartão…): o chat acha
+  // pelo nome na frase ou pergunta qual, com as opções.
+  // gesto: abre arquivo, PDF ou outro app (WhatsApp, mapa); roda no mesmo
+  // toque do Enviar, senão o celular bloqueia.
+  var PEDE_ABRIR = /\b(abr[aeio]r?|abre|abri(ndo)?|abra|ir (para|pra|pro|pras|pros|no|na|nas|nos|ate|em)|vai (para|pra|pro|pras|pros|no|na|nas|nos|em|ate)|vamos (para|pra|pro|pras|pros|no|na|nas|nos)|va (para|pra|pro|no|na|nas|nos)|bora (para|pra|pro|pras|pros|no|na|nas|nos)|me (leva|levar|leve|manda|mande)|leva(r)? (eu )?(para|pra|pro|pras|pros|no|na|nas|nos|ate)|entr(a|ar|e|o) (no|na|em|nas|nos)|acess(a|ar|e|o)|tela d[aeo]s?|pagina d[aeo]s?|aba d[aeo]s?)\b/;
+  var PEDE_CRIAR = /\b(cri(a|ar|e|o)|cadastr\w*|nov[oa]s?|adicion\w*|add|inclu\w*|coloc\w*|bot(a|ar|e|o)|registr\w*|anot\w*|lanc(a|ar|e|o)|faz(er)?|faca|faco|gerar?|gere|mont(a|ar|e|o)|formulario|quero (um|uma)|preciso (de )?(um|uma))\b/;
+  var PEDE_EDITAR = /\b(edit\w*|alter\w*|mud(a|ar|e)|troc(a|ar|e)|corrig\w*|atualiz\w*|arrum\w*|renome\w*)\b/;
+  var PEDE_APAGAR = /\b(apag\w*|exclu\w*|delet\w*|remov\w*|tir(a|ar|e)|limp(a|ar|e))\b/;
+  // Período e mês: "muda para novembro", "passa para o mês passado",
+  // "filtra os últimos 3 meses". Só o pedido (mudar, trocar…), nunca
+  // "passei" (gasto) nem "por" (preposição).
+  var PEDE_PERIODO = /\b(mud(a|ar|e)|troc(a|ar|e)|pass(a|ar|e)|coloc(a|ar|e)|poe|ponha|deix(a|ar|e)|filtr(a|ar|e)|volt(a|ar|e)|pul(a|ar|e)|avanc(a|ar|e))\b/;
+  var PEDE_FILTRAR = /\bfiltr(a|ar|e|o)\b/;
+  var PEDE_GERAR = /\b(ger(a|ar|e)|baix(a|ar|e)|tir(a|ar|e)|emit\w*|faz(er)?|faca|export\w*)\b/;
+
+  function telaDoApp(id, preparar) {
+    if (preparar) preparar();
+    if (telaAtiva === id) { window.scrollTo(0, 0); desenhar(); }
+    else irPara(id);
+  }
+  function irParaModulo(m, aba) {
+    if (aba) {
+      if (m === 'uber') abaUber = aba;
+      else if (m === 'servicos') abaServicos = aba;
+      else if (m === 'doces') abaDoces = aba;
+      else if (m === 'estoque') abaEstoque = aba;
+    }
+    if (telaAtiva !== 'inicio') irPara('inicio');
+    abaInicio = 'empreendedor';
+    if (moduloEmp !== m) abrirModulo(m);
+    else { window.scrollTo(0, 0); desenharInicio(); }
+  }
+  function irParaInicioGeral() {
+    if (telaAtiva !== 'inicio') irPara('inicio');
+    abaInicio = 'geral'; moduloEmp = '';
+    window.scrollTo(0, 0); desenharInicio();
+  }
+  // Leva a tela até o cartão com esse título (o das metas, o do orçamento…).
+  function rolarAteCartao(titulo) {
+    setTimeout(function () {
+      var alvo = null;
+      Array.prototype.some.call(document.querySelectorAll('.tela.ativa .rotulo, .tela.ativa .cartao-topo'), function (el) {
+        if (normalConversa(el.textContent).indexOf(normalConversa(titulo)) === 0) { alvo = el; return true; }
+        return false;
+      });
+      if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 350);
+  }
+  function mesDaTela() { return { ano: mesAtivo.ano, mes: mesAtivo.mes }; }
+  function faturaParaPagar(id) { return faturaAPagar(id) || faturaEmDestaque(id); }
+  function perguntarSairDaConta() {
+    perguntar({
+      titulo: 'Sair da conta?',
+      texto: 'Seus dados continuam guardados neste aparelho e na nuvem.',
+      ok: 'Sair da conta', icone: 'saindo'
+    }, function () {
+      if (NUVEM.ligada) { nuvemSairDoServidor().then(sair); return; }
+      sair();
+    });
+  }
+
+  // Pedidos que o chat faz ali mesmo, sem abrir tela.
+  function nomeDepoisDe(original, palavras) {
+    var m = new RegExp('\\b(?:' + palavras + ')\\b[\\s:]*(?:(?:o|a|um|uma|chamad[oa]|de nome|com o nome)\\s+)*(.+)$', 'i').exec(semAcentoSimples(original));
+    if (!m) return '';
+    var inicio = semAcentoSimples(original).lastIndexOf(m[1]);
+    var nome = String(original).slice(inicio, inicio + m[1].length)
+      .replace(/[,;]?\s*(tel(efone)?|cel(ular)?|whats(app)?|zap|fone|numero)\b.*$/i, '')
+      .replace(/\(?\+?\d[\d\s().-]{7,}\d/g, '')
+      .replace(/(^|\s)((de|com|no valor de|valor|por|em|juntar)\s+)?r?\$?\s*\d[\d.,]*(\s*(mil|reais|real|k|conto|contos))?(?=\s|$)/gi, ' ')
+      .replace(/\s+(por favor|pfv|pf|pra mim|para mim)\s*$/i, '')
+      .replace(/^\s*((para|pra|pro|de|da|do|com|chamad[oa]|o|a)\s+)+/i, '')
+      .replace(/[.!?,;]+$/, '').replace(/\s+/g, ' ').trim();
+    return nome.split(/\s+/).map(function (w) {
+      return /^(de|da|do|das|dos|e)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1);
+    }).join(' ').slice(0, 60);
+  }
+  function telefoneDaFrase(original) {
+    var m = /(\+?55\s*)?\(?\d{2}\)?[\s.-]*9?\s*\d{4}[\s.-]*\d{4}/.exec(String(original));
+    var d = m ? soDigitos(m[0]).replace(/^55(?=\d{10,11}$)/, '') : '';
+    return d.length >= 10 ? d : '';
+  }
+  function cadastrarClientePelaConversa(c, ent, t, original) {
+    var nome = nomeDepoisDe(original, 'cliente|clientes');
+    if (!nome || nome.length < 2 || /^(novo|nova|um|uma)$/i.test(nome)) return null;
+    var fone = telefoneDaFrase(original);
+    c.pendente = { acao: 'funcao', id: 'novo-cliente', etapa: 'fnconfirmar', nome: nome, telefone: fone };
+    return { texto: 'Cadastrar este cliente?\n' + nome + (fone ? ' · ' + telefoneBonito(fone) : ' · sem telefone'), opcoes: ['Sim', 'Não'], etapa: 'fnconfirmar' };
+  }
+  function criarCategoriaPelaConversa(c, ent, t, original) {
+    var nome = nomeDepoisDe(original, 'categoria');
+    if (!nome || nome.length < 2) return null;
+    var tipo = /\b(receita|entrada|ganho|recebimento)s?\b/.test(t) ? 'entrada' : 'saida';
+    if (categoriasDe(tipo).some(function (x) { return normalConversa(x) === normalConversa(nome); })) {
+      return { texto: 'Já existe a categoria ' + nome + ' nas ' + (tipo === 'entrada' ? 'receitas' : 'despesas') + '.', opcoes: [] };
+    }
+    c.pendente = { acao: 'funcao', id: 'criar-categoria', etapa: 'fnconfirmar', nome: nome.slice(0, 30), tipoCat: tipo };
+    return { texto: 'Criar a categoria ' + nome.slice(0, 30) + ' nas ' + (tipo === 'entrada' ? 'receitas' : 'despesas') + '?', opcoes: ['Sim', 'Não'], etapa: 'fnconfirmar' };
+  }
+  function criarMetaPelaConversa(c, ent, t, original) {
+    var v = valorDaFrase(t);
+    var nome = nomeDepoisDe(original, 'meta|metas|objetivo');
+    if (!v || !nome || nome.length < 2) return null;
+    c.pendente = { acao: 'funcao', id: 'nova-meta', etapa: 'fnconfirmar', nome: nome.slice(0, 40), valor: v.centavos };
+    return { texto: 'Criar esta meta?\n' + nome.slice(0, 40) + ' · juntar ' + emReais(v.centavos), opcoes: ['Sim', 'Não'], etapa: 'fnconfirmar' };
+  }
+  function definirOrcamentoPelaConversa(c, ent, t) {
+    var v = valorDaFrase(t);
+    if (!v) return null;
+    c.pendente = { acao: 'funcao', id: 'definir-orcamento', etapa: 'fnconfirmar', valor: v.centavos };
+    return { texto: 'Pôr o teto de gastos do mês em ' + emReais(v.centavos) + '?' +
+      (estado.orcamentos.geral ? '\nHoje está em ' + emReais(estado.orcamentos.geral) + '.' : ''), opcoes: ['Sim', 'Não'], etapa: 'fnconfirmar' };
+  }
+  function concluirFuncaoConfirmada(c, p) {
+    p = p || c.pendente;
+    c.pendente = null;
+    if (p.id === 'apagar-conversa') {
+      return { texto: 'Apagando a conversa… 🧹', opcoes: [], noChat: true, executar: function () {
+        c.msgs = [{ de: 'finanz', texto: 'Conversa apagada. 🧹 Pode começar de novo.', opcoes: [] }];
+        c.pendente = null;
+        guardarConversa();
+      } };
+    }
+    if (p.id === 'novo-cliente') {
+      var novo = { id: novoId(), nome: p.nome, telefones: p.telefone ? [{ numero: p.telefone, whats: true, rotulo: '' }] : [],
+        telefone: p.telefone || '', whatsapp: true, endereco: '', obs: '', proximoPagamento: '', criadoEm: Date.now() };
+      estado.clientes.push(novo);
+      comMotivo('você cadastrou um cliente pela conversa: ' + p.nome);
+      salvar(); if (typeof desenhar === 'function') desenhar();
+      return { texto: 'Cliente cadastrado ✅ ' + p.nome + '.\nPara registrar um serviço ou venda dele, escreva "registrar serviço para ' + p.nome.split(' ')[0] + '".', opcoes: [] };
+    }
+    if (p.id === 'criar-categoria') {
+      estado.categoriasExtras[p.tipoCat].push(p.nome);
+      comMotivo('você criou a categoria ' + p.nome + ' pela conversa');
+      salvar(); if (typeof desenhar === 'function') desenhar();
+      return { texto: 'Categoria criada ✅ ' + p.nome + ' (' + (p.tipoCat === 'entrada' ? 'receitas' : 'despesas') + ').', opcoes: [] };
+    }
+    if (p.id === 'nova-meta') {
+      estado.metas.push({ id: novoId(), nome: p.nome, alvo: p.valor, guardado: 0, contaId: '', prazo: '' });
+      comMotivo('você criou a meta ' + p.nome + ' pela conversa');
+      salvar(); if (typeof desenhar === 'function') desenhar();
+      return { texto: 'Meta criada ✅ ' + p.nome + ': juntar ' + emReais(p.valor) + '.\nO prazo e a conta que guarda o dinheiro ficam em Planejar › Metas financeiras.', opcoes: [] };
+    }
+    if (p.id === 'definir-orcamento') {
+      estado.orcamentos.geral = p.valor;
+      comMotivo('você pôs o teto de gastos em ' + emReais(p.valor) + ' pela conversa');
+      salvar(); if (typeof desenhar === 'function') desenhar();
+      return { texto: 'Pronto ✅ teto de gastos do mês: ' + emReais(p.valor) + '.', opcoes: [] };
+    }
+    return { texto: 'Pronto.', opcoes: [] };
+  }
+
+  function F(id, area, nome, chave, fazer, extra) {
+    var f = { id: id, area: area, nome: nome, chave: chave, fazer: fazer, verbos: [PEDE_ABRIR] };
+    Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; });
+    return f;
+  }
+  var CRIAR = [PEDE_CRIAR], ABRIR_CRIAR = [PEDE_ABRIR, PEDE_CRIAR], EDITAR = [PEDE_EDITAR], APAGAR = [PEDE_APAGAR];
+  var LANC = 'Botão +', CONTAS = 'Início › Visão geral › Contas', CARTOES = 'Início › Visão geral › Cartões';
+  var PLAN = 'Planejar', INV = 'Investir', MAIS = 'Mais', DADOS = 'Mais › Seus dados', REL = 'Mais › Relatórios';
+  var SERV = 'Início › Empreendedor › Serviços e Vendas', UBER = 'Início › Empreendedor › Uber e Corridas';
+  var DOCES = 'Início › Empreendedor › Venda de Doces', ESTQ = 'Início › Empreendedor › Estoque e Ferramentas';
+  var CASA = 'Início › Visão geral › Contas de casa';
+  var CONVERSA = 'Conversa (este chat)';
+
+  var FUNCOES_DO_APP = [
+    // Lançamentos: na conversa, como sempre; "abre o formulário" abre a folha.
+    F('lancar-despesa', LANC, 'Lançar despesa', /\b(despesa|gasto|saida|compra)\b/,
+      function () { abrirNovoLancamento('saida'); },
+      { verbos: ABRIR_CRIAR, longe: /\b(parcelad[oa]|parcelar|em \d{1,2} ?(x|vezes))\b|\bparcel(a|ar|e) (uma|um|a|o) (compra|gasto|despesa)\b/, conversa: function (c, e, t, o) { return PEDE_ABRIR.test(t) ? null : lerMensagemNova(c, t, o, 'saida'); } }),
+    F('lancar-receita', LANC, 'Lançar receita', /\b(receita|recebimento|entrada|ganho)\b/,
+      function () { abrirNovoLancamento('entrada'); },
+      { verbos: ABRIR_CRIAR, conversa: function (c, e, t, o) { return PEDE_ABRIR.test(t) ? null : lerMensagemNova(c, t, o, 'entrada'); } }),
+    F('lancar-cartao', LANC, 'Lançar despesa no cartão', /\b(despesa|gasto|compra)s? (no|do|com o|pelo) cartao\b/,
+      function () { abrirNovoLancamento('cartao'); },
+      { verbos: ABRIR_CRIAR, longe: /\b(estorn\w*|reembols\w*|parcelad[oa]|em \d{1,2} ?(x|vezes))\b/, conversa: function (c, e, t, o) { return PEDE_ABRIR.test(t) || !valorDaFrase(t) ? null : lerMensagemNova(c, t, o, 'saida'); } }),
+    F('transferir', LANC, 'Transferência entre contas', /\btransfer(e|ir|i|iu|encia)\b/,
+      function () { abrirNovoLancamento('transferencia'); },
+      { verbos: ABRIR_CRIAR, basta: true, conversa: function (c, e, t) { return PEDE_ABRIR.test(t) ? null : lerTransferencia(c, t, valorDaFrase(t), true); } }),
+    F('lancar-parcelado', LANC, 'Compra parcelada', /\b(parcelad[oa]|parcelar|em \d{1,2} ?(x|vezes))\b|\bparcel(a|ar|e) (uma|um|a|o) (compra|gasto|despesa)\b/,
+      function () { abrirNovoLancamento('saida'); },
+      // "Comprei uma geladeira em 10x": abre o lançamento, que tem as parcelas
+      // (o chat ainda não lança parcelado sozinho).
+      { verbos: [PEDE_ABRIR, PEDE_CRIAR, /\b(comprei|parcelei|compra|parcel(a|ar|e))\b/], so: function (t) { return !/\b(cliente|vai pagar)\b/.test(t) && !clientesDaFrase(t).length; } }),
+    F('lancar-fixo', LANC, 'Conta fixa mensal (todo mês)', /\b(fix[oa] mensal|conta fixa|todo mes|todos os meses|mensalidade)\b/,
+      function () { abrirNovoLancamento('saida'); }, { verbos: ABRIR_CRIAR }),
+    F('editar-lancamento', 'Transações', 'Editar um lançamento', /\b(lancamento|gasto|despesa|receita|transacao)\b/,
+      function (e) { abrirFolhaLancamento(e.lancamento.id); }, { verbos: EDITAR, pede: 'lancamento' }),
+    F('excluir-lancamento', 'Transações', 'Excluir um lançamento', /\b(lancamento|gasto|despesa|receita|transacao)\b/,
+      function (e) { abrirFolhaLancamento(e.lancamento.id); }, { verbos: APAGAR, pede: 'lancamento' }),
+    F('mudar-categoria', 'Transações', 'Mudar a categoria de um lançamento', /\bcategoria (d[oa]|desse|deste) (lancamento|gasto|despesa|receita|\w+)\b|\bna categoria errada\b/,
+      function (e) { abrirFolhaLancamento(e.lancamento.id); }, { verbos: [PEDE_EDITAR, /\berrad[oa]\b/], pede: 'lancamento' }),
+
+    // Transações
+    F('transacoes', 'Transações', 'Ver as transações', /\b(transacoes|lancamentos|movimentac\w*)\b/,
+      function () { irParaTransacoes('todas', ''); }, { longe: /\bcategoria\b/ }),
+    F('transacoes-receitas', 'Transações', 'Ver só as receitas', /\b(receitas|entradas)\b/,
+      function () { irParaTransacoes('entrada', ''); }, { verbos: [PEDE_ABRIR, PEDE_FILTRAR] }),
+    F('transacoes-despesas', 'Transações', 'Ver só as despesas', /\b(despesas|saidas|gastos)\b/,
+      function () { irParaTransacoes('saida', ''); }, { verbos: [PEDE_ABRIR, PEDE_FILTRAR] }),
+    F('transacoes-transferencias', 'Transações', 'Ver as transferências', /\btransferencias\b/,
+      function () { irParaTransacoes('transferencia', ''); }, { verbos: [PEDE_ABRIR, PEDE_FILTRAR], longe: /\b(junt\w*|ach\w*|encontr\w*|separad\w*)\b/ }),
+    F('buscar-lancamento', 'Transações', 'Procurar um lançamento', /\b(procur\w*|busc\w*|pesquis\w*|ach(a|ar|e)|encontr\w*)\b( (o|a|os|as))?( (lancamento|gasto|despesa|receita|transac\w*)s?\b)?/,
+      function (e, t, o) { irParaTransacoes('todas', nomeDepoisDe(o, 'procura|procurar|procure|busca|buscar|busque|pesquisa|pesquisar|acha|achar|ache|encontra|encontrar|encontre').replace(/^(o|a|os|as) (lancamento|gasto|despesa|receita)s? (d[aoe]s?|com) /i, '')); },
+      { verbos: [/./], minimo: 3 }),
+    F('ver-categoria', 'Transações', 'Ver os lançamentos de uma categoria', /\b(lancamentos|gastos|despesas|receitas) da categoria\b|\b(categoria|gastos? (com|de|em)|despesas? (com|de|em))\b/,
+      function (e) { irParaTransacoes(e.categoria.tipo, e.categoria.nome); }, { pede: 'categoria' }),
+    F('achar-transferencias', 'Transações', 'Achar transferências entre as suas contas', /\b(junt\w*|ach\w*|encontr\w*|ligar?)\b.*\btransferencias\b|\btransferencias (entre|nas) (as )?(minhas )?contas\b|\btransferencias (que estao )?separadas\b/,
+      function () { abrirFolhaTransferencias(); }, { verbos: [/./] }),
+
+    // Período e mês (valem para o Início e as Transações)
+    F('transacoes-periodo', 'Transações', 'Ver as transações de um período', /\b(transacoes|lancamentos|movimentac\w*|despesas|receitas|entradas|saidas|gastos|transferencias)\b/,
+      function (e, t) {
+        var p = periodoDaFrase(t);
+        var filtro = /\b(receitas|entradas|recebimentos)\b/.test(t) ? 'entrada' : /\b(despesas|saidas|gastos)\b/.test(t) ? 'saida' : /\btransferencias\b/.test(t) ? 'transferencia' : 'todas';
+        if (p) { irParaTransacoes(filtro, '', p.de, p.ate); return; }
+        filtroTransacoes = filtro; buscaTransacoes = '';
+        var tipo = /\b(ano|12 meses|doze meses)\b/.test(t) ? 'ano' : /\b(3|tres) meses\b/.test(t) ? 'tres' : 'escolhido';
+        telaDoApp('transacoes');
+        setTimeout(function () { trocarPeriodo(tipo, function () { desenhar(); }, true); }, 250);
+      },
+      { so: function (t) { return !!periodoDaFrase(t) || /\b(periodo|ultimos? (3|tres|12|doze) meses|ultimo ano|entre (as )?datas)\b/.test(t); }, bonus: function () { return 6; } }),
+    F('periodo-mes-atual', 'Início › Período', 'Voltar para o mês atual', /\bmes atual\b|\bmes de hoje\b|\bmes corrente\b|\bvolt\w* (pro|para( o)?|ao|pra|pra o) (este|esse|nosso) mes\b/,
+      function () { trocarPeriodo('mes', function () { desenhar(); }, true); }, { verbos: [PEDE_ABRIR, PEDE_PERIODO, /\bvolt\w*/], basta: true }),
+    F('periodo-3-meses', 'Início › Período', 'Ver os últimos 3 meses', /\bultimos (3|tres) meses\b|\b(3|tres) ultimos meses\b|\btrimestre\b/,
+      function () { trocarPeriodo('tres', function () { desenhar(); }, true); }, { verbos: [PEDE_ABRIR, PEDE_PERIODO, /\b(coloc\w*|bot\w*|mud\w*|troc\w*|pass\w*)\b/], basta: true }),
+    F('periodo-ano', 'Início › Período', 'Ver o último ano', /\bultimo ano\b|\bultimos (12|doze) meses\b|\bano (todo|inteiro)\b/,
+      function () { trocarPeriodo('ano', function () { desenhar(); }, true); }, { verbos: [PEDE_ABRIR, PEDE_PERIODO, /\b(coloc\w*|bot\w*|mud\w*|troc\w*|pass\w*)\b/], basta: true }),
+    F('periodo-escolher', 'Início › Período', 'Escolher as datas do período', /\b(escolh\w*|defin\w*|mud\w*|troc\w*|filtr\w*|selecion\w*|coloc\w*)\b.*\b(datas|periodo)\b|\bperiodo personalizado\b/,
+      function () { trocarPeriodo('escolhido', function () { desenhar(); }, true); }, { verbos: [/./], basta: true,
+        // "Muda o período para novembro" é o mês de novembro, não escolher datas.
+        longe: /\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|mes (passado|anterior|atual|corrente|de hoje|que vem|seguinte)|proximo mes|ultimos? (3|tres|12|doze) meses|(3|tres) ultimos meses|ultimo ano|trimestre|ano (todo|inteiro))\b/ }),
+    F('mes-anterior', 'Início › Período', 'Ir para o mês anterior', /\bmes (passado|anterior)\b|\bultimo mes\b|\bvolt\w* (um|1) mes\b/,
+      function () { mudarMes(-1); }, { verbos: [PEDE_ABRIR, PEDE_PERIODO, /\b(volt\w*|vai|ir|pass\w*)\b/] }),
+    F('proximo-mes', 'Início › Período', 'Ir para o próximo mês', /\b(proximo|seguinte) mes\b|\bmes (que vem|seguinte)\b|\bavanc\w* (um|1) mes\b/,
+      function () { mudarMes(1); }, { verbos: [PEDE_ABRIR, PEDE_PERIODO, /\b(avanc\w*|vai|ir|pul\w*|pass\w*)\b/] }),
+    F('ver-mes', 'Início › Período', 'Ir para um mês (ex.: novembro)', /\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/,
+      function (e, t) {
+        var p = periodoDaFrase(t);
+        if (p && p.mes != null) { mesAtivo = { ano: p.ano, mes: p.mes }; periodo.tipo = 'mes'; }
+        if (telaAtiva !== 'inicio' && telaAtiva !== 'transacoes') irPara('inicio');
+        desenhar();
+      }, { verbos: [PEDE_ABRIR, PEDE_PERIODO], longe: /\b(transacoes|lancamentos|gastos|despesas|receitas|entradas|saidas|transferencias|uber|recebidos)\b/ }),
+
+    // Contas
+    F('nova-conta', CONTAS, 'Cadastrar conta de banco', /\b(conta( de banco| corrente| bancaria| poupanca)?|banco)\b/,
+      function () { abrirFolhaConta(null); }, { verbos: CRIAR, longe: /\b(de casa|da casa|fixa|extrato)\b/ }),
+    F('extrato-conta', CONTAS, 'Ver o extrato de uma conta', /\b(extrato|conta)\b/,
+      function (e) { abrirExtratoConta(e.conta.id); }, { pede: 'conta', longe: /\b(import\w*|col\w*|de casa|sob\w*|sub\w*|carreg\w*|envi\w*|mand\w*|arquivo|pdf|ofx|confer\w*|confira|compar\w*)\b/ }),
+    F('editar-conta', CONTAS, 'Editar uma conta', /\bconta\b/, function (e) { abrirFolhaConta(e.conta.id); }, { verbos: EDITAR, pede: 'conta', longe: /\bde casa\b/ }),
+    F('excluir-conta', CONTAS, 'Excluir uma conta', /\bconta\b/, function (e) { abrirFolhaConta(e.conta.id); }, { verbos: APAGAR, pede: 'conta', longe: /\b(de casa|tudo)\b/ }),
+    F('conferir-conta', CONTAS, 'Conferir a conta com o banco', /\bconfer\w*|\bconfira\b|\bcompar\w*\b.*\b(banco|extrato)\b|\bsaldo\b.*\b(errad\w*|diferente|nao bate|nao esta batendo|nao ta batendo)\b/, function (e) { abrirFolhaConferencia(e.conta.id); },
+      { verbos: [/./], pede: 'conta', longe: /\b(recorrent\w*|assinatura\w*|gastos fixos|se repete\w*)\b/ }),
+    F('saldo-inicial', CONTAS, 'Acertar o saldo inicial', /\bsaldo inicial\b/, function (e) { abrirFolhaConferencia(e.conta.id); },
+      { verbos: [/./], pede: 'conta' }),
+    F('tirar-repetidos', CONTAS, 'Tirar lançamentos repetidos', /\b(repetid\w*|duplicad\w*|copias)\b/,
+      function (e) { tirarRepetidosDaConta(e.conta.id, function () { desenhar(); }); }, { verbos: [/./], pede: 'conta', longe: /\bcopias (por dia|diarias|de seguranca)\b|\bvolta no tempo\b/ }),
+    F('apagar-conta-tudo', CONTAS, 'Apagar tudo de uma conta', /\b(tudo|todos os lancamentos) (da|desta|dessa|do) (conta|\w+)\b/,
+      function (e) { abrirFolhaConferencia(e.conta.id); }, { verbos: APAGAR, pede: 'conta', longe: /\b(app|aplicativo|meus dados|todos os dados)\b/ }),
+    F('total-em-contas', CONTAS, 'Ver as contas', /\b(minhas contas|as contas|contas)\b/,
+      function () { irParaInicioGeral(); rolarAteCartao('Contas'); }, { longe: /\b(de casa|da casa|a pagar|fixas?|prestac\w*|acert\w*)\b/ }),
+
+    F('desfazer-importacao', CONTAS, 'Desfazer uma importação de extrato', /\b(desfaz\w*|tir\w*|apag\w*|cancel\w*|remov\w*|exclu\w*)\b.*\bimporta(cao|coes|do|da|dos|das|ei|r)\b|\bimporta(cao|coes)\b.*\b(errad\w*|desfaz\w*)\b|\bimportei\b.*\berrad\w*|\b(extrato|arquivo) (que (eu )?)?importei\b/,
+      function (e) { abrirFolhaConferencia(e.conta.id); }, { verbos: [/./], pede: 'conta' }),
+
+    // Cartões
+    F('novo-cartao', CARTOES, 'Cadastrar cartão de crédito', /\bcart(ao|oes)\b/, function () { abrirFolhaConta(null, true); },
+      { verbos: CRIAR, longe: /\b(despesa|gasto|compra)s?\b/ }),
+    F('ver-fatura', CARTOES, 'Ver a fatura do cartão', /\b(fatura|cartao)\b/, function (e) { abrirTelaCartao(e.cartao.id); },
+      { pede: 'cartao', longe: /\b(pag(a|ar|ue|uei|ou|o|amento)|quit\w*|maquin\w*|taxas?)\b/ }),
+    F('editar-cartao', CARTOES, 'Editar um cartão', /\bcartao\b/, function (e) { abrirFolhaConta(e.cartao.id); }, { verbos: EDITAR, pede: 'cartao' }),
+    F('excluir-cartao', CARTOES, 'Excluir um cartão', /\bcartao\b/, function (e) { abrirFolhaConta(e.cartao.id); },
+      { verbos: APAGAR, pede: 'cartao', longe: /\bgastos\b/ }),
+    F('pagar-fatura', CARTOES, 'Pagar a fatura', /\b(pag(a|ar|ue|uei|ou|o|amento( d[ae])?)|quit(a|ar|e|ei|ou))\b (a |da |o |do )?(fatura|cartao)\b|\bfatura\b.*\b(pag(a|ar|ue|uei|ou|o)|quit\w*)\b/,
+      function (e) { var f = faturaParaPagar(e.cartao.id); if (f && f.chave) abrirPagamentoParcial(e.cartao.id, f.chave, true); else abrirTelaCartao(e.cartao.id); },
+      { verbos: [/./], pede: 'cartao', longe: /\bparcial|\b(parte|metade|pedaco)\b/ }),
+    F('pagamento-parcial', CARTOES, 'Pagamento parcial da fatura', /\bpagamento parcial\b|\b(pag(a|ar|ue|uei|ou|o)|quit(a|ar|e|ei|ou))\b (so )?(uma |a )?(so )?(parte|metade|pedaco|um pedaco)\b/,
+      function (e) { var f = faturaParaPagar(e.cartao.id); if (f && f.chave) abrirPagamentoParcial(e.cartao.id, f.chave); else abrirTelaCartao(e.cartao.id); },
+      { verbos: [/./], pede: 'cartao' }),
+    F('estorno-cartao', CARTOES, 'Estorno ou crédito no cartão', /\b(estorn\w*|reembols\w*|credito no cartao)\b/,
+      function (e) { novoGastoNoCartao(e.cartao.id, 'entrada'); }, { verbos: [/./], pede: 'cartao',
+        // "Recebi reembolso de 80" é dinheiro que entrou; estorno é no cartão.
+        so: function (t) { return /\b(cartao|credito|fatura)\b/.test(t) || !/\b(recebi|ganhei|entrou|caiu|me pagou|pagaram)\b/.test(t); } }),
+    F('composicao-fatura', CARTOES, 'De onde veio a fatura (análise)', /\b(analis\w*|entend\w*|composic\w*|detalh\w*|explic\w*|de onde veio)\b.*\bfatura\b|\bfatura\b.*\b(analis\w*|detalhad\w*|alta|cara|grande)\b|\bpor que a fatura\b/,
+      function () { var m = mesDaTela(); abrirComposicaoDaFatura(m.ano, m.mes); }, { verbos: [/./] }),
+    F('apagar-gastos-cartao', CARTOES, 'Apagar todos os gastos do cartão', /\b(todos )?(os )?gastos do cartao\b/,
+      function (e) { abrirTelaCartao(e.cartao.id); }, { verbos: APAGAR, pede: 'cartao' }),
+
+    // Importar e colar
+    F('importar-extrato', DADOS, 'Importar extrato do banco', /\bimport\w*|\bextrato\b.*\b(pdf|arquivo|ofx|csv|excel|planilha)\b|\b(pdf|arquivo|ofx)\b.*\bextrato\b|\b(sob(e|ir)|sub(o|ir)|carreg\w*|mand(a|ar|e)|envi(a|ar|e))\b.*\bextrato\b/,
+      function () { abrirImportarExtrato(); }, { verbos: [/./], gesto: true, longe: /\bcol(ar|a|ei|e|o)\b|\b(desfaz\w*|tir\w*|apag\w*|cancel\w*|remov\w*|exclu\w*|errad\w*|exporta\w*)\b|\b(extrato|arquivo) (que (eu )?)?importei\b/ }),
+    F('colar-extrato', DADOS, 'Colar o extrato', /\bcol(ar|a|ei|e|o)\b.*\bextrato\b|\bextrato\b.*\bcol(ar|a|ei|e|o)\b|\bextrato colado\b|\bcopiei o extrato\b/, function () { abrirColarExtrato(); }, { verbos: [/./] }),
+
+    // Planejar
+    F('planejar', PLAN, 'Abrir o Planejar', /\bplanej\w*/, function () { telaDoApp('planejamento'); }, { basta: true, longe: /\baposent\w*/ }),
+    F('ver-metas', PLAN, 'Ver as metas', /\bmetas?\b/, function () { telaDoApp('planejamento'); rolarAteCartao('Metas'); }, { longe: /\b(guard\w*|deposit\w*|junt\w*)\b/ }),
+    F('nova-meta', PLAN, 'Criar meta', /\b(metas?|objetivo)\b/, function () { abrirFolhaMeta(null); },
+      { verbos: CRIAR, conversa: criarMetaPelaConversa }),
+    F('editar-meta', PLAN, 'Editar uma meta', /\bmeta\b/, function (e) { abrirFolhaMeta(e.meta.id); }, { verbos: EDITAR, pede: 'meta' }),
+    F('excluir-meta', PLAN, 'Excluir uma meta', /\bmeta\b/, function (e) { abrirFolhaMeta(e.meta.id); }, { verbos: APAGAR, pede: 'meta' }),
+    F('guardar-na-meta', PLAN, 'Guardar dinheiro numa meta', /\b(guard\w*|junt\w*|deposit\w*|coloc\w*|separ\w*|poe|ponha|por(?! favor))\b( \S+){0,3} (n[ao]|pr[ao]|para a|a) meta\b|\bmeta\b.*\b(guard\w*)\b/,
+      function (e) { abrirFolhaMeta(e.meta.id); }, { verbos: [/./], pede: 'meta' }),
+    F('definir-orcamento', PLAN, 'Definir o orçamento do mês', /\borcamento\b|\bteto (de|dos) gastos?\b|\blimite de gastos?\b/,
+      function () { abrirFolhaOrcamento(); },
+      { verbos: [PEDE_ABRIR, PEDE_CRIAR, PEDE_EDITAR, /\b(defin\w*|por|poe|ponha|estabelec\w*|ajust\w*)\b/], conversa: definirOrcamentoPelaConversa,
+        longe: /\b(cliente|servico|proposta|obra)\b/, so: function (t) { return !clientesDaFrase(t).length; } }),
+    F('reserva', PLAN, 'Reserva de emergência', /\breserva\b/, function () { abrirFolhaReserva(); },
+      { verbos: [PEDE_ABRIR, PEDE_CRIAR, PEDE_EDITAR, /\b(defin\w*|configur\w*|calcul\w*|ajust\w*)\b/] }),
+    F('aposentadoria', PLAN, 'Planejar a aposentadoria', /\baposent\w*/, function () { abrirFolhaAposentadoria(); }, { basta: true }),
+    F('recorrentes', PLAN, 'Revisar o que se repete (assinaturas)', /\b(recorrentes?|assinaturas?|gastos fixos|se repete\w*)\b/,
+      function () { abrirRevisarRecorrentes(); }, { basta: true, verbos: [PEDE_ABRIR, /\b(revis\w*|confer\w*|confira)\b/] }),
+    F('onde-economizar', PLAN, 'Onde economizar', /\beconomi\w*|\bgastar menos\b/, function () { var m = mesDaTela(); abrirOndeEconomizar(m.ano, m.mes); },
+      { basta: true }),
+    F('previsto-do-mes', PLAN, 'Previsto do mês', /\bprevist\w*|\bprevisao (do mes|de fechamento)\b|\bcomo (o mes )?vai fechar\b/,
+      function () { var m = mesDaTela(); abrirPrevistoDoMes(m.ano, m.mes); }, { basta: true }),
+    F('analise-completa', PLAN, 'Análise completa do mês', /\banalise( completa| do mes)?\b/,
+      function () { var m = mesDaTela(); abrirAnaliseCompleta(m.ano, m.mes); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_GERAR], longe: /\bfatura\b/ }),
+    F('avisos', PLAN, 'Avisos do mês', /\b(avisos?|alertas?)\b/, function () { var m = mesDaTela(); abrirAvisos(m.ano, m.mes); },
+      { basta: true, longe: /\bmanutenc\w*|\btroca/ }),
+    F('saude-financeira', PLAN, 'Saúde financeira: como a nota é calculada', /\bsaude financeira\b|\bnota (da|de) saude\b|\bminha nota\b/,
+      function () { telaDoApp('planejamento'); rolarAteCartao('Saúde'); }, { basta: true }),
+
+    // Investir
+    F('investir', INV, 'Abrir Investimentos', /\binvest\w*/, function () { telaDoApp('investimentos'); }, { longe: /\b(simul\w*|relatorio|alocac\w*|rentabilidade|noticias?|ativos)\b/ }),
+    F('investir-alocacao', INV, 'Ver a alocação', /\balocac\w*/, function () { telaDoApp('investimentos', function () { abaInvestimentos = 'alocacao'; }); }, { basta: true, verbos: [/./] }),
+    F('investir-ativos', INV, 'Ver os ativos', /\bativos\b/, function () { telaDoApp('investimentos', function () { abaInvestimentos = 'ativos'; }); }),
+    F('investir-rentabilidade', INV, 'Ver a rentabilidade', /\brentabilidade\b/,
+      function () { telaDoApp('investimentos', function () { abaInvestimentos = 'rentabilidade'; }); }, { basta: true }),
+    F('novo-ativo', INV, 'Cadastrar investimento (ativo)', /\b(ativo|investimento|aplicacao|acao|acoes|tesouro|cdb|lci|lca|fii|cripto|bitcoin)\b/,
+      function () { abrirFolhaAtivo(null); }, { verbos: CRIAR, longe: /\b(aport\w*|resgat\w*|oferta|valendo)\b|\bvalor (de hoje|atual)\b/ }),
+    F('editar-ativo', INV, 'Editar um ativo', /\b(ativo|investimento|aplicacao)\b/, function (e) { abrirFolhaAtivo(e.ativo.id); }, { verbos: EDITAR, pede: 'ativo' }),
+    F('excluir-ativo', INV, 'Excluir um ativo', /\b(ativo|investimento|aplicacao)\b/, function (e) { abrirFolhaAtivo(e.ativo.id); }, { verbos: APAGAR, pede: 'ativo' }),
+    F('aporte', INV, 'Aporte num ativo', /\baport\w*/, function (e) { abrirMovimentoDoAtivo(e.ativo.id, 'aporte'); }, { verbos: [/./], pede: 'ativo' }),
+    F('resgate', INV, 'Resgate de um ativo', /\bresgat\w*/, function (e) { abrirMovimentoDoAtivo(e.ativo.id, 'resgate'); }, { verbos: [/./], pede: 'ativo' }),
+    F('valor-do-ativo', INV, 'Anotar o valor de hoje de um ativo', /\bvalor (de hoje|atual)\b|\b(ta|esta) valendo\b/,
+      function (e) { abrirFolhaAtivo(e.ativo.id); }, { verbos: [/./], pede: 'ativo' }),
+    F('oferta-rf', INV, 'Anotar uma oferta de renda fixa', /\boferta\b/, function () { abrirFolhaOfertaRf(null); }, { verbos: [/./] }),
+    F('simulador-juros', INV, 'Simulador de juros compostos', /\bsimul\w*\b.*\b(juros|rend\w*|investiment\w*|dinheiro)\b|\bjuros compostos\b|\bsimulador\b/,
+      function () { abrirSimuladorJuros(); }, { basta: true, verbos: [PEDE_ABRIR, /\bsimul\w*/], longe: /\b(servico|orcamento|cliente)\b/ }),
+    F('noticias', INV, 'Notícias de investimento', /\bnoticias?\b/, function () { telaDoApp('investimentos'); rolarAteCartao('Notícias'); }, { basta: true }),
+
+    // Empreendedor
+    F('empreendedor', 'Início › Empreendedor', 'Abrir o Empreendedor', /\bempreendedor\b/,
+      function () { if (telaAtiva !== 'inicio') irPara('inicio'); abaInicio = 'empreendedor'; moduloEmp = ''; window.scrollTo(0, 0); desenharInicio(); },
+      { basta: true, longe: /\b(resumo|painel)\b/ }),
+    F('painel-empreendedor', 'Início › Empreendedor', 'Resumo do Empreendedor (painel)', /\b(resumo|painel) (do|geral do) empreendedor\b|\bpainel geral\b/,
+      function () { irParaModulo('painel'); }, { basta: true, verbos: [/./] }),
+    F('lucro-empresa', 'Início › Empreendedor', 'Lucro da empresa', /\blucro da (minha )?empresa\b/, function () { abrirLucroDaEmpresa(); }, { basta: true }),
+
+    // Serviços e Vendas
+    F('servicos', SERV, 'Abrir Serviços e Vendas', /\bservicos( e vendas)?\b|\bvendas\b/, function () { irParaModulo('servicos', 'resumo'); }),
+    F('registrar-servico', SERV, 'Registrar serviço ou venda', /\b(servico|venda|trabalho)\b|\bvendi (para|pra|pro) /,
+      function (e) { if (e.cliente) abrirFolhaServico(e.cliente.id, null); else registrarServicoOuVenda(); },
+      { verbos: [PEDE_CRIAR, /\b(fiz|vendi)\b/], opcional: 'cliente', longe: /\b(simul\w*|orcamento|proposta|tipos?|membro|soci[oa]s?|doces?|registros|vendas)\b/ }),
+    F('clientes', SERV, 'Ver os clientes', /\bclientes\b/, function () { irParaModulo('servicos', 'clientes'); },
+      { longe: /\b(atrasad\w*|em atraso|recados?|relatorio|quitad\w*|em aberto|devendo|devem|hoje|em dia|filtr\w*|orden\w*)\b/ }),
+    F('clientes-atrasados', SERV, 'Ver os clientes atrasados', /\bclientes? (atrasad\w*|em atraso)\b|\batrasados\b/,
+      function () { filtroClientes = Object.assign({}, FILTRO_CLIENTES_PADRAO, { situacao: 'atrasado' }); irParaModulo('servicos', 'clientes'); }),
+    F('filtrar-clientes', SERV, 'Filtrar os clientes', /\b(filtr|orden)\w*\b.*\bclientes?\b|\bfiltro (de|dos) clientes\b/,
+      function () { irParaModulo('servicos', 'clientes'); setTimeout(abrirFiltroClientes, 300); }, { verbos: [/./] }),
+    F('registros-negocio', SERV, 'Ver os registros (serviços e vendas)', /\bregistros\b/, function () { irParaModulo('servicos', 'registros'); },
+      { longe: /\buber\b/ }),
+    F('novo-cliente', SERV, 'Cadastrar cliente', /\bclientes?\b/, function () { abrirFolhaCliente(null); },
+      { verbos: CRIAR, conversa: cadastrarClientePelaConversa, longe: /\b(pagamento|servico|venda|orcamento|proposta|parcela|relatorio|link|pdf|tipos?)\b/ }),
+    // A ficha é o que sobra: frase do cliente que fala de outra coisa dele
+    // (atraso, link, PDF, WhatsApp, rota, parcela…) vai para a função dela.
+    F('ficha-cliente', SERV, 'Abrir a ficha de um cliente', /\b(ficha|cliente|cadastro)\b/, function (e) { abrirFichaCliente(e.cliente.id); },
+      { pede: 'cliente', nomeBasta: true,
+        longe: /\b(atras\w*|link|pdf|whats\w*|zap|rota|mapa|caminho|parcelas?|orcamentos?|propostas?|recados?|pagamento|cobr\w*|lembr\w*|juros|multa|adi(a|ar|e|ou)|adiamento|prazo|calote|perdid\w*|telefone|endereco|dados|item|ferramenta|material|furadeira|cimento|vendedor\w*|relatorio)\b/ }),
+    F('editar-cliente', SERV, 'Editar um cliente', /\bclientes?\b|\b(cadastro|telefone|endereco|dados|nome)\b/, function (e) { abrirFolhaCliente(e.cliente.id); },
+      { verbos: EDITAR, pede: 'cliente', longe: /\bparcela/, so: function (t) { return /\bclientes?\b/.test(t) || clientesDaFrase(t).length > 0; } }),
+    F('excluir-cliente', SERV, 'Excluir um cliente', /\bclientes?\b|\bcadastro\b/, function (e) { abrirFolhaCliente(e.cliente.id); },
+      { verbos: APAGAR, pede: 'cliente', longe: /\bparcela/, so: function (t) { return /\bclientes?\b/.test(t) || clientesDaFrase(t).length > 0; } }),
+    F('registrar-pagamento', SERV, 'Registrar pagamento de um cliente', /\bpagamento\b|\bdar baixa\b|\bbaixa (na|em|de)\b/,
+      function (e) { abrirFolhaPagamento(e.cliente.id); }, { verbos: [/./], pede: 'cliente', longe: /\b(vendedor\w*|fatura|parcial|lembr\w*|lembrete|cobr\w*)\b/ }),
+    F('combinar-parcelas', SERV, 'Combinar as parcelas (parcelamento)', /\b(combin\w*|parcelament\w*)\b|\bdividir em parcelas\b|\bvai pagar em \d+\b/,
+      function (e) { abrirFolhaParcelamento(e.cliente.id); }, { verbos: [/./], pede: 'cliente' }),
+    F('orcamento-cliente', SERV, 'Fazer um orçamento (simular serviço)', /\b(proposta|orcamento|simul\w* (um |o )?servico)\b/,
+      function (e) { abrirFolhaProposta(e.cliente ? e.cliente.id : '', null); },
+      { verbos: [/./], opcional: 'cliente', so: function (t) { return /\b(proposta|simul\w* (um |o )?servico)\b/.test(t) || /\b(cliente|servico|obra|trabalho)\b/.test(t) || clientesDaFrase(t).length > 0; } }),
+    F('link-cliente', SERV, 'Link do cliente (os pagamentos dele)', /\blink\b/, function (e) { abrirLinkDoCliente(e.cliente.id); }, { verbos: [/./], pede: 'cliente' }),
+    F('pdf-cliente', SERV, 'PDF dos pagamentos de um cliente', /\b(pdf|relatorio) (d[oa]|para o|pro|pra) (cliente|\w+)\b|\bpdf\b/,
+      function (e) { abrirLinkDoCliente(e.cliente.id); }, { verbos: [/./], pede: 'cliente', so: function (t) { return clientesDaFrase(t).length > 0 || /\bcliente\b/.test(t); } }),
+    // "Lembra a Maria de pagar", "cobra o Fulano"; "eu não lembro" não é cobrança.
+    F('cobrar-whatsapp', SERV, 'Mandar a cobrança no WhatsApp', /\b(cobr(a|ar|e|anca)|lembr(a|ar|e|ete))\b/,
+      function (e) { abrirWhatsapp(e.cliente, mensagemDeCobranca(e.cliente)); },
+      { verbos: [/./], pede: 'cliente', gesto: true, longe: /\b(juros|multa|vendedor)\b/ }),
+    F('whatsapp-cliente', SERV, 'Abrir o WhatsApp de um cliente', /\b(whats\w*|zap|zapzap)\b/, function (e) { abrirWhatsapp(e.cliente, ''); },
+      { verbos: [/./], pede: 'cliente', gesto: true, longe: /\b(cobr\w*|lembr\w*)\b/ }),
+    F('rota-cliente', SERV, 'Traçar a rota até o cliente', /\b(rota|mapa|como chego|como chegar|caminho)\b/, function (e) { abrirRota(e.cliente); },
+      { verbos: [/./], pede: 'cliente', gesto: true, so: function (t) { return /\b(clientes?|casa d[oa])\b/.test(t) || clientesDaFrase(t).length > 0; } }),
+    F('adiar-parcela', SERV, 'Adiar uma parcela', /\badi(a|ar|e|ou)\b|\bmais prazo\b/, function (e) { adiarParcela(e.cliente.id, e.parcela.id); },
+      { verbos: [/./], pede: 'parcela' }),
+    F('cobrar-juros', SERV, 'Cobrar juros ou multa', /\b(juros|multa)\b/, function (e) { abrirCobrarJuros(e.cliente.id, e.parcela.id); },
+      { verbos: [/\b(cobr\w*|coloc\w*|bot\w*|aplic\w*|por|poe|lanc\w*)\b/], pede: 'parcela' }),
+    F('nao-vai-pagar', SERV, 'Dar a parcela como perdida (não vai pagar)', /\bnao vai (mais )?pagar\b|\bperdid\w*|\bcalote\b/,
+      function (e) { darParcelaComoPerdida(e.cliente.id, e.parcela.id); }, { verbos: [/./], pede: 'parcela' }),
+    F('editar-parcela', SERV, 'Editar uma parcela', /\bparcela\b/, function (e) { abrirFolhaParcela(e.cliente.id, e.parcela.id); },
+      { verbos: EDITAR, pede: 'parcela' }),
+    F('resumo-atraso', SERV, 'Ver o atraso de um cliente', /\b(resumo do )?atras\w*/, function (e) { abrirResumoAtraso(e.cliente.id); },
+      { pede: 'cliente', so: function (t) { return clientesDaFrase(t).length > 0; } }),
+    F('recados-clientes', SERV, 'Recados dos clientes', /\brecados?\b/, function () { abrirRecadosDosClientes(); }, { basta: true }),
+    F('mais-vendidos', SERV, 'Os mais vendidos', /\bmais vend(id\w*|eu|e|em|eram)\b/, function () { abrirMaisVendidos(); }, { basta: true }),
+    F('tipos-registro', SERV, 'Tipos de serviço e venda', /\btipos? de (registro|servico|venda)s?\b/, function () { abrirGerenciarTipos(); },
+      { basta: true, verbos: [PEDE_ABRIR, PEDE_CRIAR, PEDE_EDITAR, /\bgerenci\w*/] }),
+    F('taxas-maquininha', SERV, 'Taxas da maquininha', /\b(taxas? da (maquininha|maquina de cartao)|maquininha|maquina de cartao|taxas?)\b/, function () { abrirFolhaTaxas(); },
+      { basta: true, verbos: [PEDE_ABRIR, /\b(configur\w*|acert(a|ar|e))\b/], longe: /\b(col\w* (ai |logo |pra mim )?(a )?tabela|selic|cdi|juros)\b/ }),
+    F('colar-taxas', SERV, 'Colar a tabela da maquininha', /\bcol\w* (ai |logo |pra mim )?(a )?tabela\b/, function () { abrirColarTaxas(); }, { verbos: [/./] }),
+
+    F('clientes-em-aberto', SERV, 'Ver os clientes em aberto', /\bclientes? (em aberto|com (parcela|conta)s? (em )?aberto|que (ainda )?(me )?devem|devendo)\b|\bem aberto\b/,
+      function () { filtroClientes = Object.assign({}, FILTRO_CLIENTES_PADRAO, { situacao: 'aberto' }); irParaModulo('servicos', 'clientes'); }),
+    F('clientes-cai-hoje', SERV, 'Ver quem paga hoje', /\b(cai|caem|vence|vencem|paga|pagam) hoje\b|\bclientes? (de|que pagam) hoje\b|\bparcelas? de hoje\b/,
+      function () { filtroClientes = Object.assign({}, FILTRO_CLIENTES_PADRAO, { situacao: 'hoje' }); irParaModulo('servicos', 'clientes'); }),
+    F('clientes-quitados', SERV, 'Ver os clientes quitados', /\bclientes quitados\b|\bquitad\w*|\bclientes? (que )?(ja )?(pagaram tudo|em dia)\b/,
+      function () { filtroClientes = Object.assign({}, FILTRO_CLIENTES_PADRAO, { situacao: 'quitado' }); irParaModulo('servicos', 'clientes'); }),
+    F('registros-vendas', SERV, 'Ver só as vendas', /\bso (as )?vendas\b|\bregistros de vendas?\b|\bvendas (registradas|que (eu )?fiz|nos registros)\b|\bminhas vendas\b|\blista de vendas\b/,
+      function () { filtroRegistros = 'Venda'; irParaModulo('servicos', 'registros'); }, { verbos: [PEDE_ABRIR, PEDE_FILTRAR] }),
+    F('registros-servicos', SERV, 'Ver só os serviços', /\bso (os )?servicos\b|\bregistros de servicos?\b|\bservicos (registrados|que (eu )?fiz|nos registros)\b|\bmeus servicos\b|\blista de servicos\b/,
+      function () { filtroRegistros = 'servico'; irParaModulo('servicos', 'registros'); }, { verbos: [PEDE_ABRIR, PEDE_FILTRAR] }),
+    F('recebidos-periodo', SERV, 'Ver o que os clientes pagaram (recebidos)', /\b(pagamentos )?recebidos\b|\bo que (eu )?recebi\b|\brecebimentos dos clientes\b/,
+      function (e, t) {
+        var p = periodoDaFrase(t);
+        var f = p || faixaDoMes(mesAtivo.ano, mesAtivo.mes);
+        abrirRecebidosDoPeriodo(f.de, f.ate, 'Recebidos ' + (p ? (p.mes != null ? 'em ' : '') + p.rotulo : 'em ' + MESES[mesAtivo.mes]));
+      }, { basta: true }),
+    F('ver-orcamento', SERV, 'Abrir um orçamento já feito', /\b(orcamentos?|propostas?)\b/,
+      function (e) { abrirFolhaPropostaPronta(e.proposta.id); },
+      { pede: 'proposta', so: function () { return (estado.propostas || []).length > 0; },
+        longe: /\b(nov[oa]|faz\w*|faco|cri\w*|simul\w*|mont\w*|ger\w*|mes|teto|gastos?|limite)\b/ }),
+    F('desfazer-adiamento', SERV, 'Desfazer o adiamento de uma parcela', /\b(desfaz\w*|cancel\w*|volt\w*|tir\w*|remov\w*)\b.*\badia(mento|da|do|das|dos)\b|\b(des)?adiamento\b/,
+      function (e) { desfazerAdiamento(e.cliente.id, e.parcela.id); }, { verbos: [/./], pede: 'parcelaAdiada' }),
+
+    // Uber e Corridas
+    F('uber', UBER, 'Abrir o Uber e Corridas', /\b(uber|99|corridas)\b/, function () { irParaModulo('uber', 'resumo'); },
+      { longe: /\b(manutenc\w*|gastos|registros|historico)\b/ }),
+    F('uber-manutencao', UBER, 'Manutenção do carro', /\bmanutenc\w*/, function () { irParaModulo('uber', 'manutencao'); },
+      { basta: true, longe: /\b(ferramenta|item|estoque)\b/ }),
+    F('uber-gastos', UBER, 'Gastos do carro', /\bgastos (do|com o) (carro|uber)\b/, function () { irParaModulo('uber', 'gastos'); }),
+    F('uber-registro-dia', UBER, 'Novo registro do dia (ganhos, viagens, km)', /\b(fech\w*|registr\w*) (o |do )?dia\b|\bnovo registro\b|\bganhos do dia\b/,
+      function () { irParaModulo('uber', 'resumo'); abrirFechamentoDoDia(hojeTexto()); }, { verbos: [/./] }),
+    F('uber-corrida', UBER, 'Corrida avulsa (particular ou paga depois)', /\bcorrida\b/, function () { irParaModulo('uber', 'resumo'); abrirFolhaCorrida(null); },
+      { verbos: CRIAR }),
+    F('uber-abastecimento', UBER, 'Abastecimento do carro', /\babastec\w*/, function () { irParaModulo('uber', 'resumo'); abrirFolhaAbastecimento(null); },
+      { verbos: CRIAR, semValor: true }),
+    F('uber-despesa', UBER, 'Outras despesas do carro', /\b(lavagem|pedagio|aluguel do carro|despesa do (carro|uber))\b/,
+      function () { irParaModulo('uber', 'gastos'); abrirFolhaGastoUber(null); }, { verbos: CRIAR, semValor: true }),
+    F('jornada-iniciar', UBER, 'Começar a jornada (cronômetro)', /\b(comec\w*|inici\w*|abr\w*|lig\w*|bat\w*)\b.*\b(jornada|cronometro|turno|expediente|ponto)\b/,
+      function () { irParaModulo('uber', 'resumo'); },
+      { verbos: [/./], conversa: function () {
+        if (jornadaAberta()) return { texto: 'A jornada já está aberta. Para fechar, escreva "encerrar a jornada".', opcoes: [] };
+        iniciarJornada();
+        return { texto: 'Jornada iniciada ⏱️ Bom trabalho! Para fechar, escreva "encerrar a jornada".', opcoes: [] };
+      } }),
+    F('jornada-pausar', UBER, 'Pausar ou retomar a jornada', /\b(paus\w*|retom\w*|continu\w*)\b.*\b(jornada|cronometro|turno)\b/,
+      function () { irParaModulo('uber', 'resumo'); },
+      { verbos: [/./], conversa: function () {
+        var j = jornadaAberta();
+        if (!j) return { texto: 'Não tem jornada aberta agora. Para começar, escreva "começar a jornada".', opcoes: [] };
+        var pausava = !!j.pausaDesde;
+        pausarJornada(j);
+        return { texto: pausava ? 'Jornada retomada ▶️' : 'Jornada pausada ⏸️ Para voltar, escreva "retomar a jornada".', opcoes: [] };
+      } }),
+    F('jornada-encerrar', UBER, 'Encerrar a jornada', /\b(encerr\w*|termin\w*|fech\w*|finaliz\w*|deslig\w*|parar|pare)\b.*\b(jornada|cronometro|turno|expediente)\b|\bpara (a|o) (jornada|cronometro|turno|expediente)\b|\bfim do expediente\b/,
+      function () { irParaModulo('uber', 'resumo'); setTimeout(function () { var j = jornadaAberta(); if (j) encerrarJornada(j); }, 300); },
+      { verbos: [/./], conversa: function () {
+        if (!jornadaAberta()) return { texto: 'Não tem jornada aberta agora. Para começar, escreva "começar a jornada".', opcoes: [] };
+        return null;
+      } }),
+    F('uber-tempo-dia', UBER, 'Tempo trabalhado do dia', /\btempo (trabalhado|de hoje|do dia)\b|\bhoras trabalhadas\b/,
+      function () { abrirTempoDoDia(hojeTexto()); }, { basta: true }),
+    F('uber-proximas-trocas', UBER, 'Próximas trocas do carro', /\bproximas trocas\b|\bproxima troca\b|\bquando (e|eh|vai ser) a (proxima )?troca\b/,
+      function () { irParaModulo('uber', 'manutencao'); abrirProximasTrocas(); }, { basta: true }),
+    F('uber-item-manutencao', UBER, 'Novo item de manutenção', /\bitem de manutenc\w*\b/, function () { irParaModulo('uber', 'manutencao'); abrirItemManutencao(null); },
+      { verbos: CRIAR }),
+    F('uber-anotar-carro', UBER, 'Anotar algo no carro', /\b(algo|nota|observac\w*|problema|barulho)\b (n[oa]|d[oa]) carro\b/, function () { irParaModulo('uber', 'manutencao'); abrirNotaCarro(null); },
+      { verbos: [/./] }),
+
+    F('registrar-troca', UBER, 'Registrar uma troca no carro (óleo, filtros)', /\b(troquei|troque[i]?|trocar|troca|registr\w* (a )?troca)\b.*\b(oleo|filtros?|filtro de \w+)\b/,
+      function (e) { irParaModulo('uber', 'manutencao'); abrirTrocaManutencao(e.itemCarro.id, null); },
+      { verbos: [/./], pede: 'itemCarro', longe: /\b(proxim\w*|quando)\b/ }),
+    F('uber-historico', UBER, 'Ver os registros do Uber (histórico)', /\b(historico|registros|resultados?)\b.*\b(uber|99|corridas|carro)\b|\b(uber|corridas)\b.*\b(historico|registros)\b/,
+      function (e, t) {
+        var p = periodoDaFrase(t);
+        var f = p || faixaDoMes(mesAtivo.ano, mesAtivo.mes);
+        irParaModulo('uber', 'resumo');
+        abrirRegistrosUber({ titulo: 'Uber · ' + (p ? p.rotulo : MESES[mesAtivo.mes]), de: f.de, ate: f.ate });
+      }),
+
+    // Venda de Doces
+    F('doces', DOCES, 'Abrir a Venda de Doces', /\bdoces?\b/, function () { irParaModulo('doces', 'vendedores'); },
+      { longe: /\b(entregas?|prestac\w*|produtos?|fornecedor|custo|membro|soci[oa]s?|vendedor\w*|convid\w*|convite|lucro|minha parte|doce)\b/ }),
+    F('doces-entregas', DOCES, 'Ver as entregas', /\bentregas\b/, function () { irParaModulo('doces', 'entregas'); }),
+    F('doces-prestacao', DOCES, 'Ver as prestações de contas', /\bprestac(ao|oes) de contas\b|\bprestacoes\b/, function () { irParaModulo('doces', 'prestacao'); },
+      { longe: /\b(faz\w*|registr\w*|nova)\b/ }),
+    F('doces-produtos', DOCES, 'Ver os produtos', /\bprodutos\b/, function () { abaProdutosDoces = 'produtos'; irParaModulo('doces', 'produtos'); }),
+    F('doces-fornecedor', DOCES, 'Fornecedor (compras de doces)', /\bfornecedor\w*/, function () { abaProdutosDoces = 'fornecedor'; irParaModulo('doces', 'produtos'); },
+      { basta: true, longe: /\bcompra\b/ }),
+    F('novo-vendedor', DOCES, 'Cadastrar vendedor', /\b(re)?vendedor(a|es|as)?\b/, function () { abrirFolhaVendedor(null); }, { verbos: CRIAR,
+      longe: /\b(pagamento|entrega|prestac\w*|acerto)\b/ }),
+    F('ficha-vendedor', DOCES, 'Abrir um vendedor', /\b(re)?vendedor(a)?\b/, function (e) { abrirVendedorDoce(e.vendedor.id); }, { pede: 'vendedor' }),
+    F('editar-vendedor', DOCES, 'Editar um vendedor', /\b(re)?vendedor(a)?\b/, function (e) { abrirFolhaVendedor(e.vendedor.id); }, { verbos: EDITAR, pede: 'vendedor' }),
+    F('excluir-vendedor', DOCES, 'Excluir um vendedor', /\b(re)?vendedor(a)?\b/, function (e) { abrirFolhaVendedor(e.vendedor.id); }, { verbos: APAGAR, pede: 'vendedor' }),
+    F('nova-entrega', DOCES, 'Registrar entrega de doces', /\bentreg(a|uei)\b/, function (e) { abrirFolhaEntrega(null, e.vendedor ? e.vendedor.id : ''); },
+      { verbos: [PEDE_CRIAR, /\bentreguei\b/], opcional: 'vendedor' }),
+    F('fazer-prestacao', DOCES, 'Fazer a prestação de contas', /\b(prestac\w*|acerto)\b|\bacert(a|ar|e) (as )?contas\b/, function (e) { abrirPrestacaoDeContas(e.vendedor.id); },
+      { verbos: [PEDE_CRIAR, /\bacert(a|ar|e)\b/], pede: 'vendedor' }),
+    F('pagamento-vendedor', DOCES, 'Registrar pagamento de um vendedor', /\b(pag(a|ar|ou|uei|amento|aram)|me pagou)\b.*\b(re)?vendedor|\b(re)?vendedor\w*\b.*\b(pag(a|ar|ou|uei|amento|aram)|me pagou)\b/,
+      function (e) { abrirFolhaPagamentoDoce(null, e.vendedor.id); }, { verbos: [/./], pede: 'vendedor' }),
+    F('lembrar-vendedor', DOCES, 'Lembrar um vendedor pelo WhatsApp', /\b(lembr\w*|cobr\w*)\b.*\b(re)?vendedor|\b(re)?vendedor\w*\b.*\b(lembr\w*|cobr\w*)/,
+      function (e) { abrirVendedorDoce(e.vendedor.id); }, { verbos: [/./], pede: 'vendedor' }),
+    F('novo-produto', DOCES, 'Cadastrar produto', /\b(produto|doce)\b/, function () { abrirFolhaProduto(null); }, { verbos: CRIAR }),
+    F('ajustar-estoque-doce', DOCES, 'Ajustar o estoque de um produto', /\bajust\w*\b.*\bestoque\b|\bestoque d[oa] (produto|doce|\w+)\b/,
+      function (e) { abrirAjusteDeEstoque(e.produto.id); }, { verbos: [/./], pede: 'produto' }),
+    F('compra-fornecedor', DOCES, 'Registrar compra do fornecedor', /\bcompra\b.*\bfornecedor\b|\bfornecedor\b.*\bcompra\b/, function () { abrirFolhaCompraDoce(null); },
+      { verbos: [/./] }),
+    F('custo-operacional', DOCES, 'Lançar custo operacional', /\bcustos? operaciona\w*/, function () { abrirCustoOperacional(null); }, { verbos: ABRIR_CRIAR, basta: true }),
+    F('custo-total-doces', DOCES, 'Custo total dos doces', /\bcusto total\b/, function () { abrirCustoTotalDoces(); }, { basta: true }),
+    F('membro-doces', DOCES, 'Adicionar membro (sócio)', /\b(membro|soci[oa]s?)\b/, function () { abrirMembroDoces(null); },
+      { verbos: [PEDE_ABRIR, PEDE_CRIAR, /\b(poe|ponha|por) (um|uma)\b/] }),
+    F('divisao-lucro', DOCES, 'Você nos doces (sua parte do lucro)', /\bdivisao do lucro\b|\bminha parte( do lucro)?\b|\bvoce nos doces\b/, function () { abrirVoceNosDoces(); },
+      { basta: true, verbos: [/./], longe: /\b(casa|conta de luz|conta de agua|aluguel)\b/ }),
+
+    F('convidar-doces', DOCES, 'Convidar alguém para a Venda de Doces', /\bconvid\w*|\bconvite\b/, function () { irParaModulo('doces', 'vendedores'); abrirMembroDoces(null); },
+      { verbos: [/./] }),
+
+    // Estoque e Ferramentas
+    F('estoque', ESTQ, 'Abrir o Estoque e Ferramentas', /\bestoque( e ferramentas)?\b/, function () { irParaModulo('estoque', 'resumo'); },
+      { longe: /\b(ajust\w*|entrada|produto|doce)\b/ }),
+    F('estoque-ferramentas', ESTQ, 'Ver as ferramentas', /\bferramentas\b/, function () { irParaModulo('estoque', 'ferramentas'); }),
+    F('estoque-consumiveis', ESTQ, 'Ver os consumíveis (materiais)', /\b(consumiveis|materiais)\b/, function () { irParaModulo('estoque', 'consumiveis'); }),
+    F('estoque-obras', ESTQ, 'Ver as obras', /\bobras\b/, function () { irParaModulo('estoque', 'obras'); }),
+    F('novo-item-estoque', ESTQ, 'Cadastrar ferramenta ou material', /\b(ferramenta|material|consumivel)\b/,
+      function (e, t) { irParaModulo('estoque', /\bferramenta\b/.test(t) ? 'ferramentas' : 'consumiveis'); abrirFolhaItemEstoque(null, /\bferramenta\b/.test(t) ? 'ferramenta' : 'consumivel'); },
+      { verbos: CRIAR }),
+    F('registrar-uso', ESTQ, 'Registrar uso (usei hoje)', /\b((registr|anot)\w* (o )?uso|usei)\b|\b(o )?uso d[oa] (material|ferramenta|furadeira|cimento|\w+)\b/, function () { irParaModulo('estoque', 'resumo'); abrirRegistrarUso(); },
+      { verbos: [/./], semValor: true }),
+    F('entrada-estoque', ESTQ, 'Entrada no estoque (chegou mais)', /\bentrada\b.*\bestoque\b|\bestoque\b.*\bentrada\b/,
+      function (e) { abrirMovEstoque(e.item.id, 'entrada'); }, { verbos: [/./], pede: 'item' }),
+    F('ficha-item', ESTQ, 'Abrir um item do estoque', /\b(item|ferramenta|material|ficha)\b/, function (e) { abrirFichaEstoque(e.item.id); },
+      { pede: 'item', so: function (t) { return nomesNaFrase(t, 'item').length > 0; } }),
+    F('estimar-obra', ESTQ, 'Estimar uma obra', /\b(estim|calcul)\w*\b.*\bobra\b/, function () { irParaModulo('estoque', 'resumo'); abrirEstimarObra(); },
+      { verbos: [/./] }),
+    F('obra-de-hoje', ESTQ, 'Escolher a obra de hoje', /\bobra de hoje\b/, function () { irParaModulo('estoque', 'resumo'); abrirObraDeHoje(); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_EDITAR, /\b(escolh\w*|defin\w*)\b/] }),
+
+    // Contas de casa
+    F('contas-de-casa', CASA, 'Abrir as contas de casa', /\bcontas? (de|da) casa\b|\bdivis\w* (das )?contas\b/,
+      function () { abaCasa = 'contas'; abrirContasDeCasa(); }, { basta: true, longe: /\b(nova|cadastr\w*|adicion\w*)\b/ }),
+    F('nova-conta-casa', CASA, 'Nova conta de casa (luz, água, aluguel)', /\bconta (de|da) casa\b|\bconta d[ae] (luz|agua|gas|internet|aluguel) da casa\b/, function () { abaCasa = 'contas'; abrirContaDeCasa(null); },
+      { verbos: CRIAR }),
+    F('pessoa-da-casa', CASA, 'Pôr uma pessoa na divisão da casa', /\bpessoa\b.*\b(casa|divisao)\b/, function () { abaCasa = 'contas'; abrirPessoaDaCasa(null); },
+      { verbos: [/./] }),
+    F('mercado-casa', CASA, 'Compras de mercado da casa', /\bmercado da casa\b|\bcompras? (de|do) mercado\b/,
+      function () { abaCasa = 'mercado'; abrirContasDeCasa(); }, { longe: /\bsem foto\b/ }),
+    F('nota-mercado', CASA, 'Ler a nota do mercado (foto)', /\b(nota|cupom|foto)\b.*\bmercado\b|\bmercado\b.*\b(nota|cupom|foto)\b/, function () { abaCasa = 'mercado'; abrirContasDeCasa(); },
+      { verbos: [/./], longe: /\bsem foto\b/ }),
+    F('mercado-sem-foto', CASA, 'Compra de mercado sem foto', /\bmercado\b.*\bsem foto\b|\bsem foto\b.*\bmercado\b/, function () { abaCasa = 'mercado'; abrirCompraDeMercado(null); },
+      { verbos: [/./] }),
+
+    // Relatórios
+    F('rel-resumo', REL, 'Relatório: Resumo executivo', /\bresumo executivo\b/, function () { abrirRelatorio('resumo'); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_GERAR] }),
+    F('rel-fluxo', REL, 'Relatório: Fluxo de caixa', /\bfluxo de caixa\b/, function () { abrirRelatorio('fluxo'); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_GERAR] }),
+    F('rel-investimentos', REL, 'Relatório: Investimentos', /\brelatorio (de |dos )?investimentos\b|\b(pdf|relatorio) (da|de) carteira\b/,
+      function () { abrirRelatorio('investimentos'); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_GERAR] }),
+    F('rel-clientes', REL, 'Relatório: Clientes e cobranças', /\brelatorio (de |dos )?clientes\b|\bclientes e cobrancas\b/,
+      function () { abrirRelatorio('clientes'); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_GERAR] }),
+    F('rel-ir', REL, 'Relatório: Apoio ao imposto de renda', /\bimposto de renda\b|\birpf\b|\bdeclarac\w*/, function () { abrirRelatorio('ir'); }, { basta: true, verbos: [PEDE_ABRIR, PEDE_GERAR] }),
+    F('relatorios', REL, 'Relatórios em PDF', /\b(relatorios?|pdf)\b/, function () { telaDoApp('mais'); rolarAteCartao('Relatórios'); },
+      { longe: /\b(cliente|fluxo|resumo executivo|investimentos|imposto|irpf)\b/ }),
+
+    // Seus dados e conta
+    F('proteja-dados', DADOS, 'Proteja seus dados', /\bprote(j|g|c)\w* (d?[oa]s )?(seus |meus |os )?dados\b|\bseguranca( d[oa]s (meus )?dados)?\b/, function () { abrirProtejaSeusDados(); },
+      { basta: true, verbos: [PEDE_ABRIR, /\bproteg\w*/] }),
+    F('senha-dos-dados', DADOS, 'Senha dos dados (criptografia)', /\bsenha (dos|nos|para os|pros|dos meus) dados\b|\bcriptograf\w*|\bcifr\w*/,
+      function () { abrirFolhaCofre(); }, { basta: true, verbos: [PEDE_ABRIR, /\b(lig(a|ar|ue)|ativ(a|ar|e)|coloc\w*|criptograf\w*|cifr\w*)\b/] }),
+    F('backup', DADOS, 'Backup no celular', /\bbackup\b|\bcopia de seguranca\b/, function () { abrirBackupNoCelular(); },
+      { basta: true, longe: /\b(nuvem|restaur\w*|volt\w*)\b/ }),
+    F('restaurar-backup', DADOS, 'Restaurar um backup', /\brestaur(a|ar|e|o|ei)\b/, function () { abrirBackupNoCelular(); }, { verbos: [/./] }),
+    F('backup-nuvem', DADOS, 'Backup na nuvem', /\bbackup (na|da) nuvem\b/, function () { ligarBackupNaNuvem(); },
+      { basta: true, verbos: [PEDE_ABRIR, /\b(lig(a|ar|ue)|ativ(a|ar|e))\b/] }),
+    F('fazer-backup-agora', DADOS, 'Fazer o backup agora (arquivo com senha)', /\bbackup com senha\b|\b(faz\w*|faco|ger\w*|cri\w*|salv\w*|tir\w*)\b.*\bbackup\b/,
+      function () { fazerBackup(); }, { verbos: [/./], longe: /\b(nuvem|restaur\w*)\b/ }),
+    F('trocar-senha-dados', DADOS, 'Trocar a senha dos dados', /\b(troc\w*|mud\w*|alter\w*|nova)\b.*\bsenha\b/,
+      function () { if (cofreLigado()) trocarSenhaDoCofre(); else abrirFolhaCofre(); }, { verbos: [/./], longe: /\b(conta|login|email|entrar|cartao)\b/ }),
+    F('volta-no-tempo', DADOS, 'Volta no tempo (uma cópia por dia)', /\bvolta no tempo\b|\bvolt\w* (os |meus )?dados\b|\bvolt\w* (os dados )?(para|pra|a) (uma )?(copia|data|dia)\b|\bcopias por dia\b|\binstantane\w*/,
+      function () { abrirFolhaInstantaneos(); }, { basta: true }),
+    F('exportar-csv', DADOS, 'Exportar CSV (planilha)', /\bcsv\b|\bexport\w*|\bplanilha\b/, function () { exportarCsv(); },
+      { basta: true, verbos: [PEDE_GERAR], gesto: true, longe: /\bimport\w*|\bextrato\b/, diz: 'Exportando' }),
+    F('historico-saldo', DADOS, 'Histórico do saldo', /\bhistorico (do|de|dos) (saldo|meus numeros)\b|\bde onde veio (cada |essa )?mudanca\b|\bsaldo mudou\b|\bmudou (o |meu )?saldo\b/,
+      function () { abrirFolhaHistorico(); }, { basta: true, verbos: [/./] }),
+    F('trazer-outra-conta', DADOS, 'Trazer dados de outra conta', /\btraz\w* (os )?dados\b|\bdados (de|da) (minha )?outra conta\b/, function () { abrirTrazerDeOutraConta(); },
+      { basta: true, verbos: [PEDE_ABRIR, /\b(traz\w*|trazer|pux(a|ar|e)|pass(a|ar|e))\b/] }),
+    F('preferencias', DADOS, 'Preferências (seu nome, reserva, uso)', /\bpreferencias\b|\bconfigurac\w*|\bmeu nome\b/, function () { abrirFolhaPreferencias(); },
+      { basta: true }),
+    F('sincronizar', MAIS, 'Sincronizar agora', /\bsincroniz\w*/, function () { if (NUVEM.ligada) sincronizarAgora(); else ligarSincronia(); },
+      { basta: true, conversa: function () {
+        if (!NUVEM.ligada) return null;
+        sincronizarAgora();
+        return { texto: 'Sincronizando ☁️ Enviando e trazendo os seus dados do servidor.', opcoes: [] };
+      } }),
+    F('esconder-valores', MAIS, 'Esconder os valores da tela', /\b(escond\w*|ocult\w*|tap\w*) (os |meus |o |meu )?(valores|saldos?|numeros)\b|\b(lig(a|ar|ue) |ativ(a|ar|e) )?(o )?modo (privado|discreto)\b/,
+      function () { ligarPrivacidade(true); }, { verbos: [/./], longe: /\bdeslig\w*|\bdesativ\w*/, conversa: function () { ligarPrivacidade(true); return { texto: 'Valores escondidos 🙈 Para ver de novo, escreva "mostrar os valores".', opcoes: [] }; } }),
+    F('mostrar-valores', MAIS, 'Mostrar os valores da tela', /\b(mostr\w*|exib\w*|revel\w*|desescond\w*) (de novo |novamente )?(os |meus )?(valores|saldos|numeros)\b|\b(deslig|desativ)\w* (o )?modo (privado|discreto)\b/,
+      function () { ligarPrivacidade(false); }, { verbos: [/./],
+        conversa: function () { if (!privado) return { texto: 'Os valores já estão à mostra. 👀', opcoes: [] }; ligarPrivacidade(false); return { texto: 'Valores à mostra de novo 👀', opcoes: [] }; } }),
+    F('novidades', MAIS, 'Novidades da versão', /\bnovidades\b|\bo que mudou\b|\bultima atualizac\w*|\bo que (tem|ha) de novo\b/, function () { abrirNovidades(); }, { basta: true, verbos: [/./] }),
+    F('pro', MAIS, 'Finanz PRO', /\bfinanz pro\b|\bpremium\b|\bplano pro\b|(^|\s)(o|do|no|ao|pro|para o|pra o|assinar o|assina o|conhecer o) pro\b|^pro$/, function () { abrirPro(); }, { basta: true }),
+    F('baixar-apk', MAIS, 'Baixar o app para Android', /\bapk\b|\bandroid\b|\b(baix|instal)\w* (o )?(app|aplicativo)\b/, function () { abrirBaixarApk(); },
+      { basta: true, verbos: [PEDE_ABRIR, /\b(baix|instal)\w*/] }),
+    F('guia', MAIS, 'Como o Finanz funciona (guia)', /\bguia\b|\btutorial\b|\bcomo o finanz funciona\b/, function () { abrirGuia(); }, { basta: true }),
+    F('termos', MAIS, 'Termos de uso', /\btermos( de uso)?\b/, function () { abrirTexto('termos'); }, { basta: true }),
+    F('privacidade', MAIS, 'Política de privacidade', /\bprivacidade\b/, function () { abrirTexto('privacidade'); }, { basta: true }),
+    F('criar-categoria', 'Ao lançar › Categoria', 'Criar categoria', /\bcategoria\b/, function () { abrirNovoLancamento('saida'); },
+      { verbos: CRIAR, conversa: criarCategoriaPelaConversa }),
+    F('renomear-categoria', 'Ao lançar › Categoria', 'Renomear uma categoria', /\bcategoria\b/,
+      function (e) { renomearCategoria(e.categoria.tipo, e.categoria.nome, function () { desenhar(); }); },
+      { verbos: [/\b(renome\w*|(mud|troc|alter)\w* (ai |logo |pra mim )?o nome)\b/], pede: 'categoria' }),
+    F('excluir-categoria', 'Ao lançar › Categoria', 'Excluir uma categoria', /\bcategoria\b/,
+      function (e) { excluirCategoria(e.categoria.tipo, e.categoria.nome, function () { desenhar(); }); }, { verbos: APAGAR, pede: 'categoria' }),
+    F('inicio', 'Início', 'Ir para o Início', /\b(inicio|tela inicial|pagina inicial|home|visao geral)\b/, function () { irParaInicioGeral(); }, { basta: true }),
+    F('mais', MAIS, 'Abrir o Mais', /\b(menu|aba|tela) (do )?mais\b/, function () { telaDoApp('mais'); }, { basta: true }),
+    F('sair-da-conta', MAIS, 'Sair da conta', /\bsai(r)? da (minha )?conta\b|\bdeslog\w*|\blogout\b|\bsai(r)? do app\b|\bdesconect\w* (a )?(minha )?conta\b/, function () { perguntarSairDaConta(); },
+      { basta: true, verbos: [/./] }),
+    F('apagar-tudo', MAIS, 'Apagar tudo', /\b(apag\w*|zer\w*|limp\w*) (tudo|todos os (meus )?dados|o app)( do app)?\b/, function () { apagarTudo(); },
+      { basta: true, verbos: [PEDE_ABRIR, PEDE_APAGAR, /\bzer(a|ar|e)\b/], longe: /\b(conta|cartao|gastos do|conversa|chat|mensagens)\b/ }),
+
+    // A própria conversa (o menu ⚙ e o ✦ do chat)
+    F('minimizar-chat', CONVERSA, 'Minimizar o chat (fica o ícone no canto)', /\bminimiz\w*|\b(diminu\w*|recolh\w*|escond\w*|guard\w*)\b.*\b(chat|conversa)\b/,
+      function () { try { localStorage.setItem(CHAVE_BOLHA, '1'); } catch (x) { /* segue */ } fecharFolha(); setTimeout(atualizarBolha, 400); },
+      { verbos: [/./], noChat: true, soApp: true, diz: 'Minimizando' }),
+    F('sair-do-chat', CONVERSA, 'Fechar o chat', /\b(fech\w*|sai\w*|encerr\w*|termin\w*)\b.*\b(chat|conversa)\b|\bsair do chat\b/,
+      function () { try { localStorage.removeItem(CHAVE_BOLHA); localStorage.removeItem(CHAVE_RESPOSTA_NOVA); } catch (x) { /* segue */ } fecharFolha(); setTimeout(atualizarBolha, 400); },
+      { verbos: [/./], noChat: true, soApp: true, diz: 'Fechando', longe: /\bapag\w*|\blimp\w*/ }),
+    F('apagar-conversa', CONVERSA, 'Apagar a conversa', /\b(apag\w*|limp\w*|zer\w*|exclu\w*|delet\w*)\b.*\b(conversa|chat|mensagens)\b/,
+      function () {}, { verbos: [/./], soApp: true, conversa: function (c) {
+        c.pendente = { acao: 'funcao', id: 'apagar-conversa', etapa: 'fnconfirmar' };
+        return { texto: 'Apagar a conversa inteira? As mensagens somem deste aparelho; o que já foi lançado continua nas Transações.', opcoes: ['Sim', 'Não'], etapa: 'fnconfirmar' };
+      } }),
+    F('foto-da-nota', CONVERSA, 'Mandar a foto de uma nota no chat', /\b(foto|imagem|print|cupom|nota fiscal|comprovante)\b/,
+      function () { var b = document.querySelector('.conversa-foto'); if (b) b.click(); },
+      { verbos: [/\b(mand\w*|envi\w*|tir\w*|ler|le|leia|anex\w*|coloc\w*|subi\w*|carreg\w*|bat\w*|lanc\w*)\b/], gesto: true, noChat: true, soApp: true,
+        diz: 'Escolha a foto', longe: /\bmercado\b/ }),
+    F('nao-entendidas', CONVERSA, 'Ver o que o chat ainda não entendeu', /\b(o que|oque|frases que|perguntas que|coisas que|quais frases|quais perguntas|as frases que|as perguntas que) (voce|vc|o chat|o finanz) (ainda )?nao (entendeu|sabe|soube|aprendeu)\b|\bnao entendidas\b/,
+      function () {}, { verbos: [/./], basta: true, conversa: function () {
+        var lista = naoEntendidas();
+        if (!lista.length) return { texto: 'Não tem nada que eu não entendi. 😄', opcoes: [] };
+        return { texto: 'Ainda estou aprendendo estas (' + lista.length + '):\n' + lista.slice(-10).reverse().map(function (x) { return '• “' + x.frase + '”'; }).join('\n'), opcoes: [] };
+      } }),
+    F('o-que-posso-perguntar', CONVERSA, 'O que posso perguntar', /\bo que (eu )?(posso|consigo|da pra|dá pra) (te )?(perguntar|pedir|falar)\b|\bexemplos? de perguntas?\b/,
+      function () {}, { verbos: [/./], basta: true, conversa: function () { return respostaAjuda(); } }),
+    F('algo-errado', CONVERSA, 'Algo errado? Conte-me (corrigir uma resposta)', /\b(resposta|isso|voce|vc|ta|esta|ficou|deu)\b.*\b(errad[oa]|erro)\b|\b(voce|vc) (errou|se enganou)\b|\bnao (e|era) (isso|bem isso)\b|\b(corrig|revis|consert)\w* (ai |logo |pra mim )?(a |essa |sua |a sua )?resposta( errada)?\b/,
+      function () {}, { verbos: [/./], basta: true, longe: /\b(saldo|conta|fatura|extrato|valor|lancamento|importac\w*|importei|categoria|gasto|despesa|receita)\b/, conversa: function (c) {
+        var msgs = c.msgs || [];
+        var achou = -1;
+        for (var i = msgs.length - 1; i > 0; i--) {
+          if (msgs[i].de !== 'eu' && msgs[i - 1].de === 'eu' && !msgs[i].revisao) { achou = i; break; }
+        }
+        if (achou < 0) return { texto: 'Ainda não te respondi nada para corrigir. Pergunte o que precisa e, se eu errar, me conte.', opcoes: [] };
+        c.pendente = { acao: 'funcao', id: 'algo-errado', etapa: 'fnexplica', frase: msgs[achou - 1].texto, resposta: msgs[achou].texto };
+        return { texto: 'O que está errado na minha resposta para “' + String(msgs[achou - 1].texto).slice(0, 80) + '”? Escreva aqui que eu reviso.', opcoes: ['Cancelar'], etapa: 'fnexplica' };
+      } }),
+
+    // Só para o staff (a conta do Vitor).
+    F('staff', 'Mais › Staff', 'Staff: usuários cadastrados e ativos', /\bstaff\b|\busuarios (cadastrados|ativos)\b/, function () { abrirStaff(); }, { basta: true, staff: true }),
+    F('pedido-claude', 'Staff', 'Pedido direto para a Claude', /\bpedido (para|pra) (a )?claude\b|\bpainel do staff\b/, function () { abrirPainelStaff(); },
+      { basta: true, staff: true })
+  ];
+
+  function funcoesVisiveis() {
+    return FUNCOES_DO_APP.filter(function (f) { return !f.staff || souStaff(); });
+  }
+  function funcaoPorId(id) { return FUNCOES_DO_APP.filter(function (f) { return f.id === id; })[0] || null; }
+  function adiadasDoCliente(id) {
+    // A parcela adiada fica fechada (quitadaEm) e marcada com adiadaEm; é
+    // ela que o "Desfazer o adiamento" da ficha devolve.
+    return parcelasDoCliente(id).filter(function (x) { return !!x.adiadaEm; });
+  }
+
+  // As coisas que uma função pode pedir. O nome na frase escolhe; sem
+  // nome, uma só já basta; senão eu pergunto qual, com as opções.
+  var COISAS_DA_FUNCAO = {
+    cliente: { lista: function () { return estado.clientes || []; }, pergunta: 'Qual cliente?',
+      nenhum: 'Você ainda não tem clientes. Para cadastrar, escreva "cadastrar o cliente" e o nome.' },
+    conta: { lista: function () { return estado.contas.filter(function (x) { return !ehCartao(x); }); }, pergunta: 'Qual conta?',
+      nenhum: 'Você ainda não tem conta cadastrada. Escreva "cadastrar conta".' },
+    cartao: { lista: function () { return estado.contas.filter(ehCartao); }, pergunta: 'Qual cartão?',
+      nenhum: 'Você ainda não tem cartão cadastrado. Escreva "cadastrar cartão".' },
+    ativo: { lista: function () { return estado.ativos || []; }, pergunta: 'Qual investimento?',
+      nenhum: 'Você ainda não tem investimento cadastrado. Escreva "cadastrar investimento".' },
+    meta: { lista: function () { return estado.metas || []; }, pergunta: 'Qual meta?', nenhum: 'Você ainda não tem metas. Escreva "criar meta".' },
+    vendedor: { lista: function () { return estado.doceVendedores || []; }, pergunta: 'Qual vendedor?',
+      nenhum: 'Você ainda não tem vendedores. Escreva "cadastrar vendedor".' },
+    produto: { lista: function () { return estado.doceProdutos || []; }, pergunta: 'Qual produto?',
+      nenhum: 'Você ainda não tem produtos. Escreva "cadastrar produto".' },
+    item: { lista: function () { return estado.estoqueItens || []; }, pergunta: 'Qual item do estoque?',
+      nenhum: 'O estoque ainda está vazio. Escreva "cadastrar ferramenta".' },
+    proposta: { lista: function () {
+        return (estado.propostas || []).map(function (x) {
+          var cl = achar(estado.clientes, x.clienteId);
+          return { id: x.id, clienteId: x.clienteId, nome: 'Orçamento nº ' + ('000' + x.numero).slice(-4) + (cl ? ' · ' + cl.nome : '') };
+        });
+      }, pergunta: 'Qual orçamento?', nenhum: 'Você ainda não fez orçamentos. Escreva "fazer um orçamento para" e o nome do cliente.' },
+    itemCarro: { lista: function () { return itensDaManutencao().map(function (x) { return { id: x.chave, nome: x.nome }; }); },
+      pergunta: 'Qual item do carro?', nenhum: 'Ainda não tem itens de manutenção do carro.' },
+    lancamento: { lista: function () { return estado.lancamentos; } },
+    parcela: { lista: function () { return estado.parcelas; } }
+  };
+  function listaDaCoisa(tipo) { var cfg = COISAS_DA_FUNCAO[tipo === 'clienteAdiado' ? 'cliente' : tipo]; return cfg ? cfg.lista() : []; }
+
+  var PALAVRA_VAZIA = /^(edit\w*|alter\w*|mud\w*|troc\w*|corrig\w*|atualiz\w*|arrum\w*|apag\w*|exclu\w*|delet\w*|remov\w*|tir\w*|lancamentos?|gastos?|despesas?|receitas?|transac\w*|categoria|quero|favor|aquel[ea]|ess[ea]|est[ea]|ultim[oa]|abr\w*|ver|mostr\w*|meu|minha|para|pra|pro|com|que|fiz|foi|esse|isso|dia|hoje|ontem|valor|reais|conta|cartao|preciso|queria|pode|lancei|registrei|anotei)$/;
+  function nomesNaFrase(t, tipo) {
+    if (tipo === 'cliente' || tipo === 'parcela' || tipo === 'parcelaAdiada') return clientesDaFrase(t);
+    if (tipo === 'conta' || tipo === 'cartao') {
+      var cf = contaDaFrase(t);
+      return cf && cf.conta && (tipo === 'cartao') === !!ehCartao(cf.conta) ? [cf.conta] : [];
+    }
+    if (tipo === 'proposta') {
+      var cls = clientesDaFrase(t).map(function (x) { return x.id; });
+      return cls.length ? COISAS_DA_FUNCAO.proposta.lista().filter(function (x) { return cls.indexOf(x.clienteId) >= 0; }) : [];
+    }
+    var cfg = COISAS_DA_FUNCAO[tipo];
+    if (!cfg || !cfg.pergunta) return [];
+    var achados = [];
+    cfg.lista().forEach(function (x) {
+      var nome = normalConversa(x.nome || '');
+      if (!nome) return;
+      var partes = nome.split(' ').filter(function (w) { return w.length >= 3 && !/^(conta|cartao|banco|meta|credito|corrente|troca|filtro|de|da|do|das|dos|com|para)$/.test(w); });
+      var pontos = temPalavra(t, nome) ? 100 : partes.filter(function (w) { return temPalavra(t, w); }).length;
+      if (pontos) achados.push({ x: x, pontos: pontos });
+    });
+    if (!achados.length) return [];
+    var max = Math.max.apply(null, achados.map(function (a) { return a.pontos; }));
+    return achados.filter(function (a) { return a.pontos === max; }).map(function (a) { return a.x; });
+  }
+  function lancamentosDaFrase(t) {
+    var palavras = t.replace(/[.,]/g, ' ').split(' ').filter(function (w) { return w.length >= 4 && !PALAVRA_VAZIA.test(w) && !/^\d/.test(w); });
+    var v = valorDaFrase(t);
+    var lista = estado.lancamentos.filter(function (l) {
+      if (v && l.valor !== v.centavos) return false;
+      if (!palavras.length) return !!v;
+      var d = ' ' + normalConversa(l.descricao || '') + ' ';
+      return palavras.some(function (w) { return d.indexOf(' ' + w) >= 0; });
+    });
+    return lista.sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; }).slice(0, 6);
+  }
+  function categoriaDaFrase(t) {
+    var achou = null;
+    ['saida', 'entrada'].some(function (tipo) {
+      return categoriasDe(tipo).some(function (nome) {
+        var n = normalConversa(nome);
+        if (n.length >= 3 && temPalavra(t, n)) { achou = { tipo: tipo, nome: nome }; return true; }
+        return false;
+      });
+    });
+    return achou;
+  }
+  function rotuloDaParcela(x) {
+    return 'Parcela ' + x.numero + '/' + x.total + ' · ' + emReais(faltaSemJuros(x)) + ' · ' + (x.vencimento < hojeTexto() ? 'venceu ' : 'vence ') + dataBr(x.vencimento);
+  }
+  function rotuloDoLancamento(l) { return (l.descricao || l.categoria || 'Lançamento') + ' · ' + emReais(l.valor) + ' · ' + dataBr(l.data); }
+
+  // Acha o que a função precisa. Devolve a pergunta quando falta escolher.
+  function resolverDaFuncao(c, f, ent, t) {
+    var tipo = f.pede || '';
+    var falta = tipo === 'parcela' ? ['cliente', 'parcela'] : tipo === 'parcelaAdiada' ? ['clienteAdiado', 'parcelaAdiada'] : tipo ? [tipo] : [];
+    for (var i = 0; i < falta.length; i++) {
+      var qual = falta[i];
+      var guarda = qual === 'clienteAdiado' ? 'cliente' : qual === 'parcelaAdiada' ? 'parcela' : qual;
+      if (ent[guarda]) continue;
+      var opcoes = [], ids = [], pergunta = '';
+      if (qual === 'lancamento') {
+        var ls = lancamentosDaFrase(t);
+        if (ls.length === 1) { ent.lancamento = ls[0]; continue; }
+        if (!ls.length) return { texto: 'Não achei esse lançamento. Diga o nome como aparece em Transações (ex.: "editar o gasto da padaria") ou o valor.', opcoes: [] };
+        pergunta = 'Qual lançamento?'; ids = ls.map(function (l) { return l.id; }); opcoes = ls.map(rotuloDoLancamento);
+      } else if (qual === 'categoria') {
+        var cat = categoriaDaFrase(t);
+        if (cat) { ent.categoria = cat; continue; }
+        return { texto: 'Qual categoria? Escreva junto o nome dela, como "' + f.nome.toLowerCase() + ' Alimentação".', opcoes: [] };
+      } else if (qual === 'parcela' || qual === 'parcelaAdiada') {
+        var abertas = (qual === 'parcela' ? abertasDoCliente(ent.cliente.id) : adiadasDoCliente(ent.cliente.id))
+          .sort(function (a, b) { return a.vencimento < b.vencimento ? -1 : 1; });
+        if (qual === 'parcela' && /\batrasad\w*/.test(t)) {
+          var so = abertas.filter(function (x) { return x.vencimento < hojeTexto(); });
+          if (so.length) abertas = so;
+        }
+        if (!abertas.length) return { texto: ent.cliente.nome + (qual === 'parcela' ? ' não tem parcela em aberto.' : ' não tem parcela adiada.'), opcoes: [] };
+        if (abertas.length === 1) { ent.parcela = abertas[0]; continue; }
+        abertas = abertas.slice(0, 8);
+        pergunta = 'Qual parcela de ' + ent.cliente.nome + '?'; ids = abertas.map(function (x) { return x.id; }); opcoes = abertas.map(rotuloDaParcela);
+      } else if (qual === 'clienteAdiado') {
+        var comAdiada = (estado.clientes || []).filter(function (cl) { return adiadasDoCliente(cl.id).length > 0; });
+        var naFrase = clientesDaFrase(t).filter(function (cl) { return comAdiada.indexOf(cl) >= 0; });
+        var listaA = naFrase.length ? naFrase : comAdiada;
+        if (!listaA.length) return { texto: 'Nenhuma parcela está adiada agora.', opcoes: [] };
+        if (listaA.length === 1) { ent.cliente = listaA[0]; continue; }
+        listaA = listaA.slice(0, 10);
+        pergunta = 'Qual cliente?'; ids = listaA.map(function (x) { return x.id; }); opcoes = listaA.map(function (x) { return x.nome; });
+      } else {
+        var cfg = COISAS_DA_FUNCAO[qual];
+        var achados = nomesNaFrase(t, qual);
+        if (achados.length === 1) { ent[qual] = achados[0]; continue; }
+        var lista = achados.length ? achados : cfg.lista();
+        if (!lista.length) return { texto: cfg.nenhum, opcoes: [] };
+        if (lista.length === 1) { ent[qual] = lista[0]; continue; }
+        lista = lista.slice(0, 10);
+        pergunta = cfg.pergunta; ids = lista.map(function (x) { return x.id; }); opcoes = lista.map(function (x) { return x.nome; });
+      }
+      c.pendente = { acao: 'funcao', id: f.id, etapa: 'fnescolha', falta: guarda, lista: qual === 'clienteAdiado' ? 'cliente' : qual === 'parcelaAdiada' ? 'parcela' : qual,
+        escolhas: ids, rotulos: opcoes, ent: idsDaEntidade(ent), frase: t };
+      return { texto: pergunta, opcoes: opcoes, etapa: 'fnescolha' };
+    }
+    return null;
+  }
+  function idsDaEntidade(ent) {
+    var r = {};
+    Object.keys(ent).forEach(function (k) { if (ent[k] && ent[k].id && k !== 'categoria') r[k] = ent[k].id; else if (ent[k]) r[k] = ent[k]; });
+    return r;
+  }
+  function entidadeDosIds(ids) {
+    var e = {};
+    Object.keys(ids || {}).forEach(function (k) {
+      var v = ids[k];
+      e[k] = typeof v === 'string' ? achar(listaDaCoisa(k === 'cartao' ? 'cartao' : k), v) || achar(estado.contas, v) : v;
+    });
+    return e;
+  }
+
+  // Ensaio (testes/chat-funcoes.mjs): diz qual função a frase chamaria,
+  // sem abrir nem mudar nada.
+  var ensaioDeFuncao = false;
+  function rodarFuncao(c, f, ent, t, original, soTela) {
+    if (ensaioDeFuncao) return { texto: 'Função: ' + f.id, opcoes: [], funcao: f.id };
+    if (f.soApp && canalConversa === 'whatsapp') {
+      return { texto: 'Isso é do chat dentro do app do Finanz (' + f.nome + ').', opcoes: [], funcao: f.id };
+    }
+    var falta = resolverDaFuncao(c, f, ent, t);
+    if (falta) { falta.funcao = f.id; return falta; }
+    if (f.opcional && !ent[f.opcional]) { var op = nomesNaFrase(t, f.opcional); if (op.length === 1) ent[f.opcional] = op[0]; }
+    if (f.conversa && !soTela) {
+      var feito = f.conversa(c, ent, t, original);
+      if (feito) { if (!feito.funcao) feito.funcao = f.id; return feito; }
+    }
+    var partes = [];
+    if (ent.cliente) partes.push(ent.cliente.nome);
+    if (ent.parcela) partes.push(rotuloDaParcela(ent.parcela));
+    var de = ent.conta || ent.cartao || ent.ativo || ent.meta || ent.vendedor || ent.produto || ent.item || ent.proposta || ent.itemCarro;
+    if (de && de.nome) partes.push(de.nome);
+    if (ent.lancamento) partes.push(rotuloDoLancamento(ent.lancamento));
+    if (ent.categoria) partes.push(ent.categoria.nome);
+    if (canalConversa === 'whatsapp') {
+      return { texto: 'Isso eu faço no app do Finanz: ' + f.area + ' › ' + f.nome + '. Lá no chat do app, é só pedir que eu abro.', opcoes: [], funcao: f.id };
+    }
+    var fazer = f.fazer;
+    return { texto: (f.diz || 'Abrindo') + ': ' + f.nome + (partes.length ? ' · ' + partes.join(' · ') : '') + ' 👉', opcoes: [], funcao: f.id,
+      gesto: !!f.gesto, noChat: !!f.noChat, executar: function () { fazer(ent, t, original); } };
+  }
+
+  function etapaFuncao(c, t, original) {
+    var p = c.pendente;
+    if (p.id === '__lista') { c.pendente = null; return /^(ver a )?(lista|lista inteira|lista completa|ver tudo|todas)$/.test(t) ? respostaFuncoes(true) : null; }
+    var f = funcaoPorId(p.id);
+    if (!f) { c.pendente = null; return null; }
+    if (/^(cancela|cancelar|nao|n|deixa|deixa pra la|esquece|para|nenhum|nenhuma)$/.test(t)) { c.pendente = null; return { texto: 'Tudo bem, deixei como estava.', opcoes: [], funcao: f.id }; }
+    if (p.etapa === 'fnexplica') {
+      c.pendente = null;
+      var rv = pedirReavaliacao(c, p.frase, p.resposta, original);
+      rv.funcao = f.id;
+      return rv;
+    }
+    if (p.etapa === 'fnconfirmar') {
+      var o = escolhaDaResposta(t, ['Sim', 'Não']);
+      if (o < 0 && /^(s|ok|pode|isso|confirmo|confirma|certo|beleza|blz|manda|bora|cria|cadastra|apaga|claro)$/.test(t)) o = 0;
+      if (o < 0) return null;
+      if (o === 1) { c.pendente = null; return { texto: 'Tudo bem, deixei como estava.', opcoes: [], funcao: f.id }; }
+      var feito = concluirFuncaoConfirmada(c, p);
+      feito.funcao = f.id;
+      return feito;
+    }
+    if (p.etapa === 'fnoferta') {
+      if (!/^(abrir agora|abrir|abre|abra|abre ai|sim|s|pode|ok|quero|bora|manda|vai)$/.test(t)) return null;
+      c.pendente = null;
+      return rodarFuncao(c, f, entidadeDosIds(p.ent), p.frase || t, p.frase || t, true);
+    }
+    if (p.etapa === 'fnescolha') {
+      var k = escolhaDaResposta(t, p.rotulos || []);
+      if (k < 0) return null;
+      var ent = entidadeDosIds(p.ent);
+      ent[p.falta] = achar(listaDaCoisa(p.lista || p.falta), p.escolhas[k]);
+      var frase = p.frase;
+      c.pendente = null;
+      if (!ent[p.falta]) return { texto: 'Não achei mais essa opção. Vamos de novo?', opcoes: [], funcao: f.id };
+      return rodarFuncao(c, f, ent, frase, frase);
+    }
+    return null;
+  }
+
+  // A frase pede uma função do app? forte: verbo de abrir ou de fazer
+  // (vale antes das perguntas de número); fraco: "ver", "mostra" e o nome
+  // solto ("simulador de juros"), só quando a pergunta de número não
+  // respondeu. comoOnde: "como faço…", "onde fica…".
+  var PEDE_VER = /\b(ver|ve|veja|vejo|mostr(a|ar|e)|me mostra|exib\w*|consult\w*)\b/;
+  var PERGUNTA_DE_NUMERO = /\b(quanto|quantos|quantas|qual|quais|quem|quando)\b/;
+  var PALAVRAS_SOLTAS = /\b(me ajuda a|me ajuda com|tem jeito de|e possivel|tenho que|deixa eu|me faz um favor|bom dia|boa tarde|boa noite|obrigad[oa]|valeu|vamos|bora|eu|so|muito|logo|o|a|os|as|um|uma|meu|minha|meus|minhas|por favor|pfv|pf|pls|ai|agora|pra mim|para mim|quero|queria|gostaria de|preciso|posso|consigo|tem como|da pra|finanz|oi|ola|vc|voce|pode|poderia|consegue|me|rapidinho|la|aqui|e|eh)\b/g;
+  // Quanto a frase combina com a função: o pedaço do assunto que bateu,
+  // mais o verbo dela, mais o nome de uma coisa dela (cliente, conta…).
+  // "Como faço para…", "me faz um favor, …": o jeito de pedir não é o
+  // verbo da função ("faço" não é "criar", "faz um favor" não é "fazer").
+  var JEITO_DE_PEDIR = /\b(como|onde) (e que )?(eu )?(fa(c|z)o|faz|faria|consigo|posso|da pra|devo)( (para|pra))?\b|\bme faz um favor\b/g;
+  function pontosDaFuncao(f, t, modo, curta, valor) {
+    if (f.so && !f.so(t)) return 0;
+    var tv = t.replace(JEITO_DE_PEDIR, ' ');
+    if (f.longe && f.longe.test(tv)) return 0;
+    if (f.semValor && valor) return 0;
+    var m = tv.replace(/\b(ai|logo|pra mim|para mim|rapidinho)\b/g, ' ').replace(/\s+/g, ' ').match(f.chave);
+    if (!m) return 0;
+    var comVerbo = f.verbos.some(function (v) { return v.test(tv); }) ||
+      (modo !== 'forte' && f.verbos.indexOf(PEDE_ABRIR) >= 0 && PEDE_VER.test(tv));
+    var temNome = !!f.pede && f.pede !== 'lancamento' && f.pede !== 'categoria' && nomesNaFrase(t, f.pede).length > 0;
+    // "Recebi duzentos reais do cliente" é um lançamento: sem o verbo da
+    // função, o nome do cliente sozinho não abre a ficha.
+    var atalho = modo === 'fraco' && curta && !LANCAMENTO_FEITO.test(t);
+    if (modo !== 'comoOnde' && !comVerbo && !(atalho && f.basta) && !(atalho && f.nomeBasta && temNome)) return 0;
+    return m[0].length + (comVerbo ? 5 : 0) + (temNome ? 8 : 0) + (f.bonus ? f.bonus(t) : 0);
+  }
+  var LANCAMENTO_FEITO = /\b(recebi|ganhei|entrou|caiu|gastei|paguei|comprei|torrei|vendi|faturei|lucrei|me pagou|pagaram)\b/;
+  function fraseCurta(t) { return t.replace(PALAVRAS_SOLTAS, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).length <= 5; }
+  function acharFuncao(t, modo) {
+    var curta = fraseCurta(t);
+    var valor = valorDaFrase(t);
+    var melhor = null, pts = 0;
+    funcoesVisiveis().forEach(function (f) {
+      var p = pontosDaFuncao(f, t, modo, curta, valor);
+      if (p > pts) { pts = p; melhor = f; }
+    });
+    return melhor;
+  }
+  function lerFuncaoDoApp(c, t, original, modo) {
+    if (modo === 'forte' && PERGUNTA_DE_NUMERO.test(t)) return null;
+    var f = acharFuncao(t, modo);
+    if (!f) return null;
+    return rodarFuncao(c, f, {}, t, original);
+  }
+  // "Como cadastro um cartão?", "onde fica o simulador?": o caminho, e um
+  // botão para abrir dali mesmo.
+  function ofertaDaFuncao(c, t, texto, idPreferido) {
+    var pref = typeof idPreferido === 'function' ? idPreferido(t) : idPreferido;
+    var f = (pref && funcaoPorId(pref)) || acharFuncao(t, 'comoOnde');
+    if (!f || (f.staff && !souStaff())) return texto ? { texto: texto, opcoes: [] } : null;
+    if (ensaioDeFuncao) return { texto: 'Caminho: ' + f.id, opcoes: [], funcao: f.id };
+    if (f.area === CONVERSA && f.conversa) return rodarFuncao(c, f, {}, t, t);
+    if (canalConversa === 'whatsapp') return { texto: texto || 'No app do Finanz: ' + f.area + ' › ' + f.nome + '.', opcoes: [], funcao: f.id };
+    c.pendente = { acao: 'funcao', id: f.id, etapa: 'fnoferta', ent: {}, frase: t };
+    return { texto: texto || ('Fica em ' + f.area + ' › ' + f.nome + '.'), opcoes: ['Abrir agora'], etapa: 'fnoferta', funcao: f.id };
+  }
+
+  // Abre o que a função pediu. Arquivo, PDF e outro app (gesto) abrem no
+  // mesmo toque do Enviar; o resto espera o chat minimizar (fica o ícone
+  // no canto para voltar) e abre por cima da tela.
+  function executarDoChat(r, repintar) {
+    var fazer = r.executar;
+    if (r.gesto) {
+      try { fazer(); } catch (e) { console.error(e); avisar('Não deu para abrir agora.'); }
+      if (r.noChat && repintar) repintar();
+      return;
+    }
+    if (r.noChat) {
+      setTimeout(function () {
+        try { fazer(); } catch (e) { console.error(e); avisar('Não deu para fazer agora.'); }
+        if (repintar && conversaNaTela()) repintar();
+      }, 350);
+      return;
+    }
+    setTimeout(function () {
+      try { localStorage.setItem(CHAVE_BOLHA, '1'); } catch (e) { /* segue */ }
+      var foi = false;
+      function rodar() {
+        if (foi) return;
+        foi = true;
+        try { fazer(); } catch (e) { console.error(e); avisar('Não deu para abrir agora.'); }
+        setTimeout(atualizarBolha, 400);
+      }
+      if (!conversaNaTela()) { rodar(); return; }
+      fecharFolha();
+      var espera = 0;
+      var vigia = setInterval(function () {
+        espera += 50;
+        if (!folhaAberta || espera > 1500) { clearInterval(vigia); rodar(); }
+      }, 50);
+    }, 650);
+  }
+
+  // "Quantas funções o app tem?"
+  var PEDE_FUNCOES = /\bfunc(oes|ao|ionalidades?)\b.*\b(app|aplicativo|finanz|tem|existem|voce|vc|faz|sabe)\b|\b(quantas|quais|lista|listar|todas as)\b.*\bfunc(oes|ionalidades)\b|^(as )?funcoes( do app)?$|\btudo (o )?que (voce|vc|o app|o finanz) (faz|sabe fazer|consegue fazer)\b/;
+  function respostaFuncoes(completa) {
+    var lista = funcoesVisiveis();
+    var grupos = [], porArea = {};
+    lista.forEach(function (f) {
+      var raiz = f.area.split(' › ').slice(0, f.area.indexOf('Empreendedor') >= 0 ? 3 : 1).join(' › ');
+      if (!porArea[raiz]) { porArea[raiz] = []; grupos.push(raiz); }
+      porArea[raiz].push(f);
+    });
+    var cab = 'O Finanz tem ' + lista.length + ' funções, e todas dá para pedir aqui no chat. ';
+    if (canalConversa === 'whatsapp') cab = 'O Finanz tem ' + lista.length + ' funções. Pelo WhatsApp eu lanço, transfiro e respondo; as que abrem tela, eu faço no chat do app. ';
+    if (completa) {
+      return { texto: cab + 'Uma por uma:\n' + grupos.map(function (g) {
+        return g + ' (' + porArea[g].length + '):\n' + porArea[g].map(function (f) { return '• ' + f.nome; }).join('\n');
+      }).join('\n\n'), opcoes: [], funcao: 'funcoes' };
+    }
+    var c = carregarConversa();
+    c.pendente = { acao: 'funcao', id: '__lista', etapa: 'fnlista' };
+    return { texto: cab + 'Por área:\n' + grupos.map(function (g) { return '• ' + g + ': ' + porArea[g].length; }).join('\n') +
+      '\nEscreva do seu jeito, como "abre o simulador de juros", "exporta o CSV", "cadastra o cliente Fulano" ou "começar a jornada".',
+      opcoes: ['Ver a lista inteira'], etapa: 'fnlista', funcao: 'funcoes' };
   }
 
   // Pergunta de número (saldo, fatura, quem me deve, metas…): a resposta
@@ -34625,6 +35664,13 @@
   // Lê uma mensagem nova (não é resposta de etapa).
   function lerMensagemNova(c, t, original, tipoForcado, regra) {
     if (!t) return respostaAjuda();
+    // "Quantas funções o app tem?" (pedido de 28/12/2026)
+    if (!tipoForcado && PEDE_FUNCOES.test(t)) return respostaFuncoes(false);
+    if (!tipoForcado && /^(ver a )?lista (inteira|completa) (das|de) funcoes$/.test(t)) return respostaFuncoes(true);
+    // Pedido de função com verbo ("me ajuda a cadastrar um cliente") não é
+    // pedido de ajuda geral.
+    var pedidoForte = !tipoForcado && !PERGUNTA_DE_NUMERO.test(t) ? acharFuncao(t, 'forte') : null;
+    if (pedidoForte && pedidoForte.id === 'o-que-posso-perguntar') pedidoForte = null;
     // Cumprimento, do jeito que se escreve no celular ("oii", "bom diaa",
     // "eai", "oi finanz, tudo bem?").
     var curto = t.replace(/[.,]/g, ' ').replace(/\b(finanz|amigo|amiga)\b/g, ' ').replace(/(.)\1{2,}/g, '$1$1').replace(/\s+/g, ' ').trim();
@@ -34632,8 +35678,10 @@
     if (!tipoForcado && /^((oi|ola|opa|bom dia|boa tarde|boa noite|e ai|eai) )?(tudo bem|tudo bom|td bem|td bom|como vai|como voce esta|como vc ta|blz)$/.test(curto)) {
       var aj = respostaAjuda(); return { texto: 'Tudo ótimo por aqui! 😄 ' + aj.texto, opcoes: aj.opcoes };
     }
-    if (!tipoForcado && (/\b(ajuda|me ajuda|como funciona|o que (voce|vc) faz|quem (e|eh) (voce|vc)|o que (eu )?(posso|consigo) (te )?(perguntar|pedir|fazer)|como (eu )?(te )?uso( o chat| voce)?|como (eu )?uso o chat|como usar o chat|o que (voce|vc) sabe)\b/.test(t))) return respostaAjuda();
-    if (/^(desfazer|desfaz|desfaca|apaga o ultimo|apagar o ultimo|errei)$/.test(t) || /\bdesfaz/.test(t) ||
+    var pedeComAjuda = !tipoForcado && /\bajuda (a|com|pra|para) \w/.test(t) ? acharFuncao(t, 'fraco') : null;
+    if (pedeComAjuda && pedeComAjuda.id === 'o-que-posso-perguntar') pedeComAjuda = null;
+    if (!tipoForcado && !pedidoForte && !pedeComAjuda && (/\b(ajuda|me ajuda|como funciona|o que (voce|vc) faz|quem (e|eh) (voce|vc)|o que (eu )?(posso|consigo) (te )?(perguntar|pedir|fazer)|como (eu )?(te )?uso( o chat| voce)?|como (eu )?uso o chat|como usar o chat|o que (voce|vc) sabe)\b/.test(t))) return respostaAjuda();
+    if (/^(desfazer|desfaz|desfaca|apaga o ultimo|apagar o ultimo|errei)$/.test(t) || (/\bdesfaz/.test(t) && !/\b(importac\w*|importad\w*|importei|adiament\w*|adiad\w*)/.test(t)) ||
         /^(cancela|cancelar|apaga|apagar|exclui|excluir|remove|remover|tira|tirar)( o| a)? (ultimo|ultima|o que (eu )?(lancei|registrei|anotei)|lancamento que (eu )?fiz)( lancamento| lancado| gasto| registro)?$/.test(t)) return respostaDesfazer(c);
     var agradece = t.replace(/[.,]/g, ' ').replace(/\b(ok|certo|blz|muito|mto|mt|demais|mesmo|finanz|viu|ai|cara|amigo|amiga)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (/^(obrigad[oa]+|obg|obgd|brigad(o|a|ao|inho)|valeu+|vlw+|tmj|show( de bola)?|top|beleza|perfeito|massa|otimo|excelente|maravilha|joia|sucesso|show demais|e isso)$/.test(agradece) && agradece) return { texto: 'Por nada! 😉', opcoes: [] };
@@ -34646,27 +35694,42 @@
     // não pedido de dados da conta. "Como está meu saldo?" e "onde eu mais
     // gastei?" são pergunta de número, não de caminho.
     var comoEsta = /\bcomo (esta|estao|ta|tao|anda|andam|vai|vao|ficou|fica|to|tou|estou|ando|tamos|estamos|foi|foram)\b/.test(t);
-    var sobreOApp = /\b(como|onde)\b/.test(t) && !/\bquanto\b/.test(t) && !comoEsta && !/\bonde (eu )?(mais )?gast/.test(t);
+    var sobreOApp = /\b(como|onde)\b/.test(t.replace(/\btem como\b/g, ' ')) && !/\bquanto\b/.test(t) && !comoEsta && !/\bonde (eu )?(mais )?gast/.test(t);
     if (sobreOApp && !tipoForcado) {
       // Resposta que a Claude já ensinou para essa frase vale antes da ajuda
       // embutida: é a que o "Algo errado? Conte-me" corrige.
       var ensinadaTexto = regraAprendida(original);
       if (ensinadaTexto && ensinadaTexto.intencao === 'texto') return null;
       var comoFaz = respostaDeComoFazer(t);
-      if (comoFaz) return comoFaz;
+      if (comoFaz) {
+        // A ajuda pronta fala do assunto geral ("investimento"); se a frase
+        // cita uma função mais específica ("simulador de investimento"), o
+        // caminho e o botão são os dela.
+        var idAjuda = typeof comoFaz.funcao === 'function' ? comoFaz.funcao(t) : comoFaz.funcao;
+        var fAjuda = idAjuda ? funcaoPorId(idAjuda) : null;
+        var fFrase = acharFuncao(t, 'comoOnde');
+        if (fFrase && fAjuda && fFrase !== fAjuda && pontosDaFuncao(fFrase, t, 'comoOnde', true, valorDaFrase(t)) > pontosDaFuncao(fAjuda, t, 'comoOnde', true, valorDaFrase(t)) + 3) {
+          return ofertaDaFuncao(c, t, '', fFrase.id);
+        }
+        return ofertaDaFuncao(c, t, comoFaz.texto, idAjuda) || comoFaz;
+      }
     }
-    if (!tipoForcado) { var pg = lerPagamentoCliente(c, t); if (pg) return pg; }
+    if (!tipoForcado) { var pg = lerPagamentoCliente(c, t); if (pg) { if (!pg.funcao) pg.funcao = 'registrar-pagamento'; return pg; } }
+    // "Abre o simulador de juros", "cadastra o cliente Fulano": a função do app.
+    if (!tipoForcado && !sobreOApp) { var fn = lerFuncaoDoApp(c, t, original, 'forte'); if (fn) return fn; }
     var valor = valorDaFrase(t);
     var querSaber = /\b(quanto|quantos|quantas|qual|quais|quem|quando|mostra|mostrar|ver|me diz|me fala|consulta|qnt|qto|qtos|qnto)\b/.test(t) || /\?$/.test(String(original).trim());
-    if (sobreOApp && !valor && !tipoForcado) return null;
+    if (sobreOApp && !tipoForcado && (!valor || (!VERBOS_SAIDA.test(t) && !VERBOS_ENTRADA.test(t) && acharFuncao(t, 'comoOnde')))) return ofertaDaFuncao(c, t);
     if (!tipoForcado && !sobreOApp) {
       var tf = lerTransferencia(c, t, valor);
-      if (tf) return tf;
+      if (tf) { if (!tf.funcao) tf.funcao = 'transferir'; return tf; }
     }
     if (!tipoForcado && !sobreOApp && (!valor || querSaber)) {
       var resposta = lerConsulta(c, t);
       if (resposta) return resposta;
     }
+    // "Mostra o simulador", "simulador de juros": depois das perguntas de número.
+    if (!tipoForcado && !sobreOApp) { var fr = lerFuncaoDoApp(c, t, original, 'fraco'); if (fr) return fr; }
     var tipo = tipoForcado || (VERBOS_ENTRADA.test(t) && !VERBOS_SAIDA.test(t.replace(/\b(me pagou|pagou|pagaram)\b/g, '')) ? 'entrada'
       : VERBOS_SAIDA.test(t) ? 'saida' : '');
     // Frase parecida com uma que a pessoa já me ensinou ("rachei a conta
@@ -34699,6 +35762,10 @@
     c.pendente = p;
     var r = proximoPasso(c);
     if (c.pendente) c.pendente.etapa = r.etapa || '';
+    if (r && !r.funcao && p.tipo) {
+      var contaP = p.contaId ? achar(estado.contas, p.contaId) : null;
+      r.funcao = p.tipo === 'entrada' ? 'lancar-receita' : (p.soCartao || (contaP && ehCartao(contaP))) ? 'lancar-cartao' : 'lancar-despesa';
+    }
     return r;
   }
 
@@ -34747,7 +35814,8 @@
         r = { texto: 'Não entendi essa. 😅 Tente assim: "gastei 50 de gasolina", "recebi 200 no pix", "saldo" ou "quem me deve".', opcoes: ['Ajuda'] };
       }
     }
-    return { texto: r.texto, opcoes: r.opcoes || [], aprendendo: !!r.aprendendo, selecao: r.selecao || null };
+    return { texto: r.texto, opcoes: r.opcoes || [], aprendendo: !!r.aprendendo, selecao: r.selecao || null,
+      funcao: r.funcao || '', executar: r.executar || null, gesto: !!r.gesto, noChat: !!r.noChat };
   }
 
   // Foto no chat (pedido de 27/12/2026): o leitor do próprio app
@@ -34828,7 +35896,47 @@
   window.finanzResponderApp = function (original) {
     var r = responderConversa(original);
     guardarConversa();
-    return { texto: r.texto, opcoes: r.opcoes || [], selecao: r.selecao || null };
+    return { texto: r.texto, opcoes: r.opcoes || [], selecao: r.selecao || null, funcao: r.funcao || '', gesto: !!r.gesto, noChat: !!r.noChat,
+      executa: !!r.executar };
+  };
+  // Para testes/chat-funcoes.mjs: qual função cada frase chama, sem abrir
+  // nem mudar nada; e a lista das funções.
+  window.finanzEnsaioFuncoes = function (frases) {
+    var saida = [];
+    ensaioDeFuncao = true;
+    try {
+      frases.forEach(function (frase) {
+        var c = carregarConversa();
+        c.pendente = null; c.aprendendo = null; c.ultimoClienteId = '';
+        var r = responderConversa(frase);
+        saida.push({ frase: frase, funcao: r.funcao || '', texto: String(r.texto || '').slice(0, 140) });
+        try { localStorage.removeItem(chavePunicao()); } catch (e) { /* segue */ }
+      });
+    } finally {
+      ensaioDeFuncao = false;
+      var c2 = carregarConversa(); c2.pendente = null; c2.aprendendo = null; guardarConversa();
+    }
+    return saida;
+  };
+  window.finanzFuncoesDoApp = function () {
+    return FUNCOES_DO_APP.map(function (f) {
+      return { id: f.id, area: f.area, nome: f.nome, pede: f.pede || '', gesto: !!f.gesto, staff: !!f.staff, noChat: !!f.noChat };
+    });
+  };
+  // Roda uma função como se a frase tivesse chegado no chat, escolhendo a
+  // primeira opção quando ela pergunta "qual?", e abre o que ela abriria.
+  window.finanzRodarFuncao = function (id, frase) {
+    var f = funcaoPorId(id);
+    if (!f) return { erro: 'não existe: ' + id };
+    var c = carregarConversa();
+    c.pendente = null; c.aprendendo = null;
+    var t = normalConversa(frase || f.nome);
+    var r = rodarFuncao(c, f, {}, t, frase || f.nome, true);
+    var voltas = 0;
+    while (c.pendente && c.pendente.acao === 'funcao' && c.pendente.etapa === 'fnescolha' && voltas++ < 3) r = etapaFuncao(c, '1', '1');
+    c.pendente = null; guardarConversa();
+    if (r && r.executar) r.executar();
+    return { texto: r ? r.texto : '', funcao: r ? r.funcao : '', executou: !!(r && r.executar) };
   };
   window.finanzZerarConversa = function () {
     var c = carregarConversa();
@@ -34851,11 +35959,50 @@
     if (s > 5 * 60) return 'Está demorando mais que o normal. Pode sair: eu aviso no canto da tela.';
     return 'cerca de ' + ESTIMATIVA_APRENDER + ' · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
+  // O anel de carregando (o GIF do Vitor, 28/12/2026): 8 partes com uma
+  // folga fina entre elas; as duas em volta da divisão de cima brilham em
+  // dourado (mais forte junto da divisão) e o desenho gira 45° de cada vez,
+  // então o brilho anda uma parte por vez. As partes apagadas são bronze
+  // escuro, não preto, para aparecerem no fundo escuro do chat.
+  function pontoDoAnel(graus, r) {
+    var a = graus * Math.PI / 180;
+    return (50 + r * Math.sin(a)).toFixed(2) + ' ' + (50 - r * Math.cos(a)).toFixed(2);
+  }
+  function arcoDoAnel(i, r, folga) {
+    return 'M' + pontoDoAnel(i * 45 + folga / 2, r) + 'A' + r + ' ' + r + ' 0 0 1 ' + pontoDoAnel((i + 1) * 45 - folga / 2, r);
+  }
+  var anelContador = 0;
+  function anelCarregando(classe) {
+    var n = 'cvA' + (++anelContador) + '_';
+    var ouro = '<stop offset="0" stop-color="#FFE4A0"/><stop offset=".26" stop-color="#F0BD4E"/><stop offset=".66" stop-color="#A2742A"/><stop offset="1" stop-color="#3E2E16"/>';
+    var partes = [], brilhos = [], luz = [];
+    for (var i = 0; i < 8; i++) {
+      var d = arcoDoAnel(i, 40.5, 4);
+      partes.push('<path d="' + d + '" stroke="url(#' + n + (i === 0 ? 'a' : i === 7 ? 'b' : 'e') + ')"/>');
+      if (i === 0 || i === 7) luz.push('<path d="' + d + '" stroke="url(#' + n + (i === 0 ? 'a' : 'b') + ')"/>');
+      brilhos.push('<path d="' + arcoDoAnel(i, 43.4, 6) + '"/>');
+    }
+    // O dourado começa forte na divisão de cima e apaga indo para a ponta
+    // de cada uma das duas partes.
+    var ini = pontoDoAnel(2, 40.5).split(' '), fimA = pontoDoAnel(43, 40.5).split(' '), fimB = pontoDoAnel(317, 40.5).split(' '), iniB = pontoDoAnel(358, 40.5).split(' ');
+    var svg = '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>' +
+      '<linearGradient id="' + n + 'e" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5A482C"/><stop offset=".5" stop-color="#2D2416"/><stop offset="1" stop-color="#18130C"/></linearGradient>' +
+      '<linearGradient id="' + n + 'a" gradientUnits="userSpaceOnUse" x1="' + ini[0] + '" y1="' + ini[1] + '" x2="' + fimA[0] + '" y2="' + fimA[1] + '">' + ouro + '</linearGradient>' +
+      '<linearGradient id="' + n + 'b" gradientUnits="userSpaceOnUse" x1="' + iniB[0] + '" y1="' + iniB[1] + '" x2="' + fimB[0] + '" y2="' + fimB[1] + '">' + ouro + '</linearGradient>' +
+      '<filter id="' + n + 'f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>' +
+      '</defs><g fill="none" stroke-width="10" opacity=".55" filter="url(#' + n + 'f)">' + luz.join('') + '</g>' +
+      '<g fill="none" stroke-width="9">' + partes.join('') + '</g>' +
+      '<g fill="none" stroke-width="1.3" stroke="#FFF4D6" opacity=".16">' + brilhos.join('') + '</g></svg>';
+    var s = no('span', 'cv-anel' + (classe ? ' ' + classe : ''));
+    s.innerHTML = svg;
+    return s;
+  }
   function bolhaAprendendo(c) {
     var b = no('div', 'conversa-msg conversa-finanz conversa-aprendendo');
-    b.appendChild(juntar(no('span', 'conversa-pontos'), no('i'), no('i'), no('i')));
-    b.appendChild(no('span', 'conversa-aprendendo-texto', c.aprendendo && c.aprendendo.textoImagem ? 'Aprendendo a ler a foto…' : 'Aprendendo…'));
-    b.appendChild(no('span', 'conversa-aprendendo-tempo', tempoDeEspera(c.aprendendo && c.aprendendo.desde)));
+    var col = no('div', 'conversa-aprendendo-col');
+    col.appendChild(no('span', 'conversa-aprendendo-texto', c.aprendendo && c.aprendendo.textoImagem ? 'Aprendendo a ler a foto…' : 'Aprendendo…'));
+    col.appendChild(no('span', 'conversa-aprendendo-tempo', tempoDeEspera(c.aprendendo && c.aprendendo.desde)));
+    juntar(b, anelCarregando(), col);
     return b;
   }
   function atualizarBolha() {
@@ -34874,6 +36021,7 @@
     el.textContent = '';
     el.appendChild(no('span', 'bolha-conversa-icone', '💬'));
     el.classList.toggle('esperando', !!c.aprendendo && !nova);
+    if (c.aprendendo && !nova) el.appendChild(anelCarregando('bolha-conversa-anel'));
     if (nova) el.appendChild(no('span', 'bolha-conversa-nova', '1'));
   }
   // Fora do chat, segue esperando a regra; quando chega, a resposta entra
@@ -35159,7 +36307,7 @@
       // Menu da engrenagem: como funciona, minimizar, sair, o que não entendi.
       var menu = no('div', 'cv-menu');
       var linhaInfo = juntar(no('div', 'cv-menu-linha cv-menu-info'), no('span', null, 'Como funciona'),
-        botaoDeInfo('automacoes.conversa.v10', 'Conversar com o Finanz', [
+        botaoDeInfo('automacoes.conversa.v11', 'Conversar com o Finanz', [
           'Escreva do seu jeito, com erro de digitação, gíria ou sem acento: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto o cliente me deve?", "quanto gastei com mercado". Ou toque num dos atalhos.',
           'Pergunta de número recebe o número, na hora: quanto gastei hoje, ontem, na semana, no mês passado ou em novembro; qual foi meu maior gasto; quanto recebi; quanto tenho a receber e quem vai me pagar este mês; a próxima parcela de um cliente; minhas metas; quanto ainda posso gastar no orçamento; quanto tenho investido e o meu patrimônio.',
           'Transferência também: "transferi 200 do nubank pra carteira", "saquei 100" ou "depositei 50 no inter". Eu mostro de qual conta sai e para qual vai e só transfiro com o seu "Sim".',
@@ -35169,7 +36317,9 @@
           'Resposta errada? Toque em "Algo errado? Conte-me" embaixo dela e explique o que está errado: a sua frase, a minha resposta e a sua explicação vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
           'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
           'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar. Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.',
-          'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?", "onde vejo a fatura?" ou "como faço backup?": aí eu mostro o caminho (Início › Visão geral › Cartões…). O caminho só aparece quando você pergunta como ou onde. Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
+          'Tudo o que o app faz dá para pedir aqui: são ' + funcoesVisiveis().length + ' funções. "Abre o simulador de juros", "cadastra o cliente Fulano 51 99999-1234", "exporta o CSV", "começar a jornada", "manda a cobrança pro Fulano", "nova meta viagem de 5 mil". O que cabe numa frase eu faço aqui mesmo, com o seu "Sim"; o resto eu abro na tela certa e o chat fica no ícone do canto para você voltar. Arquivo, PDF e WhatsApp abrem no mesmo toque do Enviar. Escreva "funções" para ver a lista inteira.',
+          'Pergunta de número continua recebendo o número ("metas", "fatura", "quem me deve"). A tela só abre quando você pede a tela: "abre as metas", "me leva para a fatura".',
+          'Pode perguntar sobre o próprio app também, como "como cadastro um cartão?", "onde vejo a fatura?" ou "como faço backup?": aí eu mostro o caminho (Início › Visão geral › Cartões…) e um botão "Abrir agora". O caminho só aparece quando você pergunta como ou onde. Dúvida de dinheiro em geral (como começar a investir) recebe uma noção básica, sem recomendação.',
           'Só falo do Finanz e de dinheiro. Mensagem ofensiva, absurda ou sobre algo ilegal recebe uma advertência; se repetir, o chat fica bloqueado por 10 minutos, depois 1 hora, depois 24 horas. A contagem fica no servidor e some 30 dias depois da última advertência.',
           'Nada é lançado sem você confirmar. Errou? Escreva "desfazer" e o último lançamento feito aqui sai.',
           'Não sei responder? Eu aprendo na hora: a frase vai, sem nomes, números nem valores, para o servidor do Finanz, a Claude me ensina a resposta e eu respondo em seguida, normalmente em poucos minutos.',
@@ -35263,6 +36413,9 @@
         var partes = String(m.texto).split('\n');
         if (m.de === 'eu') {
           partes.forEach(function (l, i) { if (i) b.appendChild(document.createElement('br')); b.appendChild(document.createTextNode(l)); });
+        } else if (lendoFoto && i === c.msgs.length - 1 && m.texto === 'Lendo a foto…') {
+          b.classList.add('cv-lendo');
+          juntar(b, anelCarregando(), no('div', 'cv-titulo', m.texto));
         } else {
           b.appendChild(no('div', 'cv-titulo', partes[0]));
           var resto = partes.slice(1).filter(function (l, i, arr) { return l || (i > 0 && i < arr.length - 1); });
@@ -35426,6 +36579,7 @@
         guardarConversa();
         campo.value = '';
         pintar();
+        if (r.executar) executarDoChat(r, pintar);
         if (c.aprendendo) { esperarAprender(); vigiarAprendizado(); }
       }
       pintar();
@@ -35604,16 +36758,7 @@
         no('div', 'linha-sub', 'O que mudou em cada atualização')));
     cDados.appendChild(novidades);
 
-    var sairLinha = botao('linha', null, function () {
-      perguntar({
-        titulo: 'Sair da conta?',
-        texto: 'Seus dados continuam guardados neste aparelho e na nuvem.',
-        ok: 'Sair da conta', icone: 'saindo'
-      }, function () {
-        if (NUVEM.ligada) { nuvemSairDoServidor().then(sair); return; }
-        sair();
-      });
-    });
+    var sairLinha = botao('linha', null, function () { perguntarSairDaConta(); });
     juntar(sairLinha,
       selo('#94A3B4', '⇥'),
       juntar(no('div', 'linha-texto'),

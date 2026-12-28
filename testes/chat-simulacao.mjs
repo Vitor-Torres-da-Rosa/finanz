@@ -66,7 +66,7 @@ export function dadosFicticios() {
 }
 
 // Cria a conta de teste e restaura os dados fictícios.
-export async function abrirComDados(browser, rotulo, escala = 1) {
+export async function abrirComDados(browser, rotulo, escala = 1, ajustar) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: escala, hasTouch: true })).newPage();
   const erros = [];
   page.on('pageerror', e => erros.push(e.message));
@@ -82,6 +82,8 @@ export async function abrirComDados(browser, rotulo, escala = 1) {
   await page.click('.btn-dourado:has-text("Continuar")'); await page.waitForTimeout(400);
   await page.click('.btn-dourado:has-text("Criar minha conta")'); await page.waitForTimeout(3000);
   const dados = dadosFicticios();
+  // Um teste pode juntar mais coisas fictícias aos dados (t245: vendedora, estoque…).
+  if (ajustar) ajustar(dados);
   await page.evaluate((d) => new Promise(res => {
     const f = new File([JSON.stringify({ app: 'finanz', dados: d })], 'b.json', { type: 'application/json' });
     const inp = document.getElementById('arquivoRestaurar'); const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files;
