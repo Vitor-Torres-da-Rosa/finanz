@@ -382,6 +382,13 @@
   .chip-mais { border-style: dashed; color: var(--ouro); }
   /* Finanz PRO no Mais: tabela Free × PRO, no desenho do Vitor (27/12/2026). */
   .pp { margin-bottom:16px; }
+  .pp-entrada { display:flex; align-items:center; gap:12px; width:100%; margin:0 0 16px; padding:12px 16px 12px 10px; border-radius:22px; cursor:pointer; text-align:left;
+    border:1.5px solid rgba(233,180,76,.55); background:linear-gradient(120deg, #17120A 0%, #0B0A08 50%, #1A1409 100%); box-shadow:0 0 18px rgba(233,180,76,.08); color:#F4EFE6; }
+  .pp-entrada-coroa { width:64px; height:auto; flex:0 0 auto; filter:drop-shadow(0 4px 10px rgba(233,180,76,.25)); }
+  .pp-entrada-texto { flex:1 1 auto; min-width:0; }
+  .pp-entrada-nome { font-size:22px; font-weight:800; font-style:italic; line-height:1.1; }
+  .pp-entrada-sub { color:#E9B44C; font-size:13.5px; margin-top:3px; }
+  .pp-entrada-seta { color:#E9B44C; font-size:26px; flex:0 0 auto; }
   .pp-hero { position:relative; display:flex; align-items:center; gap:8px; padding:18px 14px 18px 10px; border-radius:26px; overflow:hidden;
     border:1.5px solid rgba(233,180,76,.55); box-shadow:0 0 22px rgba(233,180,76,.10);
     background:linear-gradient(120deg, #17120A 0%, #0B0A08 45%, #120E08 46%, #0A0908 70%, #1A1409 100%); }
@@ -511,7 +518,7 @@
   details.cv-menu-linha { display:block; color: var(--suave); font-size:14px; }
   .conversa-nao-entendidas summary { cursor:pointer; }
   .conversa-ne-item { padding:4px 0; }
-  .conversa-lista { display:flex; flex-direction:column; gap:6px; padding:6px 0 14px; flex:1 0 auto; }
+  .conversa-lista { display:flex; flex-direction:column; gap:14px; padding:6px 0 14px; flex:1 0 auto; }
   .cv-linha { display:flex; align-items:flex-end; gap:7px; }
   .cv-linha-eu { justify-content:flex-end; }
   .cv-avatar { width:34px; height:34px; flex:0 0 auto; border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center;
@@ -3759,7 +3766,7 @@
       versao: '5.94.0',
       data: '2026-11-25',
       itens: [
-        'Clientes: do 4º cliente em diante aparece uma busca em cima da lista. Procura pelo nome ou pelo telefone, ignorando acento: "conceicao" acha "Conceição vizinho", "4799" acha quem tem esse número.',
+        'Clientes: do 4º cliente em diante aparece uma busca em cima da lista. Procura pelo nome ou pelo telefone, ignorando acento: "joao" acha "João Exemplo", "9999" acha quem tem esse número.',
         'Do lado do "+ Novo" fica o botão de filtros. Filtra por situação (atrasados, em aberto, cai hoje, quitados), pelo valor a receber (até R$ 500, de R$ 500 a R$ 5 mil, acima de R$ 5 mil) e pela data do último registro, e ordena por maior ou menor valor, próximo vencimento, registro mais recente ou nome. O número no botão diz quantos filtros estão ligados.',
         'Com busca ou filtro ligado, a lista diz quantos clientes aparecem e quanto eles somam a receber, com um "Limpar" para voltar a ver todos.'
       ]
@@ -34060,6 +34067,13 @@
       if (/\b(me deve|deve pra mim|deve para mim|ta devendo|esta devendo|falta pagar|ainda deve)\b/.test(t) && !/\bquem\b/.test(t)) {
         var devedor = clientesDaFrase(t);
         if (devedor.length === 1) return respostaDividaCliente(devedor[0]);
+        // Mais de um cliente com esse nome: mostro o total de cada um.
+        if (devedor.length > 1) {
+          return { texto: 'Achei ' + devedor.length + ' clientes com esse nome:\n' + devedor.slice(0, 6).map(function (cl) {
+            var ab = abertasDoCliente(cl.id);
+            return '• ' + cl.nome + ': ' + (ab.length ? emReais(somaFalta(ab)) + ' (' + parcelasTexto(ab.length) + ')' : 'não deve nada');
+          }).join('\n'), opcoes: [] };
+        }
       }
       if (/\b(quem (me )?deve|me devem|devem|devedor|devedores|atrasad|em atraso|inadimpl|cobranca|cobrar)\b/.test(t)) return respostaDevedores();
       if (/\bfatura|\bdevo no cartao\b|\bcartao\b/.test(t) && !/\bgast/.test(t)) {
@@ -34450,7 +34464,7 @@
       try { verGratis = localStorage.getItem(CHAVE_VER_GRATIS) === '1'; } catch (e) { /* segue */ }
       var bStaff = botao('pp-staff', null, function () {
         try { if (verGratis) localStorage.removeItem(CHAVE_VER_GRATIS); else localStorage.setItem(CHAVE_VER_GRATIS, '1'); } catch (e) { /* segue */ }
-        desenharMais();
+        var novo = blocoPro(); if (caixa.parentNode) caixa.parentNode.replaceChild(novo, caixa); desenharMais();
       });
       juntar(bStaff, iconePro('pessoas'), no('span', null, verGratis ? 'Staff: voltar a ver como PRO' : 'Staff: ver como conta grátis'));
       caixa.appendChild(bStaff);
@@ -34462,11 +34476,27 @@
     // Com o chat aberto, o PRO abre por cima dele (sem sair do chat).
     var coroaDoChat = document.querySelector('#folha.folha-conversa .cv-pro');
     if (folhaAberta && coroaDoChat) { coroaDoChat.click(); return; }
+    // Fora do chat: a tabela abre numa folha (pedido de 28/12/2026: no Mais
+    // fica só o botão).
     var ir = function () {
-      mostrarTela('mais');
-      setTimeout(function () { var b = $('blocoPro'); if (b) b.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); }, 60);
+      abrirFolha('Finanz PRO', function (folha) {
+        folha.classList.add('folha-pro');
+        folha.appendChild(blocoPro());
+      });
     };
     if (folhaAberta) { fecharFolha(); setTimeout(ir, 320); } else ir();
+  }
+  // O botão do PRO no Mais: coroa, nome e preço. Toca e abre a tabela.
+  function botaoPro() {
+    var b = botao('pp-entrada', null, abrirPro);
+    var coroa = document.createElement('img');
+    coroa.className = 'pp-entrada-coroa'; coroa.alt = ''; coroa.src = baseDoApp('pro-coroa.webp');
+    juntar(b, coroa,
+      juntar(no('div', 'pp-entrada-texto'),
+        juntar(no('div', 'pp-entrada-nome'), no('span', 'pp-nome-a', 'Finanz '), no('span', 'pp-nome-b', 'PRO')),
+        no('div', 'pp-entrada-sub', souPro() ? 'Você é PRO ✓ · ver recursos' : PRECO_PRO + ' por mês · ver recursos')),
+      no('span', 'pp-entrada-seta', '›'));
+    return b;
   }
 
   // Ícones do chat (traço dourado), no desenho pedido em 27/12/2026.
@@ -34537,7 +34567,7 @@
         botaoDeInfo('automacoes.conversa.v8', 'Conversar com o Finanz', [
           'Escreva do seu jeito: "gastei 50 de gasolina ontem no nubank", "recebi 1500 no pix", "saldo", "fatura", "quem me deve", "quanto o cliente me deve?", "quanto gastei com mercado". Ou toque num dos atalhos.',
           'Quando faltar algo (a conta, a categoria), eu pergunto com opções. Toque numa delas ou responda o número.',
-          'Cliente pagou? Escreva "o cliente já pagou todas" ou "a Maria me pagou 200": eu acho o cliente, mostro quais parcelas ficam pagas e, com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
+          'Cliente pagou? Escreva "o cliente já pagou todas" ou "fulano me pagou 200": eu acho o cliente, mostro quais parcelas ficam pagas e, com o seu "Sim", dou baixa nelas, como no "Registrar pagamento" (sem lançar no caixa). Não pergunto valor que o app já sabe.',
           'Resposta errada? Toque em "Algo errado? Conte-me" embaixo dela e explique o que está errado: a sua frase, a minha resposta e a sua explicação vão, sem nomes nem números, para a Claude revisar, e eu respondo de novo do jeito certo. Da próxima vez já acerto.',
           'Os atalhos de baixo somem enquanto eu estou aprendendo ou lendo uma foto, e voltam quando eu termino.',
           'Mande a foto da nota ou do comprovante no ✦, ao lado de onde se escreve: eu leio aqui no celular, acho o valor, a loja e a data, e monto o gasto para você confirmar. Na conta grátis são ' + FOTOS_GRATIS_MES + ' fotos por mês; no Finanz PRO (a coroa lá em cima) é sem limite.',
@@ -34787,7 +34817,7 @@
     tela.appendChild(cabecalho('Mais', null, true));
 
     // Finanz PRO (pedido de 27/12/2026), no desenho do Vitor.
-    tela.appendChild(blocoPro());
+    tela.appendChild(botaoPro());
 
     // Staff (pedido de 26/11/2026): só na conta do Vitor.
     if (souStaff()) {

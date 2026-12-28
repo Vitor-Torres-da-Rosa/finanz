@@ -55,10 +55,13 @@ await page.route('**/rest/v1/conversa_punicoes*', rt => rt.fulfill({ status: 200
 const rpcs = [];
 page.on('request', rq => { if (/rpc\/marcar_interesse_pro/.test(rq.url())) rpcs.push(rq.postData() || ''); });
 await page.click('#navegacao button:has-text("Mais")'); await page.waitForTimeout(800);
+conferir('0. no Mais fica só o botão do PRO (a tabela abre ao tocar)', await page.locator('#telaMais #blocoPro').count() === 0 &&
+  await page.locator('#telaMais > *').nth(1).evaluate(n => n.classList.contains('pp-entrada')) && /19,90 por mês/.test(limpo(await page.textContent('#telaMais .pp-entrada'))));
+await page.click('#telaMais .pp-entrada'); await page.waitForTimeout(900);
 const bloco = async () => limpo(await page.textContent('#blocoPro'));
 let tb = await bloco();
-conferir('1. o Mais abre com o Finanz PRO no topo: preço e frases', /Finanz PRO/.test(tb) && /19,90/.test(tb) && /Desbloqueie todo o poder/.test(tb) &&
-  await page.locator('#telaMais > *').nth(1).getAttribute('id') === 'blocoPro', tb.slice(0, 120));
+conferir('1. ao tocar, abre o Finanz PRO: preço e frases', /Finanz PRO/.test(tb) && /19,90/.test(tb) && /Desbloqueie todo o poder/.test(tb) &&
+  await page.locator('#folha.aberta #blocoPro').count() === 1, tb.slice(0, 120));
 conferir('2. tabela Free × PRO com os 9 recursos e o "i"', /Recursos/.test(tb) && /Free/.test(tb) && /Premium/.test(tb) && await page.locator('#blocoPro .pp-item').count() === 9 &&
   await page.locator('#blocoPro .dica-i-botao[data-dica="pro.v3"]').count() === 1);
 conferir('3. cada recurso tem "ver detalhes" e o check no PRO', await page.locator('#blocoPro .pp-ver').count() === 9 && await page.locator('#blocoPro .pp-marca').count() === 9);
@@ -71,6 +74,7 @@ conferir('5. "ver detalhes" abre a explicação e conta o interesse', /Em breve/
 await page.click('#blocoPro .pp-assinar'); await page.waitForTimeout(500);
 conferir('6. "Assinar" diz que o pagamento está sendo configurado', /configurando o pagamento/.test(limpo(await page.textContent('#blocoPro .pp-aviso'))) && rpcs.some(r => /assinar/.test(r)));
 
+await page.goBack(); await page.waitForTimeout(600);
 await page.click('#telaMais .botao-conversa'); await page.waitForTimeout(900);
 const ultima = async () => limpo(await page.locator('#folha .conversa-finanz:not(.conversa-aprendendo)').last().textContent());
 await page.click('#folha .cv-brilho'); await page.waitForTimeout(200);

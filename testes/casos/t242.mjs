@@ -89,7 +89,9 @@ const r = rows[0] || {};
 conferir('12. o pedido chegou no servidor com texto, print e contexto', !!rows.length && r.ini === 'data:image/jpeg;base64,' && r.tam > 5000 &&
   r.contexto.tela === 'mais' && r.contexto.modo === 'parte' && r.contexto.marcados.length > 0, JSON.stringify(r.contexto || {}).slice(0, 300));
 await page.evaluate(() => { const b = document.getElementById('painelStaff'); if (b) b.remove(); });
+await page.click('#telaMais .pp-entrada'); await page.waitForTimeout(900);
 await page.locator('#blocoPro .pp-item-fotos .pp-ver').click(); await page.waitForTimeout(1200);
+await page.goBack(); await page.waitForTimeout(600);
 await page.click('#telaMais .botao-staff'); await page.waitForTimeout(2500);
 const ti = limpo(await page.textContent('#folha .cartao-interesse-pro'));
 conferir('12b. o Staff mostra o interesse no PRO', /Interesse no PRO/.test(ti) && /Fotos de nota sem limite/.test(ti) && /pessoa/.test(ti), ti.slice(0, 160));
