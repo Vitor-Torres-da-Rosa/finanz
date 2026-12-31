@@ -1,0 +1,56 @@
+# Move as duas tags do APK para os commits reescritos.
+#
+# Por que existe: em 31/12/2026 o histórico do Git foi reescrito de novo,
+# para tirar o e-mail do dono que estava no config.js público (pedido do
+# Vitor). Todos os ramos foram enviados já
+# reescritos, mas as tags apk-chave e apk-v1.0.0-4 ainda apontam para os
+# commits antigos, e por elas o e-mail continua acessível no GitHub. A sessão que fez a limpeza não tem permissão para mover tags,
+# então o Vitor aperta este botão.
+#
+# O que ele faz: só move as duas tags, cada uma para o commit reescrito que
+# corresponde ao antigo (os mesmos arquivos, só sem o e-mail). As
+# Releases e os arquivos delas (finanz.apk, assetlinks.json, chave.p12.enc)
+# não mudam: o apk.yml baixa a chave pelo nome da Release, não pelo commit.
+# Se uma tag não estiver mais no commit antigo esperado, ele não mexe nela.
+#
+# Uso único: depois de rodar, este arquivo sai do repositório.
+
+name: Mover as tags do APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mover as duas tags
+        run: |
+          set -eu
+          mover() {
+            tag="$1"; antigo="$2"; novo="$3"
+            git cat-file -e "$novo^{commit}"
+            atual=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+            if [ "$atual" = "$novo" ]; then
+              echo "$tag já está no commit novo ($novo)."
+              return 0
+            fi
+            if [ "$atual" != "$antigo" ]; then
+              echo "::error::$tag está em $atual, não no commit antigo esperado. Não mexi nela."
+              exit 1
+            fi
+            git push --force-with-lease="refs/tags/$tag:$antigo" origin "$novo:refs/tags/$tag"
+            echo "$tag: $antigo -> $novo"
+          }
+          mover apk-chave    af0d5e743a6189faee6e963094e23907400aeb4c 04e068c1f2d35992cbdcc11e4ea5d886073fb7f2
+          mover apk-v1.0.0-4 286a07806e5b4a94704df99a44e8dc74467853ee 4c145903d51bdcf180266fb03ef52ed6d68f36ca
+
+      - name: Conferir
+        run: git ls-remote origin 'refs/tags/apk-*'
